@@ -1,17 +1,13 @@
 # 项目记忆文档（LinguaPulse / appEnligshTeaching）
 
-> 最后更新：2026-12-28
+> 最后更新：2026-12-29
 > 用途：跨会话上下文交接。新会话继续工作前先读本文件。
 
-## 0. 待办（2026-12-28 下午，用户本人处理）
+## 0. 待办（2026-12-29 更新）
 
-- **[待用户操作 · 下午上传] 微信收款码图片**：门户与各终端「关于项目」页目前显示「未开放捐助通道」，因为还没有真实收款码。用户计划 **2026-12-28 下午**自行上传，**不需要代码改动**：
-  - 推荐路径：登录门户 → 管理后台 → 站点配置 → 关于页与捐赠设置 → 「上传收款码」→ 选择图片 → 上传。
-  - 限制：**单张 ≤ 10 MB**（PNG / JPEG / WebP）；**浏览器会自动压缩到 ≈1 MB**（Canvas 缩放到最长边 ≤1400 px，优先 PNG，超限降级 JPEG 并逐步缩小），实测 19.7 MB 原图 → 917 KB。
-  - 备选路径：把文件重命名为 `wechat-qr.png`（或 `.jpg` / `.webp`）放进 `server/assets/donation/`，服务端每次请求都会探测该目录并直接展示；该目录内有 `README.txt` 说明。
-  - 上传后**门户 `/about` 与 Android / 平板 / Windows / iOS 客户端的关于页会立即显示二维码**，无需重新打包、无需改代码。
-  - 同一面板还可以：打开「在关于页展示捐助入口」、填写微信号与说明；「作者其他作品」按 `名称 | 链接 | 说明` 逐行维护（默认已含 BoomingRouter）。
-- **[待用户操作 · 需服务器权限] 部署 `Up/server` 到生产机**：线上 `https://english.docsop.com` 仍是旧构建，`/api/speech/models` 与 `/api/about` 均返回 **401**。部署最新 `Up/server`（或 `Up/server.rar` 平铺包）后，App 用生产域名才能正常拉取/校验离线语音模型，并访问词表、关于页与捐赠等新接口。
+- **[已完成 2026-12-28] 微信收款码**：用户已上传 `server/assets/donation/wechat-qr.jpg`（129,310 字节，JPEG 魔数正确），已随提交 `6b9b34a` 入库并在 `Up/server` 中发布；`about.js` 默认名探测自动识别，门户与各终端关于页已展示二维码。
+- **[待用户操作 · 需服务器权限] 部署最新 `Up/server` 到生产机**：线上 `https://english.docsop.com` 仍是旧构建（`/api/speech/models` 与 `/api/about` 曾返回 401）。最新包为 `Up/server`（3850 文件）或 `Up/server.rar`（4194 条目，SHA-256 见 §6 发布包表），部署后词表/关于/捐赠、深色模式、CSP 加固与安全接口才会在线上生效。
+- **[开发积压] §6.22 列出的 P1/P2 事项清单尚未处理**（批量导入缺 `clientId` 幂等、游客批量导入刷新即丢、生词本在 localStorage、复习卡整份文档上云的膨胀风险、多数词音素为空需预检 G2P、`ReviewCard.lastReviewedAt` 日粒度合并语义、`app_settings_document.dart` 反向依赖 services 层、`pubspec.yaml` SDK 下限过宽等）。
 - 平板上的 App 云端地址已切回 `https://english.docsop.com`（本地调试用的 `adb reverse` 方案已验证可行，需要时再用「我的 → 云端地址」临时切换）。
 
 ## 1. 项目概览
@@ -157,14 +153,16 @@
 - 服务端无需新增接口（MySQL/JSON 两种存储的 settings LWW 原有实现已支持）；仅更新 Web 门户空态文案为「我的」。
 - `README.md` 已同步说明；`server/test/cloud.test.js` 10/10、`flutter test` 52/52 通过，`flutter analyze` 无 error（22 条既有 SDK 弃用 info）。
 
-## 6. 发布包（`Up/` 目录，2026-12-24 首次生成，2026-12-28 最新重建）
+## 6. 发布包（`Up/` 目录，2026-12-24 首次生成，2026-12-29 最新重建）
 
-| 目录 | 文件 | 大小 / 哈希（2026-12-28） |
+| 目录 | 文件 | 大小 / 哈希（2026-12-29） |
 |---|---|---|
-| `Up/android/` | `lingua_pulse-android-phone.apk`（`main_android_mobile.dart`，`LP_TARGET=androidMobile`） | 143,857,459 字节（137.1 MB），SHA-256 `90A5DABBC19BC0D01612CB255B0A2401E4770E1B3DDF0179B3FF3138C4ECB54F` |
-| `Up/android pad/` | `lingua_pulse-android-pad.apk`（`main_desktop_tablet.dart`，`LP_TARGET=desktopTablet`） | 143,857,459 字节（137.1 MB），SHA-256 `8A3B5DAC112489737AEFEA25CB5385573591992079EEEE1BFB5CE5A3D168F950` |
-| `Up/windows/` | `lingua_pulse.exe` + 依赖 DLL + `data/`（`main_desktop_tablet.dart`，`LP_TARGET=desktopTablet`） | 21 个文件，54,381,241 字节 |
-| `Up/server/` + `Up/server.rar` | Node 云服务 + Web 门户（`scripts/copy-to-up.py`） | 3840 文件 / 364,551,200 字节；rar 4184 条目 / 309,116,310 字节，SHA-256 `18443be03b40f800112fcb2d75579fdadb4e50e47985ca97c1ce03df0928cd65` |
+| `Up/android/` | `lingua_pulse-android-phone.apk`（`main_android_mobile.dart`，`LP_TARGET=androidMobile`） | 144,333,311 字节（137.6 MB），SHA-256 `3B18A80D6944959031558A78CD3B1B4B5EA2D17597B17AA8ED4B05FC92F67B27` |
+| `Up/android pad/` | `lingua_pulse-android-pad.apk`（`main_desktop_tablet.dart`，`LP_TARGET=desktopTablet`） | 144,333,311 字节（137.6 MB），SHA-256 `5A7C262BEFE2A4777A10E8CF0E32160A782122B28713694A7B4653E9AA65013E` |
+| `Up/windows/` | `lingua_pulse.exe` + 依赖 DLL + `data/`（`main_desktop_tablet.dart`，`LP_TARGET=desktopTablet`） | 21 个文件，54,529,841 字节 |
+| `Up/server/` + `Up/server.rar` | Node 云服务 + Web 门户（`scripts/copy-to-up.py`） | 3850 文件 / 371,726,000 字节；rar 4194 条目 / 310,632,154 字节，SHA-256 `2E371D80C4ED61560F58D00782DBFA80627B71567E02D636DAAE10184E92DFD0` |
+
+> 两个 APK 均通过 `apksigner verify`，证书 `CN=LinguaPulse, OU=Mobile, O=Docosop, C=CN`（SHA-256 `79F47492…BCD7F8`）与 2026-12-27 keystore 一致。
 
 > 重建提醒：手机与平板 APK **必须分别构建并立即拷贝**（两次构建输出同一路径 `build\app\outputs\flutter-apk\app-release.apk`，后构建的平板包会覆盖手机包，两者哈希会变得相同）；Windows 构建与平板 APK 同为 `main_desktop_tablet.dart`。
 
@@ -672,5 +670,16 @@
 
 - **同步（22:35:59–22:37:56，`scripts/copy-to-up.py --verbose`，耗时 117.6s）**：门禁全过（82 JS `node --check`、CSS 1837 块平衡、smoke/nav/hidden 审计、`npm test` **66/66**、MySQL **5/5**）；`Up/server` **3849 文件 / 371,697,399 字节**，`Up/server.rar` **4193 条目 / 310,625,921 字节**，SHA-256 `273a5f857ba6754feba0d9af19005909f7766358059d195abe313095415e25ae`，`rar t` OK、平铺顶层、**50 个关键文件**归档内哈希校验通过。已核验 `Up/server` 含新增的 `client_word_sprint.js`、`cet4.json`(3,846,522) / `cet6.json`(3,037,559)、`check_hidden_elements.mjs`、`features_unit.test.js` 与用户上传的 `assets/donation/wechat-qr.jpg`(129,310 字节，JPEG 魔数正确，`about.js` 默认名探测会自动识别并展示)；10 个关键源文件 SHA-256 与 `server/` **全部一致**；`Up/server` 不含 `.env` / `data/db.json` / `data/init-state.json` / `node_modules`。
 
-- **仍待处理（下次继续）**：① `Up/android/` 与 `Up/windows/` 的客户端产物**本轮未重建**（Dart 侧无改动，但并行提交含 `spaced_repetition.dart` FSRS 改动，需重新构建手机/平板 APK 与 Windows 包并按「先拷贝手机包再构建平板包」的顺序避免互相覆盖）；② `server/assets/donation/wechat-qr.jpg`、`cet4.json`、`cet6.json`、`client_word_sprint.js`、`check_hidden_elements.mjs` 仍为 untracked，需入库；③ 复扫发现的 P1/P2 清单（批量导入缺 `clientId` 幂等、游客批量导入刷新即丢、生词本纯 localStorage、复习卡整份文档上云的膨胀风险、音素伪音素移除后多数词音素为空需提前做 G2P、`ReviewCard.lastReviewedAt` 日粒度合并语义、`app_settings_document.dart` 反向依赖 services 层、`pubspec.yaml` SDK 下限过宽等）尚未处理。
+- **仍待处理（下次继续）**：① ~~客户端产物未重建~~ → **2026-12-29 已重建**（见 §6.23 与 §6 发布包表）；② ~~词表/收款码等 untracked 文件入库~~ → **已随提交 `6b9b34a` 入库**；③ 复扫发现的 P1/P2 清单（批量导入缺 `clientId` 幂等、游客批量导入刷新即丢、生词本纯 localStorage、复习卡整份文档上云的膨胀风险、音素伪音素移除后多数词音素为空需提前做 G2P、`ReviewCard.lastReviewedAt` 日粒度合并语义、`app_settings_document.dart` 反向依赖 services 层、`pubspec.yaml` SDK 下限过宽等）**尚未处理**，见 §0 待办。
+
+### 6.23 深色模式 + 安全加固第二轮收尾：EOL 修复、提交、三端重建与同步（2026-12-29）
+
+- **接续 §6.22**：上一轮遗留的未提交改动为两大块——**深色模式**（Flutter `ThemeController`/`ThemeToggleButton` + 「我的」外观卡片、门户 `theme_boot.js` 头部阻塞预绘制 + `data-theme`，`styles.css` 的 `[data-theme="dark"]` 样式本就存在）与**安全加固第二轮**（会话令牌 `sha256:` 前缀哈希落库、旧明文令牌下次认证自动升级、`POST /api/auth/logout` 仅吊销当前令牌、未知用户名登录 dummy scrypt 时序均化、密码上限 128 位、口语评测 IP 限流 `SPEAKING_RATE_LIMIT_MAX` 默认 60/15min、注册限流 `REGISTER_RATE_LIMIT_MAX`、CSP `script-src` 移除 `unsafe-inline` 并补 `form-action 'self'`、HTML/资产响应加 HSTS）。
+- **CSP 去内联的配套改造**：内联事件处理器全部改为 `data-lp-*` 属性 + `installDelegatedActions()` 文档级事件委托（`client_core.js`，包装函数 `lpTabLink`/`lpSubmitAuthForm` 等承接旧 `event`/`this` 语义）；`body.html` 内联 `<script>` 清零（`theme_boot.js` 作为外置阻塞脚本保证首帧前主题生效）。审计：`Select-String` 扫描 0 处内联 handler、0 处内联脚本块。
+- **EOL 修复（本轮首要动作）**：发现 11 个文件（`server/src/web_ui/*.html/js` 10 个 + `server/test/features_unit.test.js`）工作区被整文件改写成 CRLF（索引为 LF，`core.autocrlf=false` 且无 `.gitattributes`），导致 diff 膨胀到 10,544/9,865 行。按字节剥离 CR 恢复 LF 后 diff 收敛为 **1341 插入 / 371 删除** 的真实改动。教训延续 §6.20：任何批量工具读写这些文件必须保持字节级 EOL 稳定。
+- **门禁（提交前全绿）**：`node --check` **83 文件 0 失败**；`server npm test` **70/70**；MySQL **5/5**（复用 `copy-to-up.py` 的 `resolve_mysql_test_url` 逻辑构造 `MYSQL_TEST_URL`，凭据不回显；注意 Windows 下 `subprocess` 须显式 `encoding='utf-8'`、外层 Python 须 `sys.stdout.reconfigure(encoding='utf-8')`，否则 GBK 解码崩溃）；`smoke_webpage.mjs`（HTML 107,912 / script 531,184 / styles 201,192 字节）、`check_nav_and_forms.mjs`（TAB_ORDER **16** 项）、`check_hidden_elements.mjs`（37 选择器）；`flutter analyze` **No issues found**；`flutter test` **80/80**（新增 `theme_toggle_test.dart` 6 例）。
+- **提交**：`edc1c1d`「feat: 深色模式三端+门户、会话令牌哈希与 CSP 去内联的安全加固」，29 文件 / 1341 插入 / 371 删除；新增 `lib/core/theme/theme_controller.dart`、`lib/core/widgets/theme_toggle_button.dart`、`server/src/web_ui/theme_boot.js`、`test/theme_toggle_test.dart`。
+- **客户端三端重建（§6.22 ① 落实）**：手机 APK → **立即拷贝** → 平板 APK → 拷贝 → Windows 构建 + `robocopy /MIR`（顺序不可颠倒，两次 APK 构建输出同一路径）。产物见 §6 发布包表：手机/平板 APK 均 144,333,311 字节但哈希不同（`3B18A80D…` / `5A7C262B…`），`apksigner verify` 同一 release 证书；`Up/windows` 21 文件 / 54,529,841 字节。
+- **同步（2026-12-29 01:03–01:05，`scripts/copy-to-up.py`，耗时 132.3s）**：门禁全过（83 JS、CSS 1837 块、smoke/nav/hidden、`npm test` 70/70、MySQL 5/5）；`Up/server` **3850 文件 / 371,726,000 字节**，`Up/server.rar` **4194 条目 / 310,632,154 字节**，SHA-256 `2E371D80C4ED61560F58D00782DBFA80627B71567E02D636DAAE10184E92DFD0`，`rar t` OK、平铺布局、50 个关键文件归档内哈希校验通过。注意：`copy-to-up.py` 门禁不含 flutter 项，Flutter 门禁需在提交前单独跑。
+- **仍待处理**：§0 中的生产机部署（用户）与 P1/P2 开发积压。
 
