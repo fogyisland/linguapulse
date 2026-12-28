@@ -62,7 +62,10 @@ import {
   deleteDonationQr,
   donationDir,
   donationQrStatus,
+  formatAboutProjects,
+  normalizeAboutProjects,
   normalizeDonationPatch,
+  readAboutSettings,
   readDonationSettings,
   saveDonationQr,
 } from './about.js';
@@ -1054,6 +1057,10 @@ export function createApp(initialStore, options = {}) {
               donation,
               donationQr: donationQrStatus(donation),
               donationLimits: { maxQrBytes: MAX_DONATION_QR_BYTES },
+              about: {
+                projects: readAboutSettings(settings).projects,
+                projectsText: formatAboutProjects(readAboutSettings(settings).projects),
+              },
               storageType: store.storageType || 'json',
               updatedAt: settings?.updatedAt || null,
             });
@@ -1133,6 +1140,52 @@ export function createApp(initialStore, options = {}) {
               ok: true,
               site: await resolvePublicSiteInfo(store, init),
               policy: await resolveSitePolicy(store),
+            });
+          }
+        }
+
+        // ---------------- Admin: about page settings ----------------
+        if (pathName === '/api/admin/about') {
+          if (req.method === 'GET') {
+            const settings = (await store.getSiteSettings()) || {};
+            const about = readAboutSettings(settings);
+            return sendJson(res, 200, {
+              about: {
+                projects: about.projects,
+                projectsText: formatAboutProjects(about.projects),
+              },
+              storageType: store.storageType || 'json',
+            });
+          }
+          if (req.method === 'PUT') {
+            const body = await readJsonBody(req);
+            const raw = body && typeof body === 'object' ? body.about ?? body : {};
+            const patch = raw && typeof raw === 'object' ? raw.projects ?? '' : '';
+            const normalized = normalizeAboutProjects(patch);
+            if (!normalized.ok) return sendJson(res, 400, { error: normalized.error });
+            const existing = (await store.getSiteSettings()) || {};
+            const current = existing.about && typeof existing.about === 'object' ? existing.about : {};
+            await store.saveSiteSettings({
+              about: {
+                ...current,
+                projects: normalized.projects,
+                updatedAt: new Date().toISOString(),
+              },
+            });
+            await recordAdminAudit(
+              store,
+              authUser,
+              'about.update',
+              'about',
+              'projects',
+              `${normalized.projects.length} 条`,
+            );
+            return sendJson(res, 200, {
+              ok: true,
+              about: {
+                projects: normalized.projects,
+                projectsText: formatAboutProjects(normalized.projects),
+              },
             });
           }
         }

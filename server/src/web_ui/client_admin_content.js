@@ -189,6 +189,7 @@ async function loadAdminSiteSection() {
     st.donation = data.donation || st.donation || {};
     st.donationQr = data.donationQr || st.donationQr || { available: false, url: '', bytes: 0 };
     st.donationLimits = data.donationLimits || st.donationLimits || { maxQrBytes: 1048576 };
+    st.about = data.about || st.about || { projects: [], projectsText: '' };
     st.storageType = data.storageType || 'json';
     st.updatedAt = data.updatedAt || null;
     renderAdminSiteSection();
@@ -259,9 +260,10 @@ function adminSitePolicyPanelHtml(st, policy, allowRegistration, maintenanceMode
   '</div>';
 }
 
-function adminDonationPanelHtml(st, donation, donationQr) {
+function adminDonationPanelHtml(st, donation, donationQr, about) {
   const info = donation || {};
   const qr = donationQr || {};
+  const projectsText = (about && about.projectsText) || '';
   const limitKb = Math.floor((Number(st.donationLimits && st.donationLimits.maxQrBytes) || 1048576) / 1024);
   const preview = qr.available && qr.url
     ? '<img class="admin-donation-preview" src="' + esc(qr.url) + '" alt="当前收款码" />'
@@ -297,6 +299,14 @@ function adminDonationPanelHtml(st, donation, donationQr) {
         '<button type="submit" class="btn-primary btn-sm" id="adminDonationSaveBtn">保存关于页配置</button>' +
       '</div>' +
     '</form>' +
+    '<form class="admin-form au-mt-10" data-admin-submit="saveAdminAbout">' +
+      '<label class="form-row" for="adminAboutProjects"><span>作者其他作品（每行一条：名称 | https://链接 | 一句话说明，最多 8 条）</span>' +
+        '<textarea id="adminAboutProjects" rows="4" placeholder="BoomingRouter | https://github.com/fogyisland/BoomRouter | 自研 Rust 代理客户端">' +
+          esc(projectsText) + '</textarea></label>' +
+      '<div class="row au-end au-mt-10">' +
+        '<button type="submit" class="btn-primary btn-sm" id="adminAboutSaveBtn">保存其他作品</button>' +
+      '</div>' +
+    '</form>' +
   '</div>';
 }
 
@@ -310,7 +320,27 @@ function renderAdminSiteSection() {
   const maintenanceMode = Boolean(policy.maintenanceMode);
   box.innerHTML = adminSiteIdentityPanelHtml(st, site) +
     adminSitePolicyPanelHtml(st, policy, allowRegistration, maintenanceMode) +
-    adminDonationPanelHtml(st, st.donation || {}, st.donationQr || {});
+    adminDonationPanelHtml(st, st.donation || {}, st.donationQr || {}, st.about || {});
+}
+
+/** Saves the "author other projects" list shown on the about page. */
+async function saveAdminAbout() {
+  const projects = $id('adminAboutProjects') ? $id('adminAboutProjects').value : '';
+  const btn = $id('adminAboutSaveBtn');
+  setLoading(btn, true);
+  try {
+    const data = await api('/api/admin/about', {
+      method: 'PUT',
+      body: { about: { projects } },
+    });
+    adminState.site.about = data.about || adminState.site.about;
+    toast('其他作品已保存', 'ok');
+    renderAdminSiteSection();
+  } catch (err) {
+    toast('保存失败：' + err.message, 'err');
+  } finally {
+    setLoading(btn, false);
+  }
 }
 
 /** Saves the about-page donation settings. */

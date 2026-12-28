@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../core/models/cloud_provider_config.dart';
 import '../../core/services/app_state.dart';
 import '../../core/services/speech_audio_service.dart';
+import '../about/about_screen.dart';
 import 'widgets/asr_model_card.dart';
 import 'widgets/cloud_account_section.dart';
 
@@ -31,7 +32,31 @@ class ApiSettingsScreen extends StatelessWidget {
             key: ValueKey(appState.settingsRevision),
           ),
         ],
+        const SizedBox(height: 12),
+        const AboutEntryTile(),
       ],
+    );
+  }
+}
+
+/// Entry to the "关于项目" page (project construction, author, donation).
+class AboutEntryTile extends StatelessWidget {
+  const AboutEntryTile({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: const Icon(Icons.info_outline),
+        title: const Text('关于项目'),
+        subtitle: const Text('项目构造方式 · 作者与联系方式 · 支持项目'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
+        ),
+      ),
     );
   }
 }

@@ -101,6 +101,87 @@ export const ABOUT_AUTHOR = Object.freeze({
   ]),
 });
 
+/**
+ * Other software by the same author.
+ *
+ * The list is stored in `siteSettings.about.projects` so the administrator can
+ * edit it from the console; these entries are the defaults used until then.
+ */
+export const ABOUT_AUTHOR_DEFAULT_PROJECTS = Object.freeze([
+  {
+    title: 'BoomingRouter',
+    url: 'https://github.com/fogyisland/BoomRouter',
+    summary: '自研 Rust 代理客户端：Windows 桌面 / 路由器 / Android 三形态共用一套内核，含自研 TLS 1.3、REALITY、ML-KEM 握手与分流规则。',
+  },
+]);
+
+const PROJECT_LINE_RE = /^(.+?)\s*\|\s*(https?:\/\/\S+)\s*\|\s*(.*)$/;
+const MAX_PROJECTS = 8;
+
+/**
+ * Parses the administrator textarea into structured project entries.
+ *
+ * Every line uses the format `名称 | https://链接 | 一句话说明`; blank lines
+ * and malformed lines are ignored so a half-finished edit never breaks the
+ * public page.
+ *
+ * @param {unknown} raw
+ * @returns {{ ok: boolean, error?: string, projects?: object[] }}
+ */
+export function normalizeAboutProjects(raw) {
+  const text = typeof raw === 'string'
+    ? raw
+    : (Array.isArray(raw) ? raw.map((item) => String(item || '')).join('\n') : '');
+  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (lines.length > MAX_PROJECTS) {
+    return { ok: false, error: `其他作品最多 ${MAX_PROJECTS} 条` };
+  }
+  const projects = [];
+  for (const line of lines) {
+    const match = PROJECT_LINE_RE.exec(line);
+    if (!match) {
+      return { ok: false, error: `格式应为「名称 | https://链接 | 说明」：${line.slice(0, 40)}` };
+    }
+    const title = match[1].trim();
+    const url = match[2].trim();
+    const summary = match[3].trim();
+    if (!title || title.length > 80) return { ok: false, error: '作品名称需为 1–80 个字符' };
+    if (url.length > 200) return { ok: false, error: '作品链接最多 200 个字符' };
+    if (summary.length > 200) return { ok: false, error: '作品说明最多 200 个字符' };
+    projects.push({ title, url, summary });
+  }
+  return { ok: true, projects };
+}
+
+/** Renders the project entries back into the textarea format. */
+export function formatAboutProjects(projects) {
+  return (Array.isArray(projects) ? projects : [])
+    .map((item) => `${item.title} | ${item.url} | ${item.summary || ''}`)
+    .join('\n');
+}
+
+/**
+ * Reads the persisted about-page settings (other projects by the author).
+ *
+ * @param {object} siteSettings Raw `siteSettings` document.
+ */
+export function readAboutSettings(siteSettings) {
+  const raw = siteSettings && siteSettings.about && Array.isArray(siteSettings.about.projects)
+    ? siteSettings.about.projects
+    : null;
+  if (!raw) {
+    return { projects: ABOUT_AUTHOR_DEFAULT_PROJECTS.map((item) => ({ ...item })) };
+  }
+  const projects = raw
+    .map((item) => ({
+      title: String(item && item.title ? item.title : '').trim(),
+      url: String(item && item.url ? item.url : '').trim(),
+      summary: String(item && item.summary ? item.summary : '').trim(),
+    }))
+    .filter((item) => item.title && /^https?:\/\//i.test(item.url));
+  return { projects };
+}
+
 /** Resolves the directory that stores the donation QR code image. */
 export function donationDir(env = process.env) {
   const override = String(env?.DONATION_DIR || '').trim();
@@ -309,10 +390,11 @@ export function donationView(donation, env = process.env) {
 
 /** Public view of the whole about payload. */
 export function aboutView(siteSettings, env = process.env) {
+  const settings = readAboutSettings(siteSettings || {});
   return {
     project: ABOUT_PROJECT,
-    author: ABOUT_AUTHOR,
-    donation: donationView(readDonationSettings(siteSettings), env),
+    author: { ...ABOUT_AUTHOR, projects: settings.projects },
+    donation: donationView(readDonationSettings(siteSettings || {}), env),
     generatedAt: new Date().toISOString(),
   };
 }

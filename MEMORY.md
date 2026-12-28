@@ -584,3 +584,26 @@
 - **实测（8787 服务，MySQL 模式，PID 22156）**：`/about` 200（页面含 7 个板块，作者邮箱可见，捐赠卡存在，无 JS 错误）；`/api/about` 200（4 段架构、10 条模块、5 条门禁）；未登录 `/api/admin/donation` 与 `/api/admin/site` 均 401；Playwright 截图确认桌面版排版正常。
 - **待办（需用户操作）**：真实微信收款码图片尚未提供——请在「管理后台 → 站点配置 → 关于页与捐赠设置」上传 PNG/JPEG/WebP（≤1 MB），或把文件命名为 `wechat-qr.png` 放到 `server/assets/donation/`（目录内 `README.txt` 有说明），上传/放置后关于页立即展示二维码。
 - **同步（2026-12-28 09:21:47–09:23:37，`scripts/copy-to-up.py`，耗时 142.0s）**：门禁全过（19 个 JS `node --check`、CSS 块平衡、smoke/nav、`npm test` **55/55**、MySQL **5/5**、`flutter analyze` **No issues found**、`flutter test` **63/63**）；`Up/server` **3840 文件 / 364,536,623 字节**，`Up/server.rar` **4184 条目 / 309,112,827 字节**（平铺布局），SHA-256 `27682f91bdf2d8242bdd666ef156a88d96e35eb5666a38465ea6aa11fb40e57b`，**45 个关键文件**归档内哈希校验通过（新增 `src/about.js`、`src/web_ui/client_about.js`、`assets/donation/README.txt`）；`server/assets/donation/README.txt` 随包发布，管理员可直接按说明放置收款码。
+
+### 6.19 关于页嵌入本地各终端 + 作者其他作品（2026-12-28）
+
+- **需求**：把「关于项目」内容嵌入本地的各个终端（Android 手机 / Android 平板 / Windows 桌面端 / iOS）；用户补充「boomrouter 是我自己开发的软件」→ 关于页新增「作者其他作品」并默认收录 BoomingRouter。
+- **客户端实现**（新增 `lib/features/about/`）：
+  - `about_content.dart`：`AboutContent` / `AboutPoint` / `AboutModule` / `AboutGate` / `AboutThirdParty` / `AboutLink` / `AboutProject` / `AboutDonation` 模型 + **内置离线副本**（项目简介、4 条设计原则、4 层架构、3 条数据流、10 条模块、7 项技术栈、5 条门禁、4 条第三方、作者 `fogyisland` / `10853913@qq.com` / Docosop、2 条链接、默认作品 BoomingRouter）；`AboutContent.fromCloud()` 只替换云端负责的字段（作者作品、捐赠块），结构文档保持内置以保证离线可读。
+  - `about_service.dart`：拉取公开接口 `GET /api/about`（6 秒超时，失败返回 `null` 保留离线副本）。
+  - `about_screen.dart`：分区卡片式页面（简介 / 设计原则 / 项目构造方式 / 质量门禁 / 作者与联系 / 作者其他作品 / 第三方与许可 / 支持项目），微信二维码用 `Image.network`（含加载中与失败占位），邮箱一键复制到剪贴板（`Clipboard`，未引入 url_launcher 等新依赖）。
+- **多端接入**：三套入口 `main_android_mobile.dart` / `main_desktop_tablet.dart` / `main_ios_mobile.dart` 共用同一 `MainShell` 与 `lib/`，因此新页面天然覆盖 Android 手机、Android 平板、Windows 桌面端与 iOS。入口有两条：① `main.dart` 新增 `openAboutScreen()`，宽屏头部与移动端 AppBar 都加「关于」信息按钮；② `ApiSettingsScreen`（「我的」）底部新增 `AboutEntryTile` 卡片。
+- **服务端补齐**（承接客户端读取）：
+  - `about.js` 新增 `ABOUT_AUTHOR_DEFAULT_PROJECTS`（默认 BoomingRouter：`https://github.com/fogyisland/BoomRouter`）、`normalizeAboutProjects()`（按 `名称 | https://链接 | 说明` 逐行解析，最多 8 条，标题 ≤80 / 链接 ≤200 / 说明 ≤200，非法行 400）、`formatAboutProjects()`、`readAboutSettings()`（`siteSettings.about.projects`，未配置时回退默认列表）；`aboutView()` 的 `author.projects` 随之输出。
+  - 新增 `GET/PUT /api/admin/about`（管理员；`PUT` 写入 `siteSettings.about.projects`，审计 `about.update`）；`GET /api/admin/site` 响应新增 `about.projects` / `about.projectsText`。
+  - 管理后台「站点配置 → 关于页与捐赠设置」新增「作者其他作品」文本域（每行 `名称 | 链接 | 说明`）与「保存其他作品」按钮（`saveAdminAbout` 委托动作）。
+- **测试**：`test/about_screen_test.dart` 新增 4 例（内置内容契约、云端合并、离线渲染全流程、云端二维码与捐助文案），`flutter test` 63 → **67**；`server/test/cloud.test.js` 的 about 用例扩展第 8 步（默认作品为 BoomingRouter、管理员读写两条作品、非法格式 400 且保留旧列表）。
+- **门禁**：`flutter analyze lib test --no-pub` **No issues found**；`flutter test --no-pub` **67/67**；`server npm test` **55/55**；`node --check` 全通过；smoke/nav 通过（HTML 90,169 字节 / external script 457,713 字节 / styles 187,203 字节）。
+- **实测（8787 服务，MySQL 模式，PID 6720）**：`GET /api/about` 返回 `author.projects = [BoomingRouter → https://github.com/fogyisland/BoomRouter]`，`donation.enabled=false`（尚未上传收款码）。
+- **客户端重建（2026-12-28 09:42–09:47）**：`flutter build apk --release -t lib\main_android_mobile.dart --dart-define=LP_TARGET=androidMobile` 与 `flutter build apk --release -t lib\main_desktop_tablet.dart --dart-define=LP_TARGET=desktopTablet`（手机/平板**必须分别构建后立即拷贝**——两次构建输出同一路径 `build\app\outputs\flutter-apk\app-release.apk`，先拷贝手机包再构建平板包，否则平板包会覆盖手机包，两者哈希相同）；`flutter build windows --release -t lib\main_desktop_tablet.dart --dart-define=LP_TARGET=desktopTablet` + `robocopy build\windows\x64\runner\Release Up\windows /MIR`。
+  - `Up/android/lingua_pulse-android-phone.apk`：**143,922,915 字节**，SHA-256 `C9BE3319388C4B1FFF3383ABE599D9BDFA92283C71A764757CA21699E78BDDD0`
+  - `Up/android pad/lingua_pulse-android-pad.apk`：**143,922,915 字节**，SHA-256 `426273049F84DED6609A530704CB7309B677DCD63CA4A7CA5F9C64E5D82B7D79`
+  - `Up/windows/`：21 个文件 / **54,397,509 字节**
+  - 两个 APK 均通过 `apksigner verify`（`JAVA_HOME=D:\Android\jdk\jdk-21.0.13.1+2`，`apksigner` 在 `D:\Android\sdk\build-tools\36.1.0\`），签名证书 `CN=LinguaPulse, OU=Mobile, O=Docosop, C=CN`，证书 SHA-256 `79F47492041796D95FD354F64168C705B570B49B67EE30B00C55553B45BCD7F8`；包名 `com.docosop.linguapulse`，versionCode 1 / versionName 0.1.0，minSdk 24 / targetSdk 36。
+- **同步（2026-12-28 09:46:56–09:49:17，`scripts/copy-to-up.py`，耗时 141.5s）**：门禁全过（19 个 JS `node --check`、CSS 块平衡、smoke/nav、`npm test` **55/55**、MySQL **5/5**、`flutter analyze` **No issues found**、`flutter test` **67/67**）；`Up/server` **3840 文件 / 364,545,965 字节**，`Up/server.rar` **4184 条目 / 309,114,850 字节**，SHA-256 `e249ec1871bb168df23195bb8b708273179f90addcd60fba02356a8b8c6468eb`，45 个关键文件归档内哈希校验通过。
+- **待办（需用户操作）**：真实微信收款码图片（管理后台上传，或命名为 `wechat-qr.png` 放入 `server/assets/donation/`）；上传后门户与各终端关于页立即展示二维码。

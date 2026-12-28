@@ -11,6 +11,7 @@ import 'features/home/home_screen.dart';
 import 'features/library/library_screen.dart';
 import 'features/pronunciation/pronunciation_screen.dart';
 import 'features/settings/api_settings_screen.dart';
+import 'features/about/about_screen.dart';
 
 void main() => launchLinguaPulse();
 
@@ -52,6 +53,13 @@ class _TargetScrollBehavior extends MaterialScrollBehavior {
 
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) => physics;
+}
+
+/// Opens the shared "关于项目" page from any workspace.
+void openAboutScreen(BuildContext context) {
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
+  );
 }
 
 /// Root shell hosting the five top-level workspaces, adapting across
@@ -248,6 +256,12 @@ class _MainShellState extends State<MainShell> {
                                   title: _titles[_currentIndex], color: accent),
                               const Spacer(),
                               const _HeaderPills(),
+                              const SizedBox(width: 8),
+                              IconButton(
+                                tooltip: '关于项目',
+                                onPressed: () => openAboutScreen(context),
+                                icon: const Icon(Icons.info_outline),
+                              ),
                             ],
                           ),
                         ),
@@ -267,8 +281,16 @@ class _MainShellState extends State<MainShell> {
             appBar: AppBar(
               centerTitle: true,
               title: _AnimatedTitle(title: _titles[_currentIndex], color: accent),
-              actions: const [
+              actions: [
                 Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: IconButton(
+                    tooltip: '关于项目',
+                    onPressed: () => openAboutScreen(context),
+                    icon: const Icon(Icons.info_outline),
+                  ),
+                ),
+                const Padding(
                   padding: EdgeInsets.only(right: 12),
                   child: Center(child: _StreakPill()),
                 ),
@@ -315,8 +337,13 @@ class _MainShellState extends State<MainShell> {
         return Scaffold(
           appBar: AppBar(
             title: _AnimatedTitle(title: _titles[_currentIndex], color: accent),
-            actions: const [
-              Padding(
+            actions: [
+              IconButton(
+                tooltip: '关于项目',
+                onPressed: () => openAboutScreen(context),
+                icon: const Icon(Icons.info_outline),
+              ),
+              const Padding(
                 padding: EdgeInsets.only(right: 12),
                 child: Center(child: _StreakPill()),
               ),

@@ -102,7 +102,7 @@ const adminState = {
   logs: { q: '', event: '', status: '', limit: 15, offset: 0, total: 0, items: [], stats: null, loading: false, requestId: 0 },
   announcements: { q: '', status: '', limit: 10, offset: 0, total: 0, items: [], loading: false, requestId: 0 },
   content: { q: '', level: '', limit: 10, offset: 0, total: 0, items: [], status: null, loading: false, requestId: 0 },
-  site: { info: null, policy: null, donation: null, donationQr: null, donationLimits: null, storageType: '', updatedAt: null, loading: false },
+  site: { info: null, policy: null, donation: null, donationQr: null, donationLimits: null, about: null, storageType: '', updatedAt: null, loading: false },
   releases: { items: [], platforms: [], limits: { maxBytes: 200 * 1024 * 1024 }, storageType: '', loading: false, requestId: 0 },
   speech: { data: null, storageType: '', loading: false, requestId: 0 },
   system: { data: null, loading: false, requestId: 0 },
@@ -529,6 +529,7 @@ function adminDispatchContentAction(action, arg) {
   if (action === 'saveAdminSite') { saveAdminSite(); return true; }
   if (action === 'saveAdminPolicy') { saveAdminPolicy(); return true; }
   if (action === 'saveAdminDonation') { saveAdminDonation(); return true; }
+  if (action === 'saveAdminAbout') { saveAdminAbout(); return true; }
   if (action === 'uploadAdminDonationQr') { uploadAdminDonationQr(); return true; }
   if (action === 'removeAdminDonationQr') { removeAdminDonationQr(); return true; }
   return false;

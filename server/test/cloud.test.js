@@ -4457,6 +4457,34 @@ test('about page: public project metadata plus admin donation settings and QR up
     const audit = await reqJson('GET', '/api/admin/audit?action=donation.update', undefined, adminHeaders);
     assert.equal(audit.status, 200);
     assert.ok(audit.body.total >= 1, 'donation updates are audited');
+
+    // 8. The author can publish other projects; the default list ships BoomingRouter.
+    const defaultAbout = await reqJson('GET', '/api/about');
+    assert.equal(defaultAbout.status, 200);
+    assert.ok(Array.isArray(defaultAbout.body.author.projects));
+    assert.equal(defaultAbout.body.author.projects[0].title, 'BoomingRouter');
+    const adminAbout = await reqJson('GET', '/api/admin/about', undefined, adminHeaders);
+    assert.equal(adminAbout.status, 200);
+    assert.ok(adminAbout.body.about.projectsText.includes('BoomRouter'));
+    const savedProjects = await reqJson('PUT', '/api/admin/about', {
+      about: {
+        projects: [
+          'BoomingRouter | https://github.com/fogyisland/BoomRouter | 自研 Rust 代理客户端',
+          'Stockbouns | https://github.com/fogyisland/Stockbouns | A 股 / 可转债数据站',
+        ].join('\n'),
+      },
+    }, adminJsonHeaders);
+    assert.equal(savedProjects.status, 200);
+    assert.equal(savedProjects.body.about.projects.length, 2);
+    assert.equal(savedProjects.body.about.projects[1].title, 'Stockbouns');
+    const aboutAfterProjects = await reqJson('GET', '/api/about');
+    assert.equal(aboutAfterProjects.body.author.projects.length, 2);
+    const badProjects = await reqJson('PUT', '/api/admin/about', {
+      about: { projects: 'missing-separators' },
+    }, adminJsonHeaders);
+    assert.equal(badProjects.status, 400);
+    const aboutAfterBad = await reqJson('GET', '/api/about');
+    assert.equal(aboutAfterBad.body.author.projects.length, 2, 'a rejected edit keeps the previous list');
   } finally {
     if (previousDonationDir === undefined) delete process.env.DONATION_DIR;
     else process.env.DONATION_DIR = previousDonationDir;

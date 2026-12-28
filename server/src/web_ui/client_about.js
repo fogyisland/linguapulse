@@ -61,6 +61,21 @@ function aboutThirdPartyHtml(items) {
   return '<ul class="about-third">' + rows.join('') + '</ul>';
 }
 
+/** Renders the author's other software (editable in the admin console). */
+function aboutProjectsHtml(projects) {
+  const items = Array.isArray(projects) ? projects : [];
+  if (items.length === 0) return '';
+  const rows = items.map(function (item) {
+    return '<article class="about-item">' +
+      '<h4>' + aboutEsc(item.title) + '</h4>' +
+      '<p>' + aboutEsc(item.summary || '') + '</p>' +
+      '<a class="about-link" href="' + aboutEsc(item.url) + '" target="_blank" rel="noopener noreferrer">' +
+        aboutEsc(item.url) + '<span aria-hidden="true"> ↗</span></a>' +
+    '</article>';
+  });
+  return '<div class="about-grid about-grid-2">' + rows.join('') + '</div>';
+}
+
 /** Renders the donation card (QR code, note and contact hint). */
 function aboutDonationHtml(donation) {
   const info = donation || {};
@@ -158,6 +173,11 @@ function renderAboutPage(data) {
           '<div class="about-links">' + links + '</div>' +
         '</div>' +
       '</div>' +
+    '</div>' +
+    '<div class="card about-card">' +
+      '<h3 class="about-card-title">作者其他作品</h3>' +
+      (aboutProjectsHtml(author.projects) ||
+        '<p class="small muted">暂未登记其他作品。</p>') +
     '</div>' +
     '<div class="card about-card">' +
       '<h3 class="about-card-title">第三方与许可</h3>' +
