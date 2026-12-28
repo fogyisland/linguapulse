@@ -10,6 +10,8 @@
 - **词级 DP 对齐**：服务端（`speaking_scorer.js`）与端侧（`edge_speech_engine.dart`）统一采用 Needleman-Wunsch 词级动态规划对齐，消除漏词/插词导致的整句错位扣分，并移除拼写字母伪音素误导。
 - **SM-2 持久化与云端同步**：客户端 `ReviewCard` 持久化至本地并通过 `/api/users/me/settings` 双向同步。
 - **自动化门禁与全功能导航**：新增 `.github/workflows/ci.yml` 与 `/help` 全功能帮助导航页。
+- **门禁真实化（2026-12-28 修复）**：`node --check` 只校验第一个文件，CI 与打包脚本改为逐文件调用；新增 MySQL 集成流水线与 `check_hidden_elements.mjs` 隐藏元素显示审计；Flutter SDK 固定为 3.50.4，不再跟随 `stable` 漂移。
+- **门户内联处理器转义修复**：HTML 解析器会先解码属性值里的实体，`esc()` 产生的 `&#39;` 会还原成裸撇号并击穿 JS 字符串字面量（`speakWord('don't')` 语法错误，按钮静默失效）。新增 `attrJsArg()`（先 JS 转义、后 HTML 转义）并替换全部动态值内联处理器，带回归用例。
 
 ---
 

@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-27T16:54:43.147Z",
+ "generatedAt": "2026-12-28T14:17:57.685Z",
  "lists": [
   {
    "id": "junior-3000",
@@ -117,15 +117,15 @@
     }
    ],
    "file": "junior.json",
-   "sha256": "f1ffb291772ca8c9ce13d7dac9114d7ac6b73a7a6fbc04616aa28ec75731523a",
+   "sha256": "497c905333f28d6bab11c040f7cd5504365d59023f77db7d06820e167a17b7e4",
    "source": {
     "repo": "KyleBing/english-vocabulary",
     "commit": "731240a848dca14e2cf17510f384312b788863c1",
     "path": "full_line_jsonl/sentence/正序/初中.jsonl",
     "url": "https://raw.githubusercontent.com/KyleBing/english-vocabulary/731240a848dca14e2cf17510f384312b788863c1/full_line_jsonl/sentence/%E6%AD%A3%E5%BA%8F/%E5%88%9D%E4%B8%AD.jsonl",
     "license": "BSD-3-Clause",
-    "importedAt": "2026-12-27T16:54:43.024Z",
-    "origin": "local:D:\\Temp\\opencode\\wl_src\\junior.jsonl",
+    "importedAt": "2026-12-28T14:15:41.857Z",
+    "origin": "local:D:\\ToolDevelop\\appEnligshTeaching\\server\\data\\wordlists_src\\junior.jsonl",
     "upstreamLines": 3223,
     "mergedRecords": 1232
    }
@@ -252,6 +252,262 @@
     "origin": "local:D:\\Temp\\opencode\\wl_src\\senior.jsonl",
     "upstreamLines": 6008,
     "mergedRecords": 2255
+   }
+  },
+  {
+   "id": "cet4-4500",
+   "title": "大学英语四级 4500 词",
+   "subtitle": "大学英语四级（CET-4）核心词汇，含音标、释义、搭配与例句",
+   "stage": "cet4",
+   "stageLabel": "四级",
+   "targetWords": 4500,
+   "total": 4544,
+   "letters": [
+    {
+     "letter": "a",
+     "count": 350
+    },
+    {
+     "letter": "b",
+     "count": 246
+    },
+    {
+     "letter": "c",
+     "count": 524
+    },
+    {
+     "letter": "d",
+     "count": 295
+    },
+    {
+     "letter": "e",
+     "count": 251
+    },
+    {
+     "letter": "f",
+     "count": 244
+    },
+    {
+     "letter": "g",
+     "count": 152
+    },
+    {
+     "letter": "h",
+     "count": 171
+    },
+    {
+     "letter": "i",
+     "count": 220
+    },
+    {
+     "letter": "j",
+     "count": 36
+    },
+    {
+     "letter": "k",
+     "count": 29
+    },
+    {
+     "letter": "l",
+     "count": 172
+    },
+    {
+     "letter": "m",
+     "count": 242
+    },
+    {
+     "letter": "n",
+     "count": 105
+    },
+    {
+     "letter": "o",
+     "count": 137
+    },
+    {
+     "letter": "p",
+     "count": 377
+    },
+    {
+     "letter": "q",
+     "count": 16
+    },
+    {
+     "letter": "r",
+     "count": 256
+    },
+    {
+     "letter": "s",
+     "count": 374
+    },
+    {
+     "letter": "t",
+     "count": 150
+    },
+    {
+     "letter": "u",
+     "count": 55
+    },
+    {
+     "letter": "v",
+     "count": 60
+    },
+    {
+     "letter": "w",
+     "count": 74
+    },
+    {
+     "letter": "x",
+     "count": 1
+    },
+    {
+     "letter": "y",
+     "count": 6
+    },
+    {
+     "letter": "z",
+     "count": 1
+    }
+   ],
+   "file": "cet4.json",
+   "sha256": "84e255b226006fdea477f42a850f12613261ab737b7616bebf6d403e8bafce34",
+   "source": {
+    "repo": "KyleBing/english-vocabulary",
+    "commit": "731240a848dca14e2cf17510f384312b788863c1",
+    "path": "full_line_jsonl/sentence/正序/四级.jsonl",
+    "url": "https://raw.githubusercontent.com/KyleBing/english-vocabulary/731240a848dca14e2cf17510f384312b788863c1/full_line_jsonl/sentence/%E6%AD%A3%E5%BA%8F/%E5%9B%9B%E7%BA%A7.jsonl",
+    "license": "BSD-3-Clause",
+    "importedAt": "2026-12-28T14:17:57.567Z",
+    "origin": "local:D:\\ToolDevelop\\appEnligshTeaching\\server\\data\\wordlists_src\\cet4.jsonl",
+    "upstreamLines": 7508,
+    "mergedRecords": 2964
+   }
+  },
+  {
+   "id": "cet6-6000",
+   "title": "大学英语六级 6000 词",
+   "subtitle": "大学英语六级（CET-6）核心词汇，覆盖高频学术与阅读词汇",
+   "stage": "cet6",
+   "stageLabel": "六级",
+   "targetWords": 6000,
+   "total": 3992,
+   "letters": [
+    {
+     "letter": "a",
+     "count": 293
+    },
+    {
+     "letter": "b",
+     "count": 163
+    },
+    {
+     "letter": "c",
+     "count": 436
+    },
+    {
+     "letter": "d",
+     "count": 281
+    },
+    {
+     "letter": "e",
+     "count": 220
+    },
+    {
+     "letter": "f",
+     "count": 167
+    },
+    {
+     "letter": "g",
+     "count": 104
+    },
+    {
+     "letter": "h",
+     "count": 111
+    },
+    {
+     "letter": "i",
+     "count": 253
+    },
+    {
+     "letter": "j",
+     "count": 26
+    },
+    {
+     "letter": "k",
+     "count": 11
+    },
+    {
+     "letter": "l",
+     "count": 96
+    },
+    {
+     "letter": "m",
+     "count": 197
+    },
+    {
+     "letter": "n",
+     "count": 63
+    },
+    {
+     "letter": "o",
+     "count": 113
+    },
+    {
+     "letter": "p",
+     "count": 333
+    },
+    {
+     "letter": "q",
+     "count": 20
+    },
+    {
+     "letter": "r",
+     "count": 254
+    },
+    {
+     "letter": "s",
+     "count": 436
+    },
+    {
+     "letter": "t",
+     "count": 172
+    },
+    {
+     "letter": "u",
+     "count": 66
+    },
+    {
+     "letter": "v",
+     "count": 85
+    },
+    {
+     "letter": "w",
+     "count": 82
+    },
+    {
+     "letter": "x",
+     "count": 1
+    },
+    {
+     "letter": "y",
+     "count": 8
+    },
+    {
+     "letter": "z",
+     "count": 1
+    }
+   ],
+   "file": "cet6.json",
+   "sha256": "0e78007fb62c637d934a40c16ecce2974a4fcc01d49c0d4bc13249a1fdce9e3c",
+   "source": {
+    "repo": "KyleBing/english-vocabulary",
+    "commit": "731240a848dca14e2cf17510f384312b788863c1",
+    "path": "full_line_jsonl/sentence/正序/六级.jsonl",
+    "url": "https://raw.githubusercontent.com/KyleBing/english-vocabulary/731240a848dca14e2cf17510f384312b788863c1/full_line_jsonl/sentence/%E6%AD%A3%E5%BA%8F/%E5%85%AD%E7%BA%A7.jsonl",
+    "license": "BSD-3-Clause",
+    "importedAt": "2026-12-28T14:17:57.659Z",
+    "origin": "local:D:\\ToolDevelop\\appEnligshTeaching\\server\\data\\wordlists_src\\cet6.jsonl",
+    "upstreamLines": 5651,
+    "mergedRecords": 1659
    }
   }
  ]

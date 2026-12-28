@@ -66,7 +66,7 @@ void main() {
       expect(fallback.modules, isNotEmpty);
       expect(fallback.quality.length, 5);
       expect(fallback.email, contains('@'));
-      expect(fallback.projects.first.title, 'BoomingRouter');
+      expect(fallback.projects.first.title, '如果你觉得这个很好，帮助我们 Star 下');
       expect(fallback.donation.enabled, isFalse);
     });
 
@@ -120,10 +120,10 @@ void main() {
       await revealAboutText(tester, '作者与联系');
       expect(find.textContaining('10853913@qq.com'), findsOneWidget);
 
-      await revealAboutText(tester, 'BoomingRouter');
-      expect(find.text('BoomingRouter'), findsOneWidget);
+      await revealAboutText(tester, '如果你觉得这个很好，帮助我们 Star 下');
+      expect(find.text('如果你觉得这个很好，帮助我们 Star 下'), findsOneWidget);
       expect(
-        find.textContaining('https://github.com/fogyisland/BoomRouter'),
+        find.textContaining('https://github.com/fogyisland/linguapulse'),
         findsOneWidget,
       );
 

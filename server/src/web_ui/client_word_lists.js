@@ -28,9 +28,9 @@ function formatWordCount(value) {
   return count.toLocaleString('en-US');
 }
 
-/** Escapes a value for use inside an HTML attribute holding a word. */
+/** Escapes a value for use as an inline handler argument. */
 function wordListAttr(value) {
-  return esc(String(value || '').replace(/'/g, "\\'"));
+  return attrJsArg(value);
 }
 
 /** Renders one catalogue card (one word list). */
@@ -131,7 +131,7 @@ function renderWordListLetters(list) {
     if (!letter) continue;
     chips.push('<button type="button" class="wordlist-letter' +
       (wordListState.letter === letter ? ' is-active' : '') +
-      '" data-letter="' + esc(letter) + '" onclick="filterWordListLetter(\'' + esc(letter) + '\')">' +
+      '" data-letter="' + esc(letter) + '" onclick="filterWordListLetter(\'' + attrJsArg(letter) + '\')">' +
       esc(letter.toUpperCase()) + '<span>' + formatWordCount(item.count) + '</span></button>');
   }
   container.innerHTML = chips.join('');

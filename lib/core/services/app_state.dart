@@ -91,8 +91,8 @@ class AppState extends ChangeNotifier {
   /// configuration always wins on first login.
   static const String _settingsEpoch = '1970-01-01T00:00:00.000Z';
 
-  /// Spaced-repetition memory state per sentence (SM-2), the retention
-  /// backbone that turns "practice" into "remembering".
+  /// Spaced-repetition memory state across sentences, mistake wordbook, and
+  /// vocabulary items (FSRS).
   Map<String, ReviewCard> _reviewCards = const {};
   int _totalReviews = 0;
   int _newBestCount = 0;
@@ -110,13 +110,33 @@ class AppState extends ChangeNotifier {
     return List<ReviewCard>.unmodifiable(cards);
   }
 
-  /// Sentences due for review today, ordered by most overdue first.
-  List<LessonSentence> get dueReviewLessons {
+  /// All cards due for review today (sentences + wordbook + vocabulary).
+  List<ReviewCard> get dueAllReviewCards {
     final today = _todayDateKey();
     final due = _reviewCards.values
         .where((c) => c.isDueOn(today))
         .toList()
       ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+    return List<ReviewCard>.unmodifiable(due);
+  }
+
+  /// Mistake wordbook cards due today.
+  List<ReviewCard> get dueWordbookCards => dueAllReviewCards
+      .where((c) => c.itemType == ReviewItemType.wordbook)
+      .toList(growable: false);
+
+  /// Graded vocabulary cards due today.
+  List<ReviewCard> get dueVocabCards => dueAllReviewCards
+      .where((c) => c.itemType == ReviewItemType.vocab)
+      .toList(growable: false);
+
+  /// Total number of due items across sentences, wordbook, and vocabulary.
+  int get totalDueReviewCount => dueAllReviewCards.length;
+
+  /// Sentences due for review today, ordered by most overdue first.
+  List<LessonSentence> get dueReviewLessons {
+    final due = dueAllReviewCards
+        .where((c) => c.itemType == ReviewItemType.sentence);
     return due
         .map((c) => _lessonsCache.firstWhere(
               (l) => l.id == c.sentenceId,
@@ -147,14 +167,24 @@ class AppState extends ChangeNotifier {
   int get unlockedAchievementCount =>
       achievements.where((a) => a.unlocked).length;
 
-  /// Records a review outcome and reschedules the card (SM-2).
-  void _scheduleReview(String sentenceId, double score) {
+  /// Records a review outcome and reschedules the card using FSRS.
+  void _scheduleReview(
+    String cardId,
+    double score, {
+    ReviewItemType itemType = ReviewItemType.sentence,
+    String label = '',
+  }) {
     final today = _todayDateKey();
-    final existing = _reviewCards[sentenceId] ??
-        ReviewCard(sentenceId: sentenceId, dueDate: today);
-    final quality = Sm2Scheduler.qualityFromScore(score);
-    final next = Sm2Scheduler.review(existing, quality, today);
-    _reviewCards = {..._reviewCards, sentenceId: next};
+    final existing = _reviewCards[cardId] ??
+        ReviewCard(
+          sentenceId: cardId,
+          itemType: itemType,
+          label: label,
+          dueDate: today,
+        );
+    final rating = FsrsScheduler.ratingFromScore(score);
+    final next = FsrsScheduler.review(existing, rating, today);
+    _reviewCards = {..._reviewCards, cardId: next};
     _totalReviews += 1;
     unawaited(
       _configRepo
@@ -165,6 +195,38 @@ class AppState extends ChangeNotifier {
     _settingsUpdatedAt = nowIso;
     unawaited(_configRepo.saveSettingsUpdatedAt(nowIso).catchError((_) {}));
     _scheduleSettingsPush();
+  }
+
+  /// Schedules a mistake-wordbook word review using FSRS.
+  void recordWordbookReview({
+    required String word,
+    required double accuracyPercent,
+  }) {
+    final normalized = word.trim().toLowerCase();
+    if (normalized.isEmpty) return;
+    _scheduleReview(
+      'wordbook:$normalized',
+      accuracyPercent,
+      itemType: ReviewItemType.wordbook,
+      label: word.trim(),
+    );
+    notifyListeners();
+  }
+
+  /// Schedules a graded vocabulary entry review using FSRS.
+  void recordVocabularyReview({
+    required String word,
+    required double accuracyPercent,
+  }) {
+    final normalized = word.trim().toLowerCase();
+    if (normalized.isEmpty) return;
+    _scheduleReview(
+      'vocab:$normalized',
+      accuracyPercent,
+      itemType: ReviewItemType.vocab,
+      label: word.trim(),
+    );
+    notifyListeners();
   }
 
   /// Today's curated practice pack, downloaded only on explicit user action.
@@ -218,14 +280,7 @@ class AppState extends ChangeNotifier {
     if (card == null) return;
     _reviewCards = {
       ..._reviewCards,
-      sentenceId: ReviewCard(
-        sentenceId: card.sentenceId,
-        repetitions: card.repetitions,
-        intervalDays: card.intervalDays,
-        easeFactor: card.easeFactor,
-        dueDate: _todayDateKey(),
-        lastReviewedAt: card.lastReviewedAt,
-      ),
+      sentenceId: card.copyWith(dueDate: _todayDateKey()),
     };
   }
 
@@ -878,7 +933,8 @@ class AppState extends ChangeNotifier {
         if (local == null ||
             remote.lastReviewedAt.compareTo(local.lastReviewedAt) > 0 ||
             (remote.lastReviewedAt == local.lastReviewedAt &&
-                remote.repetitions > local.repetitions)) {
+                (remote.repetitions > local.repetitions ||
+                    remote.lapses > local.lapses))) {
           merged[entry.key] = remote;
           reviewChanged = true;
         }

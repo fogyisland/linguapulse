@@ -25,6 +25,8 @@ class _TodayHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final progress = appState.progress;
     final dueCount = appState.dueReviewCount;
+    final wordDue = appState.dueWordbookCards.length + appState.dueVocabCards.length;
+    final totalDue = appState.totalDueReviewCount;
     final hasToday = appState.hasTodayPractice;
     final goalProgress = progress.dailyProgress;
     final goalMet = progress.todayXp >= progress.dailyGoalXp;
@@ -35,7 +37,9 @@ class _TodayHero extends StatelessWidget {
     final VoidCallback ctaAction;
     final bool isUrgent;
     if (dueCount > 0) {
-      ctaLabel = '开始今日复习（$dueCount 句到期）';
+      ctaLabel = wordDue > 0
+          ? '开始今日复习（$dueCount 句 · $wordDue 词）'
+          : '开始今日复习（$dueCount 句到期）';
       ctaIcon = Icons.psychology_rounded;
       ctaAction = onStartReview;
       isUrgent = true;
@@ -51,13 +55,13 @@ class _TodayHero extends StatelessWidget {
       isUrgent = false;
     }
 
-    final headline = dueCount > 0
-        ? '今天有 $dueCount 句到复习期'
+    final headline = totalDue > 0
+        ? '今天有 $totalDue 项 FSRS 待复习'
         : goalMet
             ? '今日目标已达成'
             : '今天学一点，胜过明天补';
-    final subline = dueCount > 0
-        ? '趁记忆还没溜走，花 2 分钟巩固一下'
+    final subline = totalDue > 0
+        ? '包含 $dueCount 个句子与 $wordDue 个生词/词汇，趁记忆还没溜走巩固一下'
         : '保持连续打卡，词汇和语感会一起长大';
 
     return Container(

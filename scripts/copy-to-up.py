@@ -76,6 +76,7 @@ KEY_FILES = (
     "src/mcp.js",
     "src/schema_migrations.js",
     "src/speech_assessment.js",
+    "src/speaking_scorer.js",
     "src/speech_settings.js",
     "src/client_releases.js",
     "src/word_lists.js",
@@ -89,6 +90,8 @@ KEY_FILES = (
     "src/web_ui/client_account.js",
     "src/web_ui/client_download.js",
     "src/web_ui/client_word_lists.js",
+    "src/web_ui/client_word_sprint.js",
+    "src/web_ui/client_help.js",
     "src/web_ui/client_about.js",
     "src/web_ui/client_admin_core.js",
     "src/web_ui/client_admin_overview.js",
@@ -110,8 +113,10 @@ KEY_FILES = (
     "scripts/import_word_lists.mjs",
     "test/cloud.test.js",
     "test/mysql.test.js",
+    "test/features_unit.test.js",
     "test/smoke_webpage.mjs",
     "test/check_nav_and_forms.mjs",
+    "test/check_hidden_elements.mjs",
 )
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 LOG = logging.getLogger("copy-to-up")
@@ -199,9 +204,20 @@ def assert_test_summary(label: str, code: int, output: str) -> None:
 
 
 def gate_js_syntax() -> None:
-    """Syntax-check server entry points and every browser client module."""
-    targets = [SERVER_DIR / "src" / "app.js", SERVER_DIR / "src" / "web_page.js"]
-    targets += sorted((SERVER_DIR / "src" / "web_ui").glob("*.js"))
+    """Syntax-check every server module.
+
+    `node --check` only validates the FIRST file passed to it, so each module
+    has to be checked in its own invocation.
+    """
+    targets: list[Path] = []
+    for folder in ("src", "scripts", "test"):
+        base = SERVER_DIR / folder
+        if not base.is_dir():
+            continue
+        targets += sorted(p for p in base.rglob("*.js") if "node_modules" not in p.parts)
+        targets += sorted(p for p in base.rglob("*.mjs") if "node_modules" not in p.parts)
+    if not targets:
+        raise BuildError("No JavaScript modules found to syntax-check")
     for target in targets:
         code, output = run_command(
             f"node --check {target.name}",
@@ -302,6 +318,7 @@ def run_gates() -> None:
     gate_css_balance()
     gate_node_script("smoke_webpage.mjs")
     gate_node_script("check_nav_and_forms.mjs")
+    gate_node_script("check_hidden_elements.mjs")
     gate_unit_tests()
     gate_mysql_tests()
     LOG.info("All quality gates passed.")

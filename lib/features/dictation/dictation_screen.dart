@@ -194,6 +194,16 @@ class _DictationScreenState extends State<DictationScreen>
       sentenceId: lesson.id,
       accuracyPercent: result.accuracyPercent,
     );
+    for (final item in result.items) {
+      if ((item.status == DiffWordStatus.wrong ||
+              item.status == DiffWordStatus.missing) &&
+          item.expected.length >= 2) {
+        appState.recordWordbookReview(
+          word: item.expected,
+          accuracyPercent: 0,
+        );
+      }
+    }
     if (result.accuracyPercent >= 80) {
       AppHaptics.success();
     } else {

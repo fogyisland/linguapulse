@@ -4,7 +4,7 @@
    State, utilities, theme, toasts, API layer, curriculum, auth, profile.
    ========================================================================== */
 const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1'];
-const TAB_ORDER = ['overview', 'daily', 'curriculum', 'vocabulary', 'wordlists', 'stories', 'dictation', 'speaking', 'profile', 'account', 'download', 'help', 'about', 'admin'];
+const TAB_ORDER = ['overview', 'daily', 'curriculum', 'vocabulary', 'wordlists', 'wordsprint', 'cetsprint', 'stories', 'dictation', 'speaking', 'profile', 'account', 'download', 'help', 'about', 'admin'];
 // The curriculum library reveals lessons progressively: only the first batch
 // renders on entry, and a "继续展开" control unveils further batches so the page
 // never opens as one very long list.
@@ -73,6 +73,14 @@ function todayKey() {
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ESC_MAP[c]);
+/* Escapes a value for the JavaScript string-literal context (single quotes).
+   Used before HTML escaping: the HTML parser decodes attribute entities before
+   the inline handler is compiled, so a raw `&#39;` would come back as a bare
+   `'` and break the literal (`SyntaxError: missing ) after argument list`). */
+const JS_STR_ESC = { '\\': '\\\\', "'": "\\'", '\n': '\\n', '\r': '\\r' };
+const jsStrEsc = (v) => String(v ?? '').replace(/[\\'\n\r]/g, (c) => JS_STR_ESC[c]);
+/* Ready-to-embed argument for an inline `onclick="fn('...')"` handler. */
+const attrJsArg = (v) => esc(jsStrEsc(v));
 const scoreColor = (s) => (s >= 85 ? 'var(--emerald)' : s >= 70 ? 'var(--amber)' : 'var(--coral)');
 const scoreChip = (s) => (s >= 85 ? 'chip-ok' : s >= 65 ? 'chip-warn' : 'chip-bad');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -347,6 +355,8 @@ const TAB_TITLES = {
   curriculum: '课程路径',
   vocabulary: '分级词汇',
   wordlists: '初高中词表',
+  wordsprint: '单词速记',
+  cetsprint: '4-6级速记',
   stories: '分级绘本',
   dictation: '精听听写',
   speaking: '口音评测',
@@ -610,6 +620,8 @@ function switchTab(name, btnEl, options = {}) {
     loadVocabulary();
   }
   if (tab === 'wordlists' && typeof loadWordListCatalog === 'function') loadWordListCatalog();
+  if (tab === 'wordsprint' && typeof loadWordSprint === 'function') loadWordSprint(false, 'school');
+  if (tab === 'cetsprint' && typeof loadWordSprint === 'function') loadWordSprint(false, 'cet');
   if (tab === 'stories' && !$id('storyGrid').dataset.loaded) {
     $id('storyGrid').dataset.loaded = '1';
     loadStories();
@@ -838,7 +850,7 @@ function renderLevelRail() {
         '<span class="ls-mastery">已掌握 ' + done + ' / ' + total + ' 句</span>'
       : '';
     return '<button class="level-step' + (isActive ? ' is-active' : '') + (isCurrent ? ' is-current' : '') +
-      '" role="tab" aria-selected="' + isActive + '" data-level="' + esc(level) + '" onclick="toggleLevelFilter(\'' + esc(level) + '\')">' +
+      '" role="tab" aria-selected="' + isActive + '" data-level="' + esc(level) + '" onclick="toggleLevelFilter(\'' + attrJsArg(level) + '\')">' +
       '<span class="ls-top"><span class="ls-code">' + esc(level) + '</span>' + tag + '</span>' +
       '<span class="ls-name">' + esc(g.name) + '</span>' +
       '<span class="ls-tagline">' + esc(g.tagline || '') + '</span>' +
@@ -1934,4 +1946,157 @@ function renderSpark(scores) {
   wrap.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
     '<polygon class="spark-area" points="' + area + '"/><polyline class="spark-line" points="' + pts + '"/>' +
     '<circle class="spark-dot" cx="' + x(scores.length - 1).toFixed(1) + '" cy="' + y(last).toFixed(1) + '" r="4" style="fill:' + scoreColor(last) + '"/></svg>';
+}
+
+/* ---------- FSRS Spaced Repetition (v4.5/5 compatible) ---------- */
+const FSRS_WEIGHTS = [
+  0.4072, 1.1829, 3.1262, 15.4722,
+  7.2102, 0.5316, 1.0651, 0.0234,
+  1.616, 0.1544, 1.0824, 1.9813,
+  0.0953, 0.2975, 2.2042, 0.2407,
+  2.9466,
+];
+const FSRS_DECAY = -0.5;
+const FSRS_FACTOR = Math.pow(0.9, 1 / FSRS_DECAY) - 1;
+const FSRS_STORAGE_KEY = 'lp_fsrs_cards_v1';
+
+function fsrsRatingFromScore(score) {
+  if (score >= 95) return 4; // Easy
+  if (score >= 80) return 3; // Good
+  if (score >= 65) return 2; // Hard
+  return 1; // Again
+}
+
+function fsrsAddDays(dayStr, days) {
+  const d = new Date(dayStr + 'T00:00:00Z');
+  if (Number.isNaN(d.getTime())) return dayStr;
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function fsrsDaysBetween(fromDay, toDay) {
+  const a = new Date(fromDay + 'T00:00:00Z');
+  const b = new Date(toDay + 'T00:00:00Z');
+  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return 0;
+  return Math.max(0, Math.round((b - a) / 86400000));
+}
+
+function fsrsReview(card, rating, today, requestRetention) {
+  const retention = typeof requestRetention === 'number' ? requestRetention : 0.9;
+  const w = FSRS_WEIGHTS;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const nextInterval = (s) => clamp(
+    Math.round((s / FSRS_FACTOR) * (Math.pow(retention, 1 / FSRS_DECAY) - 1)),
+    1,
+    365,
+  );
+  const initD = (r) => clamp(w[4] - Math.exp(w[5] * (r - 1)) + 1, 1, 10);
+  const isNew = !card || !card.state || card.stability <= 0;
+
+  if (isNew) {
+    const s = Math.max(0.1, w[rating - 1]);
+    const d = initD(rating);
+    if (rating === 1) {
+      return Object.assign({}, card, {
+        repetitions: 0,
+        intervalDays: 1,
+        stability: Number(s.toFixed(4)),
+        difficulty: Number(d.toFixed(4)),
+        lapses: (card && card.lapses) || 0,
+        state: 1,
+        dueDate: today,
+        lastReviewedAt: today,
+      });
+    }
+    const iv = nextInterval(s);
+    return Object.assign({}, card, {
+      repetitions: 1,
+      intervalDays: iv,
+      stability: Number(s.toFixed(4)),
+      difficulty: Number(d.toFixed(4)),
+      lapses: (card && card.lapses) || 0,
+      state: 2,
+      dueDate: fsrsAddDays(today, iv),
+      lastReviewedAt: today,
+    });
+  }
+
+  const elapsed = card.lastReviewedAt ? fsrsDaysBetween(card.lastReviewedAt, today) : (card.intervalDays || 0);
+  const r = elapsed <= 0 ? 1 : Math.pow(1 + (FSRS_FACTOR * elapsed) / card.stability, FSRS_DECAY);
+  const nextD = clamp(w[7] * initD(4) + (1 - w[7]) * (card.difficulty - w[6] * (rating - 3)), 1, 10);
+
+  if (rating === 1) {
+    const nextS = clamp(
+      w[11] * Math.pow(card.difficulty, -w[12]) * (Math.pow(card.stability + 1, w[13]) - 1) * Math.exp((1 - r) * w[14]),
+      0.1,
+      Math.max(0.1, card.stability),
+    );
+    return Object.assign({}, card, {
+      repetitions: 0,
+      intervalDays: 1,
+      stability: Number(nextS.toFixed(4)),
+      difficulty: Number(nextD.toFixed(4)),
+      lapses: (card.lapses || 0) + 1,
+      state: 3,
+      dueDate: today,
+      lastReviewedAt: today,
+    });
+  }
+
+  const hardPen = rating === 2 ? w[15] : 1;
+  const easyBonus = rating === 4 ? w[16] : 1;
+  const factor = Math.exp(w[8]) * (11 - card.difficulty) * Math.pow(card.stability, -w[9]) *
+    (Math.exp((1 - r) * w[10]) - 1) * hardPen * easyBonus;
+  const nextS = Math.max(0.1, card.stability * (1 + factor));
+  const iv = nextInterval(nextS);
+  return Object.assign({}, card, {
+    repetitions: (card.repetitions || 0) + 1,
+    intervalDays: iv,
+    stability: Number(nextS.toFixed(4)),
+    difficulty: Number(nextD.toFixed(4)),
+    state: 2,
+    dueDate: fsrsAddDays(today, iv),
+    lastReviewedAt: today,
+  });
+}
+
+function loadFsrsCards() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FSRS_STORAGE_KEY) || '{}');
+    return raw && typeof raw === 'object' ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function fsrsScheduleLocalCard(cardId, score, meta) {
+  const cards = loadFsrsCards();
+  const today = new Date().toISOString().slice(0, 10);
+  const existing = cards[cardId] || Object.assign({ sentenceId: cardId, state: 0, stability: 0, difficulty: 5, lapses: 0 }, meta || {});
+  const next = fsrsReview(existing, fsrsRatingFromScore(score), today);
+  cards[cardId] = next;
+  try {
+    localStorage.setItem(FSRS_STORAGE_KEY, JSON.stringify(cards));
+  } catch {}
+  return next;
+}
+
+let _lpToastTimer = null;
+function showRetentionToast(message) {
+  if (typeof document === 'undefined' || !message) return;
+  let el = document.getElementById('lpToast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'lpToast';
+    el.className = 'lp-toast';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    document.body.appendChild(el);
+  }
+  el.textContent = message;
+  el.classList.add('is-visible');
+  if (_lpToastTimer) clearTimeout(_lpToastTimer);
+  _lpToastTimer = setTimeout(() => {
+    el.classList.remove('is-visible');
+  }, 2200);
 }

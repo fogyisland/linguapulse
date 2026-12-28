@@ -63,6 +63,28 @@ const LISTS = Object.freeze([
     sourceFile: 'senior.jsonl',
     upstreamPath: 'full_line_jsonl/sentence/正序/高中.jsonl',
   },
+  {
+    id: 'cet4-4500',
+    title: '大学英语四级 4500 词',
+    subtitle: '大学英语四级（CET-4）核心词汇，含音标、释义、搭配与例句',
+    stage: 'cet4',
+    stageLabel: '四级',
+    targetWords: 4500,
+    file: 'cet4.json',
+    sourceFile: 'cet4.jsonl',
+    upstreamPath: 'full_line_jsonl/sentence/正序/四级.jsonl',
+  },
+  {
+    id: 'cet6-6000',
+    title: '大学英语六级 6000 词',
+    subtitle: '大学英语六级（CET-6）核心词汇，覆盖高频学术与阅读词汇',
+    stage: 'cet6',
+    stageLabel: '六级',
+    targetWords: 6000,
+    file: 'cet6.json',
+    sourceFile: 'cet6.jsonl',
+    upstreamPath: 'full_line_jsonl/sentence/正序/六级.jsonl',
+  },
 ]);
 
 /** Parses `--flag value` / `--flag=value` style arguments. */
@@ -299,13 +321,17 @@ function writeLicenseFile(outDir, licenseBody) {
   return target;
 }
 
-/** Resolves the upstream licence text (local copy first, then network). */
-async function resolveLicenseText(sourceDir) {
+/** Resolves the upstream licence text (local copy first, then existing, then network). */
+async function resolveLicenseText(sourceDir, outDir) {
   if (sourceDir) {
     const localPath = path.join(sourceDir, 'LICENSE');
     if (fs.existsSync(localPath)) {
       return fs.readFileSync(localPath, 'utf8');
     }
+  }
+  const existingLicense = outDir ? path.join(outDir, 'LICENSE-KyleBing-English-Vocabulary.txt') : '';
+  if (existingLicense && fs.existsSync(existingLicense)) {
+    return null;
   }
   return await downloadText(upstreamUrl('LICENSE'));
 }
@@ -319,6 +345,27 @@ async function main() {
 
   const catalogue = [];
   for (const definition of LISTS) {
+    const target = path.join(outDir, definition.file);
+    const localSource = sourceDir ? path.join(sourceDir, definition.sourceFile) : '';
+    if (sourceDir && !fs.existsSync(localSource) && fs.existsSync(target)) {
+      const existingRaw = fs.readFileSync(target, 'utf8');
+      const existingPayload = JSON.parse(existingRaw);
+      catalogue.push({
+        id: definition.id,
+        title: definition.title,
+        subtitle: definition.subtitle,
+        stage: definition.stage,
+        stageLabel: definition.stageLabel,
+        targetWords: definition.targetWords,
+        total: existingPayload.total || (existingPayload.entries ? existingPayload.entries.length : 0),
+        letters: existingPayload.letters || buildLetters(existingPayload.entries || []),
+        file: definition.file,
+        sha256: sha256(Buffer.from(existingRaw, 'utf8')),
+        source: existingPayload.source || {},
+      });
+      console.log(`[import] ${definition.id}: 复用已有词表 -> ${target}`);
+      continue;
+    }
     const { entries, origin, rawLines, merged } = await buildList(definition, sourceDir);
     const payload = {
       id: definition.id,
@@ -343,7 +390,6 @@ async function main() {
       entries,
     };
     const json = JSON.stringify(payload, null, 1);
-    const target = path.join(outDir, definition.file);
     fs.writeFileSync(target, json + '\n', 'utf8');
     catalogue.push({
       id: definition.id,
@@ -374,9 +420,12 @@ async function main() {
     JSON.stringify(index, null, 1) + '\n',
     'utf8',
   );
-  const licensePath = writeLicenseFile(outDir, await resolveLicenseText(sourceDir));
+  const licenseText = await resolveLicenseText(sourceDir, outDir);
+  if (licenseText) {
+    const licensePath = writeLicenseFile(outDir, licenseText);
+    console.log(`[import] 许可副本: ${licensePath}`);
+  }
   console.log(`[import] 目录索引: ${path.join(outDir, 'index.json')}`);
-  console.log(`[import] 许可副本: ${licensePath}`);
 }
 
 main().catch((err) => {

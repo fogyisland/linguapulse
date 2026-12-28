@@ -118,11 +118,18 @@ flutter test                   # 客户端单元测试与 390×844 真机尺寸�
 flutter analyze                # 静态检查（已迁移 material_ui/cupertino_ui，当前 0 issue）
 ```
 
-一键门禁并同步部署包（`scripts/copy-to-up.py`：先跑上述 Node/MySQL 门禁与 `smoke_webpage.mjs` / `check_nav_and_forms.mjs`，任一步失败不会触碰 `Up/`；通过后镜像 `Up/server` 并以平铺结构重打、校验 `Up/server.rar`，输出文件数/字节数/rar 哈希）：
+一键门禁并同步部署包（`scripts/copy-to-up.py`：先跑上述 Node/MySQL 门禁与 `smoke_webpage.mjs` / `check_nav_and_forms.mjs` / `check_hidden_elements.mjs`，任一步失败不会触碰 `Up/`；通过后镜像 `Up/server` 并以平铺结构重打、校验 `Up/server.rar`，输出文件数/字节数/rar 哈希）：
 
 ```bash
 python scripts/copy-to-up.py
 ```
+
+> **持续集成**：`.github/workflows/ci.yml` 在每次 push / PR 上跑三条流水线——① Node 门禁（逐文件 `node --check`、CSS 配平、门户冒烟、导航表单检查、隐藏元素显示审计、`npm test`）；② MySQL 集成门禁（`mysql:8.0` 服务容器 + `npm run test:mysql`）；③ Flutter 门禁（`flutter analyze` + `flutter test`，SDK 固定为项目使用的 3.50.4）。
+> **注意**：`node --check` 只校验传入的**第一个**文件，批量写法会静默跳过其余文件——门禁脚本与 CI 都必须逐文件调用。
+>
+> **门户内联事件处理器的转义约定**：HTML 解析器会在编译内联处理器**之前**解码属性值里的字符实体，因此 `esc()` 产生的 `&#39;` 会还原成裸撇号并击穿 JS 字符串字面量。动态值嵌入 `onclick="fn('…')"` 时必须使用 `attrJsArg()`（`client_core.js`）：先做 JS 上下文转义（`jsStrEsc`），再做 HTML 属性转义（`esc`）。`server/test/features_unit.test.js` 有对应回归用例（同时验证处理器可编译且参数原样往返）。
+>
+> **隐藏元素显示审计**：`server/test/check_hidden_elements.mjs` 扫描 `body.html` 中带 `hidden` 属性的元素，校验其 CSS 类没有把 `display` 改成 `flex/grid/block` 等——作者样式会压过 UA 的 `[hidden] { display: none }`，漏写 `.x[hidden] { display: none; }` 会让元素常驻可见。
 
 > 系统**不内置任何默认账号**（无 `admin/admin1234`、`demo/demo1234` 等种子数据），首个管理员只能通过 `/init` 安装向导第 3 页创建，或由站点管理员调用 `POST /api/users/me/...` 以外的注册接口后手动提权。
 > 全新部署（无任何用户且无 `data/init-state.json`）直接使用 `/init` 安装向导配置数据库、管理员与站点设置，见下节。

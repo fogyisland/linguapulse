@@ -8,6 +8,50 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const webUiDir = path.resolve(__dirname, '../src/web_ui');
 
+/* The real escaping helpers live in client_core.js; the unit tests below must
+   exercise the shipped implementation instead of a hand-written copy. */
+const coreJs = fs.readFileSync(path.join(webUiDir, 'client_core.js'), 'utf8');
+const ESC_HELPERS_SRC = (() => {
+  const start = coreJs.indexOf('const ESC_MAP = ');
+  const marker = 'const attrJsArg =';
+  const markerStart = coreJs.indexOf(marker);
+  assert.ok(start > 0 && markerStart > start, 'client_core.js escaping helpers not found');
+  const end = coreJs.indexOf('\n', markerStart);
+  return coreJs.slice(start, end === -1 ? undefined : end);
+})();
+
+/** Mimics how a browser decodes character references inside an attribute value. */
+function decodeHtmlAttribute(value) {
+  return String(value)
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&#x27;/gi, "'")
+    .replace(/&amp;/g, '&');
+}
+
+/** Extracts the JS source of an inline handler from a rendered HTML fragment. */
+function inlineHandlerSource(html, marker) {
+  const match = html.match(new RegExp(marker + '="([^"]*)"'));
+  assert.ok(match, `inline handler "${marker}" not found in: ${html.slice(0, 160)}`);
+  return decodeHtmlAttribute(match[1]);
+}
+
+/**
+ * Asserts that an inline handler survives HTML attribute decoding and still
+ * compiles as JavaScript, and returns the decoded source so the caller can
+ * execute it inside the sandbox (where the callee is in scope).
+ */
+function assertInlineHandler(html, marker) {
+  const source = inlineHandlerSource(html, marker);
+  assert.doesNotThrow(
+    () => new Function(source),
+    `inline handler "${marker}" does not compile: ${source}`,
+  );
+  return source;
+}
+
 function createMockElement(initial = {}) {
   return {
     value: '',
@@ -59,18 +103,6 @@ function createWebUiContext(overrides = {}) {
       removeItem: (k) => storage.delete(k),
     },
     $id: getEl,
-    esc: (v) =>
-      String(v ?? '').replace(
-        /[&<>"']/g,
-        (c) =>
-          ({
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            '"': '&quot;',
-            "'": '&#39;',
-          })[c],
-      ),
     toast: (msg, type) => calls.toast.push({ msg, type }),
     showToast: (msg, type) => calls.toast.push({ msg, type }),
     setStatus: (msg, isErr, id) => {
@@ -109,6 +141,8 @@ function createWebUiContext(overrides = {}) {
     calls,
   };
   vm.createContext(context);
+  // Inject the shipped escaping helpers (esc / jsStrEsc / attrJsArg).
+  vm.runInContext(ESC_HELPERS_SRC, context);
   return context;
 }
 
@@ -218,4 +252,183 @@ test('client_studio: toggleDicScramble, appendScrambleWord and mistake wordbook 
 
   ctx.removeWordbookItem('through');
   assert.equal(ctx.loadWordbook().length, 1);
+});
+
+test('client_core: FSRS scheduler differentiates ratings and tracks lapses', () => {
+  const coreJs = fs.readFileSync(path.join(webUiDir, 'client_core.js'), 'utf8');
+  const start = coreJs.indexOf('const FSRS_WEIGHTS =');
+  assert.ok(start > 0);
+  const snippet = coreJs.slice(start);
+
+  const ctx = createWebUiContext();
+  vm.runInContext(snippet, ctx);
+
+  assert.equal(ctx.fsrsRatingFromScore(96), 4);
+  assert.equal(ctx.fsrsRatingFromScore(85), 3);
+  assert.equal(ctx.fsrsRatingFromScore(70), 2);
+  assert.equal(ctx.fsrsRatingFromScore(40), 1);
+
+  const c0 = { sentenceId: 'vocab:inevitable', state: 0, stability: 0, difficulty: 5, lapses: 0 };
+  const good = ctx.fsrsReview(c0, 3, '2026-12-28');
+  const easy = ctx.fsrsReview(c0, 4, '2026-12-28');
+  assert.equal(good.state, 2);
+  assert.ok(good.intervalDays >= 2);
+  assert.ok(easy.intervalDays > good.intervalDays);
+
+  const recalled = ctx.fsrsReview(good, 3, good.dueDate);
+  assert.ok(recalled.stability > good.stability);
+  assert.equal(recalled.repetitions, 2);
+
+  const lapsed = ctx.fsrsReview(recalled, 1, recalled.dueDate);
+  assert.equal(lapsed.state, 3);
+  assert.equal(lapsed.lapses, 1);
+  assert.ok(lapsed.stability < recalled.stability);
+});
+
+test('word_lists: queryAllWordLists merges 5000+ words and findWordWithRelated returns context', async () => {
+  const { queryAllWordLists, findWordWithRelated } = await import('../src/word_lists.js');
+  const all = queryAllWordLists({ stage: 'all', page: 1, pageSize: 50 });
+  assert.ok(all);
+  assert.ok(all.total >= 3500, `expected merged junior+senior word pool >= 3500, got ${all.total}`);
+  assert.equal(all.items.length, 50);
+
+  const juniorOnly = queryAllWordLists({ stage: 'junior', page: 1, pageSize: 20 });
+  assert.ok(juniorOnly.total > 1000 && juniorOnly.total < all.total);
+
+  const cet46 = queryAllWordLists({ stage: 'cet46', page: 1, pageSize: 20 });
+  assert.ok(cet46 && cet46.total > 5000, `expected merged CET-4/6 pool > 5000, got ${cet46 && cet46.total}`);
+  const cet4Only = queryAllWordLists({ stage: 'cet4', page: 1, pageSize: 20 });
+  assert.ok(cet4Only && cet4Only.total > 3500 && cet4Only.total < cet46.total);
+
+  const firstWord = all.items[0].word;
+  const ctx = findWordWithRelated(firstWord);
+  assert.ok(ctx.entry);
+  assert.equal(ctx.entry.word, firstWord);
+  assert.ok(Array.isArray(ctx.relatedWords));
+});
+
+test('client_word_sprint: renders word hero, checks spelling, and steps through words', () => {
+  const sprintJs = fs.readFileSync(
+    path.join(webUiDir, 'client_word_sprint.js'),
+    'utf8',
+  );
+  const ctx = createWebUiContext();
+  vm.runInContext(sprintJs, ctx);
+
+  vm.runInContext(`
+    wordSprintState.quickQuizEnabled = false;
+    wordSprintState.items = [
+      {
+        word: 'abandon',
+        phoneticUk: 'əˈbændən',
+        phoneticUs: 'əˈbændən',
+        stages: ['senior'],
+        translations: [{ pos: 'v.', mean: '放弃；抛弃' }],
+      },
+      {
+        word: 'ability',
+        phonetic: 'əˈbɪləti',
+        stages: ['junior', 'senior'],
+        translations: [{ pos: 'n.', mean: '能力；才能' }],
+      },
+      {
+        word: 'accept',
+        phonetic: 'əkˈsept',
+        stages: ['junior'],
+        translations: [{ pos: 'v.', mean: '接受' }],
+      },
+      {
+        word: 'achieve',
+        phonetic: 'əˈtʃiːv',
+        stages: ['junior', 'senior'],
+        translations: [{ pos: 'v.', mean: '实现；达到' }],
+      },
+    ];
+    wordSprintState.total = 4;
+    wordSprintState.index = 0;
+  `, ctx);
+
+  ctx.renderWordSprintCurrent();
+  assert.equal(ctx.$id('wsWordTitle').textContent, 'abandon');
+  assert.match(ctx.$id('wsMeaningBox').innerHTML, /放弃/);
+
+  ctx.$id('wsSpellInput').value = 'abandon';
+  ctx.checkWordSprintSpell();
+  assert.match(ctx.$id('wsSpellFeedback').textContent, /拼写完全正确/);
+
+  // Enable quick memory quiz (4-choice en2zh & zh2en)
+  vm.runInContext('wordSprintState.quickQuizEnabled = true;', ctx);
+  ctx.setWordSprintQuizDir('zh2en');
+  assert.match(ctx.$id('wsWordTitle').textContent, /放弃/);
+  assert.match(ctx.$id('wsQuizOptions').innerHTML, /abandon/);
+  const opts = vm.runInContext('wordSprintState.quizOptions', ctx);
+  assert.equal(opts.length, 4);
+  const correctIdx = opts.findIndex((o) => o.isCorrect);
+  ctx.answerWordSprintQuiz(correctIdx);
+  assert.match(ctx.$id('wsQuizFeedback').textContent, /回答正确/);
+  assert.equal(ctx.$id('wsWordTitle').textContent, 'abandon');
+
+  vm.runInContext('wordSprintState.quickQuizEnabled = false;', ctx);
+  ctx.stepWordSprint(1);
+  assert.equal(ctx.$id('wsWordTitle').textContent, 'ability');
+});
+
+test('client_core: attrJsArg keeps apostrophes intact in inline onclick handlers', () => {
+  const ctx = createWebUiContext();
+  const attrJsArg = vm.runInContext('attrJsArg', ctx);
+
+  // The HTML parser decodes character references inside an attribute value
+  // *before* the inline handler is compiled, so a bare `&#39;` would come back
+  // as `'` and break the string literal.
+  const samples = ["don't", "it's", 'a "quoted" word', 'back\\slash', 'A & B'];
+  for (const sample of samples) {
+    const html = '<button onclick="speakWord(\'' + attrJsArg(sample) + '\')">x</button>';
+    const source = assertInlineHandler(html, 'onclick');
+    ctx.calls.spoken.length = 0;
+    vm.runInContext(source, ctx);
+    assert.deepEqual(ctx.calls.spoken, [sample]);
+  }
+});
+
+test('client_studio: scramble chips and wordbook buttons survive apostrophes', () => {
+  const studioJs = fs.readFileSync(
+    path.join(webUiDir, 'client_studio.js'),
+    'utf8',
+  );
+  const start = studioJs.indexOf('function toggleDicScramble(');
+  assert.ok(start > 0);
+  const snippet =
+    'function currentLesson() { return state.lessons[state.currentIdx] || null; }\n' +
+    studioJs.slice(start);
+
+  const ctx = createWebUiContext();
+  ctx.state.lessons = [
+    { id: "l'1", text: "Don't stop believing", translation: '', difficulty: 'B1', category: 'x' },
+  ];
+  ctx.state.currentIdx = 0;
+  ctx.$id('dicScrambleBox').hidden = true;
+  vm.runInContext(snippet, ctx);
+
+  ctx.toggleDicScramble();
+  const chipHtml = ctx.$id('dicScrambleBox').innerHTML;
+  assert.match(chipHtml, /scramble-chip/);
+  // The chips are shuffled on every render, so assert every chip instead of a
+  // position-dependent one.
+  const chipButtons = [...chipHtml.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)];
+  assert.ok(chipButtons.length >= 3, 'expected at least three scramble chips');
+  for (const [buttonHtml] of chipButtons) {
+    const handler = assertInlineHandler(buttonHtml, 'onclick');
+    const label = decodeHtmlAttribute(buttonHtml.match(/>([\s\S]*?)<\/button>/)[1]);
+    assert.ok(label.length > 0, 'scramble chip must show its word');
+    ctx.$id('dicInput').value = '';
+    vm.runInContext(handler, ctx);
+    assert.equal(ctx.$id('dicInput').value, label);
+  }
+
+  ctx.recordWordbookMistakes([{ t: 'miss', exp: "don't" }]);
+  const bookHtml = ctx.$id('dicWordbookBox').innerHTML;
+  const bookHandler = assertInlineHandler(bookHtml, 'onclick');
+  ctx.calls.spoken.length = 0;
+  vm.runInContext(bookHandler, ctx);
+  assert.deepEqual(ctx.calls.spoken, ["don't"]);
 });

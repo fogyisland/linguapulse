@@ -31,6 +31,14 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M10 7h6M10 11h6M10 15h4"/></svg>
         <span>词表</span>
       </a>
+      <a class="nav-tab" data-tab="wordsprint" href="/wordsprint" onclick="return handleTabLink(event, 'wordsprint')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+        <span>速记</span>
+      </a>
+      <a class="nav-tab" data-tab="cetsprint" href="/cetsprint" onclick="return handleTabLink(event, 'cetsprint')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+        <span>4-6级</span>
+      </a>
       <a class="nav-tab" data-tab="stories" href="/stories" onclick="return handleTabLink(event, 'stories')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a4 4 0 0 0-4 4 4 4 0 0 0-4-4z"/></svg>
         <span>绘本</span>
@@ -162,7 +170,8 @@
         <p class="sub" id="ovBriefHint">登录后自动汇总你的 CEFR 等级、累计 XP、连续打卡与已掌握句子；未登录也可直接开始今日一练。</p>
         <div class="biz-briefing-actions">
           <button type="button" class="btn-primary btn-sm" onclick="switchTabByName('daily')">进入今日一练</button>
-          <button type="button" class="btn-outline btn-sm" onclick="openTrackFromHome('business')">商务专项训练</button>
+          <button type="button" class="btn-outline btn-sm" onclick="switchTabByName('wordsprint')">初高中单词速记</button>
+          <button type="button" class="btn-outline btn-sm" onclick="switchTabByName('cetsprint')">大学 4-6 级速记</button>
           <button type="button" class="btn-ghost btn-sm" onclick="scrollToLeaderboard()">查看排行榜</button>
         </div>
       </div>
@@ -187,6 +196,45 @@
           <strong class="biz-kpi-value" id="ovMastered">—</strong>
           <span class="biz-kpi-note">评测分数 ≥ 80</span>
         </div>
+      </div>
+    </div>
+
+    <div class="card retention-cockpit" id="retentionCockpit">
+      <div class="retention-head">
+        <div>
+          <span class="wordlist-eyebrow">DAILY HABIT LOOP · 每日留存引擎</span>
+          <h3>今日记忆与输入输出闭环</h3>
+          <p class="small muted au-mb-0" id="rcGoalHint">每天 10 分钟「单词速记 + 精听输出」，让长期记忆留存率提升 30%。</p>
+        </div>
+        <div class="retention-meter">
+          <div class="retention-meter-label">
+            <span class="small muted">今日习惯达成度</span>
+            <strong id="rcGoalPct">0%</strong>
+          </div>
+          <div class="retention-bar"><div class="retention-bar-fill" id="rcGoalFill" style="width:0%"></div></div>
+        </div>
+      </div>
+      <div class="retention-grid">
+        <button type="button" class="rc-card is-hot" onclick="openWordSprintDue()">
+          <span class="rc-kicker">FSRS 到期复习</span>
+          <strong class="rc-val" id="rcDueCount">0 词</strong>
+          <span class="rc-sub" id="rcDueSub">点击立即清零今日复习 →</span>
+        </button>
+        <button type="button" class="rc-card" onclick="switchTabByName('wordsprint')">
+          <span class="rc-kicker">初高中 5000+ 速记</span>
+          <strong class="rc-val" id="rcTotalScheduled">0 词已调度</strong>
+          <span class="rc-sub">4 选 1 双向测验 · 例句文章联动 →</span>
+        </button>
+        <button type="button" class="rc-card" onclick="switchTabByName('cetsprint')">
+          <span class="rc-kicker">大学 4-6 级速记</span>
+          <strong class="rc-val">CET-4 / CET-6</strong>
+          <span class="rc-sub">四六级高频考纲词沉浸记忆 →</span>
+        </button>
+        <button type="button" class="rc-card" onclick="switchTabByName('dictation')">
+          <span class="rc-kicker">生词本待巩固</span>
+          <strong class="rc-val" id="rcWordbookCount">0 词</strong>
+          <span class="rc-sub">前往精听听写强化拼写 →</span>
+        </button>
       </div>
     </div>
 
@@ -403,10 +451,13 @@
           <h2>初中英语 3000 词 · 高中英语 5000 词</h2>
           <p class="sub">按课标学段整理的核心词表：英美音标、词性释义、常用搭配与例句，支持按字母浏览与关键词检索。</p>
         </div>
-        <button type="button" id="wordListRefreshBtn" class="btn-outline btn-sm" onclick="loadWordListCatalog(true)">
-          <svg class="lp-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3"/><path d="M20 20v-4h-4"/></svg>
-          刷新词表
-        </button>
+        <div class="row au-gap-8">
+          <a class="btn-primary btn-sm" href="/wordsprint" onclick="return handleTabLink(event, 'wordsprint')">进入 5000+ 单词速记 →</a>
+          <button type="button" id="wordListRefreshBtn" class="btn-outline btn-sm" onclick="loadWordListCatalog(true)">
+            <svg class="lp-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3"/><path d="M20 20v-4h-4"/></svg>
+            刷新词表
+          </button>
+        </div>
       </div>
       <div id="wordListNotice" class="wordlist-notice" role="status" aria-live="polite" hidden></div>
       <div id="wordListCatalog" class="wordlist-catalog" aria-live="polite">
@@ -455,6 +506,136 @@
         </div>
       </div>
     </div>
+  </section>
+
+  <!-- ===================== TAB: WORD SPRINT (初高中单词快速记忆) ===================== -->
+  <section id="tab-wordsprint" class="tab-panel">
+    <div class="ws-shell">
+      <div class="card ws-top-bar">
+        <div class="ws-top-head">
+          <div>
+            <span class="wordlist-eyebrow" id="wsEyebrow">RAPID MEMORY · 初高中单词快速记忆</span>
+            <h2 id="wsMainTitle">5000+ 考纲词汇沉浸速记</h2>
+          </div>
+          <div class="ws-stats-pill" id="wsStatsPill">加载词库中…</div>
+        </div>
+        <div class="ws-controls">
+          <div class="seg" id="wsStageSeg" role="group" aria-label="学段筛选">
+            <button type="button" class="active" data-stage="all" onclick="setWordSprintStage('all')">全部 5000+</button>
+            <button type="button" data-stage="junior" onclick="setWordSprintStage('junior')">初中词汇</button>
+            <button type="button" data-stage="senior" onclick="setWordSprintStage('senior')">高中词汇</button>
+          </div>
+          <div class="search-box ws-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="wsSearchInput" type="search" placeholder="搜索英文或中文快速定位…" oninput="onWordSprintSearchInput()" aria-label="搜索速记单词" />
+          </div>
+        </div>
+        <details class="ws-filter-drawer">
+          <summary>更多筛选（出题顺序 · A–Z 首字母快跳）</summary>
+          <div class="ws-filter-body">
+            <div class="seg seg-sm" id="wsModeSeg" role="group" aria-label="记忆模式">
+              <button type="button" class="active" data-mode="seq" onclick="setWordSprintMode('seq')">顺序速记</button>
+              <button type="button" data-mode="random" onclick="setWordSprintMode('random')">随机抽取</button>
+              <button type="button" data-mode="due" onclick="setWordSprintMode('due')">FSRS 到期</button>
+            </div>
+            <div id="wsLetters" class="wordlist-letters" role="group" aria-label="按首字母快跳"></div>
+          </div>
+        </details>
+      </div>
+
+      <!-- 上方：专注单词记忆与 4 选 1 测验舞台 -->
+      <div class="card ws-hero" id="wsWordHero" aria-live="polite">
+        <div class="ws-hero-meta">
+          <div class="row au-gap-8">
+            <span class="badge" id="wsStageBadge">词汇</span>
+            <span class="small muted" id="wsProgressLabel">0 / 0</span>
+            <span class="ws-fsrs-badge" id="wsFsrsBadge">新词</span>
+          </div>
+          <div class="seg seg-sm" id="wsQuizDirSeg" role="group" aria-label="快速记忆模式">
+            <button type="button" class="active" data-dir="mixed" onclick="setWordSprintQuizMode('mixed')">4选1 混合</button>
+            <button type="button" data-dir="en2zh" onclick="setWordSprintQuizMode('en2zh')">英→汉</button>
+            <button type="button" data-dir="zh2en" onclick="setWordSprintQuizMode('zh2en')">汉→英</button>
+            <button type="button" data-dir="card" onclick="setWordSprintQuizMode('card')">纯卡片</button>
+          </div>
+        </div>
+
+        <div class="ws-word-main">
+          <div class="ws-prompt-hint" id="wsQuizPromptHint" hidden></div>
+          <div class="ws-word-line">
+            <h1 class="ws-word-title" id="wsWordTitle">—</h1>
+            <button type="button" class="ws-speak-circle" id="wsSpeakBtn" title="朗读发音 (Space)" onclick="speakWordSprintCurrent()">
+              <svg class="lp-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            </button>
+          </div>
+          <div class="ws-phonetics" id="wsPhonetics"></div>
+        </div>
+
+        <div class="ws-quiz-box" id="wsQuizBox">
+          <div class="ws-quiz-options" id="wsQuizOptions" role="group" aria-label="含义匹配选项"></div>
+          <div class="small ws-quiz-feedback" id="wsQuizFeedback"></div>
+        </div>
+        <div class="ws-meaning-box" id="wsMeaningBox"></div>
+        <div class="ws-spell-box" id="wsSpellBox" hidden>
+          <input id="wsSpellInput" type="text" placeholder="听音或看释义，输入完整单词后按 Enter 校验…" onkeydown="if(event.key==='Enter')checkWordSprintSpell()" />
+          <button type="button" class="btn-primary btn-sm" onclick="checkWordSprintSpell()">校验拼写</button>
+          <span class="small" id="wsSpellFeedback"></span>
+        </div>
+
+        <div class="ws-fsrs-bar">
+          <div class="ws-nav-btns">
+            <button type="button" class="btn-outline btn-sm" onclick="stepWordSprint(-1)">← 上一词</button>
+            <button type="button" class="btn-outline btn-sm" onclick="stepWordSprint(1)">下一词 →</button>
+            <button type="button" class="btn-ghost btn-sm" id="wsToggleMeaningBtn" onclick="toggleWordSprintMeaning()">隐藏释义</button>
+            <button type="button" class="btn-ghost btn-sm" id="wsToggleSpellBtn" onclick="toggleWordSprintSpell()">拼写</button>
+            <button type="button" class="btn-ghost btn-sm" id="wsBookmarkBtn" onclick="bookmarkWordSprintCurrent()">收藏</button>
+          </div>
+          <div class="ws-rate-btns" role="group" aria-label="FSRS 记忆评分">
+            <button type="button" class="ws-rate ws-rate-again" onclick="rateWordSprint(1)">1 忘记</button>
+            <button type="button" class="ws-rate ws-rate-hard" onclick="rateWordSprint(2)">2 模糊</button>
+            <button type="button" class="ws-rate ws-rate-good" onclick="rateWordSprint(3)">3 记住</button>
+            <button type="button" class="ws-rate ws-rate-easy" onclick="rateWordSprint(4)">4 秒杀</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 下方：句子、文章、搭配与其他拓展内容 -->
+      <div class="ws-context-grid" id="wsContextArea">
+        <div class="card ws-context-card">
+          <div class="section-head">
+            <h3>语境例句 · Sentences</h3>
+            <span class="small muted" id="wsSentenceCount"></span>
+          </div>
+          <div id="wsSentencesBody" class="ws-list">
+            <div class="small muted">选择单词后自动加载例句与课程原句…</div>
+          </div>
+        </div>
+
+        <div class="card ws-context-card">
+          <div class="section-head">
+            <h3>关联文章与绘本 · Articles</h3>
+            <span class="small muted" id="wsArticleCount"></span>
+          </div>
+          <div id="wsArticlesBody" class="ws-list">
+            <div class="small muted">正在从绘本与阅读库检索包含该词的段落…</div>
+          </div>
+        </div>
+
+        <div class="card ws-context-card ws-context-wide">
+          <div class="section-head">
+            <h3>常用搭配、关联词与拓展 · Phrases &amp; More</h3>
+            <span class="small muted" id="wsExtraCount"></span>
+          </div>
+          <div id="wsExtraBody" class="ws-extra-grid">
+            <div class="small muted">等待加载搭配与同根/关联词…</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB: CET WORD SPRINT (大学 4-6 级单词快速记忆) ===================== -->
+  <section id="tab-cetsprint" class="tab-panel">
+    <div id="wsCetHost"></div>
   </section>
 
   <!-- ===================== TAB: STORIES ===================== -->
@@ -745,6 +926,7 @@ AI 工具接入（MCP）
             </h3>
             <p class="sub">修改密码后，其它设备的登录状态将失效，需要重新登录。</p>
             <form onsubmit="event.preventDefault(); changePassword();">
+              <input type="text" autocomplete="username" hidden aria-hidden="true" tabindex="-1" />
               <div class="form-row">
                 <label>当前密码</label>
                 <input id="pwdCurrent" type="password" autocomplete="current-password" placeholder="输入当前密码" />

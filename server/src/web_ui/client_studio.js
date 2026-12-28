@@ -261,7 +261,7 @@ function accuracyOf(ops, expectedCount) {
 }
 
 function opsToChips(ops) {
-  const audioAttr = (word) => ' onclick="speakWord(\'' + esc(word).replace(/'/g, "\\'") + '\')" title="点击听发音"';
+  const audioAttr = (word) => ' onclick="speakWord(\'' + attrJsArg(word) + '\')" title="点击听发音"';
   return ops.map((o) => {
     if (o.t === 'match') return '<span class="chip chip-ok chip-audio"' + audioAttr(o.w) + '>' + esc(o.w) + '</span>';
     if (o.t === 'miss') return '<span class="chip chip-bad chip-audio"' + audioAttr(o.w) + ' title="漏听 · 点击听发音">' + esc(o.w) + '</span>';
@@ -536,7 +536,7 @@ function showPhonemes(idx) {
   const w = (a.words || [])[selectedWordIdx];
   if (!w) { panel.innerHTML = ''; return; }
   panel.innerHTML = '<div class="row between"><div><strong>' + esc(w.word) + '</strong> <span class="muted small">' + Math.round(w.accuracyScore) + ' 分</span></div>' +
-    '<button type="button" class="btn-outline btn-sm" onclick="speakWord(\'' + esc(w.word).replace(/'/g, "\\'") + '\')">' + lpIcon('speaker', 14) + ' 听标准发音</button></div>' +
+    '<button type="button" class="btn-outline btn-sm" onclick="speakWord(\'' + attrJsArg(w.word) + '\')">' + lpIcon('speaker', 14) + ' 听标准发音</button></div>' +
     '<div class="diff-wrap" style="margin-top:8px;">' +
     (w.phonemes || []).map((p) => '<span class="chip ' + scoreChip(p.accuracyScore) + '" style="font-family:ui-monospace,monospace;">' + esc(p.symbol) + ' ' + Math.round(p.accuracyScore) + '</span>').join('') +
     '</div>' +
@@ -650,7 +650,7 @@ function toggleDicScramble() {
           '<button type="button" class="scramble-chip" data-idx="' +
           idx +
           '" onclick="appendScrambleWord(this, \'' +
-          esc(w).replace(/'/g, "\\'") +
+          attrJsArg(w) +
           '\')">' +
           esc(w) +
           '</button>',
@@ -704,6 +704,13 @@ function recordWordbookMistakes(ops) {
     } else {
       byWord.set(word, { word, mistakes: 1, lastAt: now });
     }
+    if (typeof fsrsScheduleLocalCard === 'function') {
+      const card = fsrsScheduleLocalCard('wordbook:' + word, 0, {
+        itemType: 'wordbook',
+        label: word,
+      });
+      byWord.get(word).dueDate = card.dueDate;
+    }
   }
   const next = [...byWord.values()].sort(
     (a, b) => (b.lastAt || '').localeCompare(a.lastAt || ''),
@@ -750,9 +757,9 @@ function renderWordbook() {
             '<span class="small muted"> · 错 ' + (item.mistakes || 1) + ' 次</span></div>' +
           '<div class="row au-gap-8">' +
             '<button type="button" class="btn-ghost btn-sm" onclick="speakWordbookEntry(\'' +
-              esc(item.word).replace(/'/g, "\\'") + '\')">朗读</button>' +
+              attrJsArg(item.word) + '\')">朗读</button>' +
             '<button type="button" class="btn-outline btn-sm" onclick="removeWordbookItem(\'' +
-              esc(item.word).replace(/'/g, "\\'") + '\')">已掌握</button>' +
+              attrJsArg(item.word) + '\')">已掌握</button>' +
           '</div>' +
         '</div>',
     )

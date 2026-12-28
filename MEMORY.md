@@ -441,7 +441,7 @@
 - `schema.sql` 为 `CREATE TABLE IF NOT EXISTS`，结构升级由 `src/schema_migrations.js` 版本化并在 `schema_migrations` 账本记录（当前 v8）；`MysqlStore.init()` 与后台「升级架构」共用幂等迁移管线。
 - 22 条 Flutter SDK 弃用 info（`material.dart` → `material_ui`）未处理。
 - ~~无 `Up/` 自动同步脚本~~ → 已由 `scripts/copy-to-up.py` 取代（2026-12-27）：质量门禁（JS 语法 / CSS 配平 / smoke / nav / `npm test` / MySQL 测试）→ `Up/server` 镜像 → `Up/server.rar` 平铺重建与 `rar t` + 关键文件哈希校验一条命令完成，门禁失败不触碰 `Up/`。
-- 非 git 仓库，改动无版本记录。
+- ~~非 git 仓库，改动无版本记录~~ → 已于 2026-12-27 初始化为 git 仓库并推送到 `https://github.com/fogyisland/linguapulse`（public，分支 `main`）；`Up/`、`build/`、`.dart_tool/` 与 ASR 模型二进制不入库，由 `scripts/copy-to-up.py` 与 `node scripts/download_asr_model.js` 重建。
 - 生产域名 `https://english.docsop.com` 尚未真实部署，模拟器上登录需等云端上线或临时改 `dotenv` 之外的方式（正式版不再提供地址输入框）。
 - Google Play 服务（GMS）在模拟器中被禁用，地图/Play 商店类功能不可用，学习功能不受影响。
 
@@ -649,3 +649,28 @@
   - 两个 APK 均通过 `apksigner verify`（`JAVA_HOME=D:\Android\jdk\jdk-21.0.13.1+2`，`apksigner` 在 `D:\Android\sdk\build-tools\36.1.0\`），签名证书 `CN=LinguaPulse, OU=Mobile, O=Docosop, C=CN`，证书 SHA-256 `79F47492041796D95FD354F64168C705B570B49B67EE30B00C55553B45BCD7F8`；包名 `com.docosop.linguapulse`，versionCode 1 / versionName 0.1.0，minSdk 24 / targetSdk 36。
 - **同步（2026-12-28 09:46:56–09:49:17，`scripts/copy-to-up.py`，耗时 141.5s）**：门禁全过（19 个 JS `node --check`、CSS 块平衡、smoke/nav、`npm test` **55/55**、MySQL **5/5**、`flutter analyze` **No issues found**、`flutter test` **67/67**）；`Up/server` **3840 文件 / 364,545,965 字节**，`Up/server.rar` **4184 条目 / 309,114,850 字节**，SHA-256 `e249ec1871bb168df23195bb8b708273179f90addcd60fba02356a8b8c6468eb`，45 个关键文件归档内哈希校验通过。
 - **待办（需用户操作）**：真实微信收款码图片（管理后台上传，或命名为 `wechat-qr.png` 放入 `server/assets/donation/`）；上传后门户与各终端关于页立即展示二维码。
+
+### 6.22 系统复扫与 P0 修复：内联处理器转义 / 隐藏元素显示 / CI 门禁真实化（2026-12-28 晚）
+
+- **背景**：对全系统做第二次复扫，逐层核对本轮未提交改动（词级 DP 对齐、SM-2 云同步、Phase 2 学习闭环、CI/ROADMAP），发现 3 个 P0 + 一批 P1/P2。扫描期间仓库有并行改动落地（提交 `8cefe48`「feat: 词级 DP 对齐、SM-2 云端同步、Phase 2 学习闭环与 CI 门禁」，新增 `client_word_sprint.js`、`cet4/cet6` 词表与 `wordsprint`/`cetsprint` 两个 tab），本轮修复已在其之上重新验证。
+
+- **P0-1 内联 `onclick` 转义顺序错误（带撇号的单词按钮静默失效）**：
+  - **根因**：HTML 解析器在编译内联事件处理器**之前**就解码属性值里的字符实体。`esc()`（`client_core.js:75`）把 `'` 映射为 `&#39;`，而既有写法 `esc(x).replace(/'/g, "\\'")` 是**空操作**（撇号早已被 `esc` 吃掉），于是 `onclick="speakWord('don&#39;t')"` 解码后变成 `speakWord('don't')` → `SyntaxError: missing ) after argument list` → 处理器编译失败、按钮无响应且控制台报错。
+  - **触发条件不是理论上的**：听写分词 `normWords()`（`client_studio.js:227`）的正则为 `[^a-z0-9'\s]`，**保留撇号**，所以 "don't / it's / we've" 必然进入生词本与词块 → 必然炸。
+  - **修复**：`client_core.js` 新增 `JS_STR_ESC` / `jsStrEsc()`（JS 上下文转义：`\` `'` 换行 回车）与 `attrJsArg()` = `esc(jsStrEsc(v))`（**先 JS 转义、后 HTML 转义**，顺序不可颠倒）。已替换全部动态值内联处理器：`client_studio.js`（`audioAttr`、拼句词块、生词本朗读/已掌握）、`client_resources.js`（9 处 `speakWord` / `onStoryWordClick` / `openStory` / `openFeaturedStory`）、`client_word_lists.js`（`wordListAttr` 改为委托 `attrJsArg`，另修 `filterWordListLetter`）、`client_word_sprint.js`（4 处）、`client_help.js`（3 处 `navigateFromHelp` / `setHelpCategory`）、`client_core.js`（`toggleLevelFilter`）。仅常量来源（如 `adminJsArg` 用 `\uXXXX` 转义、`HELP_FEATURES` 的固定 tab 名）保持原样。
+  - **回归用例**：`server/test/features_unit.test.js` 新增 2 例（`attrJsArg` 对 5 个样本的编译 + 参数原样往返；拼句词块与生词本按钮）。用例**做过变异验证**：把 `attrJsArg` 改回 `esc(v).replace(/'/g,"\\'")` 后报 `inline handler "onclick" does not compile: speakWord('don't')` 与 `appendScrambleWord(this, 'Don't')`，恢复后 6/6 连续运行全绿（词块每次渲染都会洗牌，故用例遍历全部词块而非固定位置）。
+
+- **P0-2 `hidden` 属性被作者样式压过（元素常驻可见）**：`.scramble-box`（拼句词块容器）设了 `display: flex` 却漏写 `[hidden]` 覆盖 —— 作者样式优先级高于 UA 的 `[hidden] { display: none }`，导致空虚线框在用户点击前就显示。同文件另有 16 处正确写法（`.user-menu-pop[hidden]` 等）。**新增 `server/test/check_hidden_elements.mjs`**：扫描 `body.html` 中带 `hidden` 属性的元素，校验其 CSS 类没有把 `display` 改成 flex/grid/block 等；该审计**又查出第二处同类缺陷** `.ws-spell-box`（单词速记拼写盒，`client_word_sprint.js`），已一并修复。两处补 `.x[hidden] { display: none; }`。
+
+- **P0-3 CI 语法门禁是假绿**：`.github/workflows/ci.yml` 原写 `node --check src/server.js src/app.js src/store.js src/mysql_store.js src/web_page.js`，而 **`node --check` 只校验传入的第一个文件**（已实测：故意写坏的第 2 个文件仍 exit 0）→ 4 个文件从未被检查。更严重的是 `mysql_store.js` 只被 `test/mysql.test.js` 引用，而 CI 原本没有 MySQL job → 该文件在 CI 里完全无门禁。**修复**：CI 改为 `for` 循环逐文件 `--check`（`find src scripts test -name '*.js' -o -name '*.mjs'`）；新增 **`server-mysql-tests`** 流水线（`mysql:8.0` 服务容器 + `MYSQL_TEST_URL=mysql://root:root@127.0.0.1:3306` 跑 `npm run test:mysql`）；Flutter job 由 `channel: stable` 改为 `flutter-version: '3.50.4'`（项目锁定的 SDK，避免 stable 漂移击穿构建）；补 `concurrency`（同 ref 自动取消过期运行）与 `permissions: contents: read`。
+
+- **打包门禁同步收紧（`scripts/copy-to-up.py`）**：`gate_js_syntax()` 由「只查 `app.js` + `web_page.js` + `web_ui/*.js`」改为遍历 `src` / `scripts` / `test` 下全部 `*.js` 与 `*.mjs`（本次 **82 个文件**，此前 19 个），补齐此前漏检的 `src/server.js`（本轮改过优雅停机，且不被任何测试 import）与 `src/speaking_scorer.js`；门禁序列新增 `check_hidden_elements.mjs`；`KEY_FILES` 由 45 项增至 **50 项**（新增 `src/speaking_scorer.js`、`src/web_ui/client_word_sprint.js`、`src/web_ui/client_help.js`、`test/features_unit.test.js`、`test/check_hidden_elements.mjs`），使归档内哈希校验覆盖本轮全部改动。
+
+- **文档**：`README.md` 补「持续集成」「门户内联事件处理器的转义约定」「隐藏元素显示审计」三条约定，并记录 `node --check` 只校验第一个文件这一坑；`docs/ROADMAP.md` Phase 1 补「门禁真实化」与「门户内联处理器转义修复」两条；`MEMORY.md` §8 删除过期条目「非 git 仓库」（2026-12-27 已初始化并推送 GitHub）。
+
+- **验证**：`flutter analyze lib test --no-pub` **No issues found**；`flutter test --no-pub` **74/74**；`server npm test` **66/66**（0 fail / 0 skip）；MySQL **5/5**；`node --check` **82 文件 / 0 失败**；CSS 1837 块平衡；`smoke_webpage.mjs`（HTML 104,460 / script 524,696 / styles 201,192 bytes）、`check_nav_and_forms.mjs`、`check_hidden_elements.mjs`（37 个选择器）全过。
+
+- **同步（22:35:59–22:37:56，`scripts/copy-to-up.py --verbose`，耗时 117.6s）**：门禁全过（82 JS `node --check`、CSS 1837 块平衡、smoke/nav/hidden 审计、`npm test` **66/66**、MySQL **5/5**）；`Up/server` **3849 文件 / 371,697,399 字节**，`Up/server.rar` **4193 条目 / 310,625,921 字节**，SHA-256 `273a5f857ba6754feba0d9af19005909f7766358059d195abe313095415e25ae`，`rar t` OK、平铺顶层、**50 个关键文件**归档内哈希校验通过。已核验 `Up/server` 含新增的 `client_word_sprint.js`、`cet4.json`(3,846,522) / `cet6.json`(3,037,559)、`check_hidden_elements.mjs`、`features_unit.test.js` 与用户上传的 `assets/donation/wechat-qr.jpg`(129,310 字节，JPEG 魔数正确，`about.js` 默认名探测会自动识别并展示)；10 个关键源文件 SHA-256 与 `server/` **全部一致**；`Up/server` 不含 `.env` / `data/db.json` / `data/init-state.json` / `node_modules`。
+
+- **仍待处理（下次继续）**：① `Up/android/` 与 `Up/windows/` 的客户端产物**本轮未重建**（Dart 侧无改动，但并行提交含 `spaced_repetition.dart` FSRS 改动，需重新构建手机/平板 APK 与 Windows 包并按「先拷贝手机包再构建平板包」的顺序避免互相覆盖）；② `server/assets/donation/wechat-qr.jpg`、`cet4.json`、`cet6.json`、`client_word_sprint.js`、`check_hidden_elements.mjs` 仍为 untracked，需入库；③ 复扫发现的 P1/P2 清单（批量导入缺 `clientId` 幂等、游客批量导入刷新即丢、生词本纯 localStorage、复习卡整份文档上云的膨胀风险、音素伪音素移除后多数词音素为空需提前做 G2P、`ReviewCard.lastReviewedAt` 日粒度合并语义、`app_settings_document.dart` 反向依赖 services 层、`pubspec.yaml` SDK 下限过宽等）尚未处理。
+

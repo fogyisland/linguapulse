@@ -303,7 +303,7 @@ function adminDonationPanelHtml(st, donation, donationQr, about) {
     '</form>' +
     '<form class="admin-form au-mt-10" data-admin-submit="saveAdminAbout">' +
       '<label class="form-row" for="adminAboutProjects"><span>作者其他作品（每行一条：名称 | https://链接 | 一句话说明，最多 8 条）</span>' +
-        '<textarea id="adminAboutProjects" rows="4" placeholder="BoomingRouter | https://github.com/fogyisland/BoomRouter | 自研 Rust 代理客户端">' +
+        '<textarea id="adminAboutProjects" rows="4" placeholder="如果你觉得这个很好，帮助我们 Star 下 | https://github.com/fogyisland/linguapulse | 欢迎点亮 Star 支持项目">' +
           esc(projectsText) + '</textarea></label>' +
       '<div class="row au-end au-mt-10">' +
         '<button type="submit" class="btn-primary btn-sm" id="adminAboutSaveBtn">保存其他作品</button>' +

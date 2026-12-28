@@ -4267,9 +4267,9 @@ test('word lists: the portal serves the junior/senior catalogues with search, le
     assert.equal(catalog.status, 200);
     assert.equal(catalog.body.available, true);
     assert.deepEqual(catalog.body.warnings, []);
-    assert.equal(catalog.body.total, 2);
+    assert.equal(catalog.body.total, 4);
     const ids = catalog.body.items.map((entry) => entry.id);
-    assert.deepEqual(ids, ['junior-3000', 'senior-5000']);
+    assert.deepEqual(ids, ['junior-3000', 'senior-5000', 'cet4-4500', 'cet6-6000']);
     const junior = catalog.body.items[0];
     const senior = catalog.body.items[1];
     assert.equal(junior.title, '初中英语 3000 词');
@@ -4482,18 +4482,18 @@ test('about page: public project metadata plus admin donation settings and QR up
     assert.equal(audit.status, 200);
     assert.ok(audit.body.total >= 1, 'donation updates are audited');
 
-    // 8. The author can publish other projects; the default list ships BoomingRouter.
+    // 8. The author can publish other projects; the default list ships the Star prompt.
     const defaultAbout = await reqJson('GET', '/api/about');
     assert.equal(defaultAbout.status, 200);
     assert.ok(Array.isArray(defaultAbout.body.author.projects));
-    assert.equal(defaultAbout.body.author.projects[0].title, 'BoomingRouter');
+    assert.equal(defaultAbout.body.author.projects[0].title, '如果你觉得这个很好，帮助我们 Star 下');
     const adminAbout = await reqJson('GET', '/api/admin/about', undefined, adminHeaders);
     assert.equal(adminAbout.status, 200);
-    assert.ok(adminAbout.body.about.projectsText.includes('BoomRouter'));
+    assert.ok(adminAbout.body.about.projectsText.includes('linguapulse'));
     const savedProjects = await reqJson('PUT', '/api/admin/about', {
       about: {
         projects: [
-          'BoomingRouter | https://github.com/fogyisland/BoomRouter | 自研 Rust 代理客户端',
+          '如果你觉得这个很好，帮助我们 Star 下 | https://github.com/fogyisland/linguapulse | 欢迎点亮 Star',
           'Stockbouns | https://github.com/fogyisland/Stockbouns | A 股 / 可转债数据站',
         ].join('\n'),
       },

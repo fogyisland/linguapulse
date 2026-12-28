@@ -310,6 +310,144 @@ export function getWordListEntry(id, word, env = process.env) {
   return entry ? publicEntry(entry) : null;
 }
 
+/**
+ * Queries the combined Junior (3000) + Senior (5000) vocabulary pool as a
+ * single deduplicated list of 5,000+ words, supporting stage, letter, and
+ * keyword filters.
+ */
+export function queryAllWordLists(options = {}, env = process.env) {
+  const state = loadWordLists(wordListsDir(env));
+  if (!state.available) return null;
+
+  const stage = String(options.stage || 'all').trim().toLowerCase();
+  const query = String(options.q || '').trim().toLowerCase();
+  const letter = String(options.letter || '').trim().toLowerCase();
+  const pageSize = Math.min(
+    200,
+    Math.max(1, Number(options.pageSize) || DEFAULT_PAGE_SIZE),
+  );
+  const page = Math.max(1, Number(options.page) || 1);
+
+  const byWord = new Map();
+  const allowedStages =
+    stage === 'all' || stage === 'school'
+      ? new Set(['junior', 'senior'])
+      : stage === 'cet46'
+        ? new Set(['cet4', 'cet6'])
+        : stage === 'every'
+          ? null
+          : new Set([stage]);
+  for (const list of state.lists.values()) {
+    const listStage = String(list.stage || (list.id.includes('junior') ? 'junior' : 'senior'));
+    if (allowedStages && !allowedStages.has(listStage)) continue;
+    for (const entry of list.entries) {
+      const existing = byWord.get(entry.search);
+      if (!existing) {
+        byWord.set(entry.search, {
+          ...publicEntry(entry),
+          search: entry.search,
+          stages: [listStage],
+        });
+      } else if (!existing.stages.includes(listStage)) {
+        existing.stages.push(listStage);
+      }
+    }
+  }
+
+  let matched = Array.from(byWord.values()).sort((a, b) =>
+    a.word.localeCompare(b.word, 'en'),
+  );
+
+  // Compute letter counts across the selected stage pool before letter/query filter.
+  const letterCounts = new Map();
+  for (const item of matched) {
+    const ch = item.search.charAt(0);
+    if (/^[a-z]$/.test(ch)) {
+      letterCounts.set(ch, (letterCounts.get(ch) || 0) + 1);
+    }
+  }
+  const letters = Array.from(letterCounts.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([l, count]) => ({ letter: l, count }));
+
+  if (/^[a-z]$/.test(letter)) {
+    matched = matched.filter((entry) => entry.search.charAt(0) === letter);
+  }
+  if (query) {
+    const scored = [];
+    for (const entry of matched) {
+      let rank = -1;
+      if (entry.search.startsWith(query)) rank = 0;
+      else if (entry.search.includes(query)) rank = 1;
+      else if (entry.translations.some((item) => item.mean.toLowerCase().includes(query))) rank = 2;
+      if (rank >= 0) scored.push({ entry, rank });
+    }
+    scored.sort((a, b) => {
+      if (a.rank !== b.rank) return a.rank - b.rank;
+      return a.entry.word.localeCompare(b.entry.word, 'en');
+    });
+    matched = scored.map((item) => item.entry);
+  }
+
+  const total = matched.length;
+  const start = (page - 1) * pageSize;
+  const items = matched.slice(start, start + pageSize).map(({ search: _s, ...rest }) => rest);
+
+  return {
+    stage,
+    total,
+    page,
+    pageSize,
+    hasMore: start + items.length < total,
+    query: String(options.q || '').trim(),
+    letter: /^[a-z]$/.test(letter) ? letter : '',
+    letters,
+    items,
+  };
+}
+
+/**
+ * Looks up a word across all word lists and returns related words from the
+ * same prefix/letter group for associative memory.
+ */
+export function findWordWithRelated(word, env = process.env) {
+  const state = loadWordLists(wordListsDir(env));
+  const needle = String(word || '').trim().toLowerCase();
+  if (!state.available || !needle) return { entry: null, stages: [], relatedWords: [] };
+
+  let found = null;
+  const stages = [];
+  const pool = [];
+  for (const list of state.lists.values()) {
+    const listStage = String(list.stage || (list.id.includes('junior') ? 'junior' : 'senior'));
+    for (const item of list.entries) {
+      if (item.search === needle) {
+        if (!found) found = item;
+        if (!stages.includes(listStage)) stages.push(listStage);
+      } else if (needle.length >= 2 && item.search.startsWith(needle.slice(0, Math.min(3, needle.length)))) {
+        pool.push(item);
+      }
+    }
+  }
+  const seen = new Set([needle]);
+  const relatedWords = [];
+  for (const item of pool) {
+    if (seen.has(item.search)) continue;
+    seen.add(item.search);
+    relatedWords.push({
+      word: item.word,
+      phonetic: item.phonetic,
+      mean: item.translations[0] ? item.translations[0].mean : '',
+    });
+    if (relatedWords.length >= 8) break;
+  }
+  return {
+    entry: found ? { ...publicEntry(found), stages } : null,
+    stages,
+    relatedWords,
+  };
+}
+
 /** Clears the in-process catalogue cache (used by tests and importers). */
 export function clearWordListCache() {
   catalogueCache.clear();

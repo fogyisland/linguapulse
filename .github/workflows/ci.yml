@@ -6,6 +6,14 @@ on:
   pull_request:
     branches: [main]
 
+# Cancel superseded runs on the same ref.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   server-tests:
     name: Node.js Server Quality Gates
@@ -21,19 +29,65 @@ jobs:
           cache: 'npm'
           cache-dependency-path: server/package-lock.json
       - run: npm ci --omit=dev
-      - run: node --check src/server.js src/app.js src/store.js src/mysql_store.js src/web_page.js
+      # `node --check` only validates the FIRST file passed to it, so every
+      # module has to be checked in its own invocation.
+      - name: Syntax-check every server module
+        run: |
+          set -euo pipefail
+          count=0
+          for f in $(find src scripts test -name '*.js' -not -path '*/node_modules/*'); do
+            node --check "$f"
+            count=$((count + 1))
+          done
+          echo "syntax-checked $count files"
       - run: node test/smoke_webpage.mjs
       - run: node test/check_nav_and_forms.mjs
+      - run: node test/check_hidden_elements.mjs
       - run: npm test
+
+  server-mysql-tests:
+    name: MySQL Integration Gates
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --omit=dev
+      - name: Run the MySQL integration suite
+        env:
+          MYSQL_TEST_URL: mysql://root:root@127.0.0.1:3306
+        run: npm run test:mysql
 
   flutter-tests:
     name: Flutter Analyze & Unit Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Pin the SDK to the version the project is developed against: `stable`
+      # would silently move the toolchain under the build.
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.50.4'
           channel: 'stable'
+          cache: true
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test

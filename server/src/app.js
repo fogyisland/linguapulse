@@ -52,7 +52,9 @@ import {
   LOGIN_IP_MAX_FAILURES,
 } from './auth_guard.js';
 import {
+  findWordWithRelated,
   getWordListEntry,
+  queryAllWordLists,
   queryWordList,
   wordListCatalog,
 } from './word_lists.js';
@@ -303,6 +305,73 @@ export function createApp(initialStore, options = {}) {
           items: catalog.lists,
           total: catalog.lists.length,
           generatedAt: new Date().toISOString(),
+        });
+      }
+
+      if (req.method === 'GET' && pathName === '/api/wordlists/all/entries') {
+        const result = queryAllWordLists({
+          stage: url.searchParams.get('stage') || 'all',
+          q: url.searchParams.get('q') || '',
+          letter: url.searchParams.get('letter') || '',
+          page: Number(url.searchParams.get('page')) || 1,
+          pageSize: Number(url.searchParams.get('pageSize')) || 40,
+        });
+        if (!result) return sendJson(res, 503, { error: '词表数据不可用' });
+        return sendJson(res, 200, result);
+      }
+
+      if (req.method === 'GET' && pathName === '/api/wordlists/context') {
+        const word = String(url.searchParams.get('word') || '').trim();
+        if (!word) return sendJson(res, 400, { error: '缺少 word 参数' });
+        const { entry, relatedWords } = findWordWithRelated(word);
+        const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const wordRe = new RegExp(`\\b${escaped}\\b`, 'i');
+
+        const sentences = BUILTIN_LESSONS
+          .filter((l) => wordRe.test(String(l.text || '')))
+          .slice(0, 6)
+          .map((l) => ({
+            id: l.id,
+            text: l.text,
+            translation: l.translation || '',
+            difficulty: l.difficulty || 'B1',
+            category: l.category || '课程',
+          }));
+
+        const storyQuery = await store.queryStories({ q: word, page: 1, pageSize: 12 });
+        const storyList = Array.isArray(storyQuery && storyQuery.items) ? storyQuery.items : [];
+        const articles = [];
+        for (const summary of storyList) {
+          const story = await store.getStory(summary.id);
+          if (!story) continue;
+          const sents = Array.isArray(story.sentences) ? story.sentences : [];
+          const matchIdx = sents.findIndex((s) => wordRe.test(String(s.en || s.text || '')));
+          if (matchIdx < 0) continue;
+          const prev = matchIdx > 0 ? sents[matchIdx - 1] : null;
+          const cur = sents[matchIdx];
+          const next = matchIdx + 1 < sents.length ? sents[matchIdx + 1] : null;
+          articles.push({
+            storyId: story.id,
+            title: story.title || story.titleZh || story.id,
+            titleZh: story.titleZh || '',
+            difficulty: story.difficulty || 'B1',
+            category: story.category || '故事',
+            excerptEn: [prev, cur, next]
+              .filter(Boolean)
+              .map((s) => s.en || s.text || '')
+              .join(' '),
+            matchEn: cur.en || cur.text || '',
+            matchZh: cur.zh || cur.translation || '',
+          });
+          if (articles.length >= 4) break;
+        }
+
+        return sendJson(res, 200, {
+          word,
+          entry,
+          sentences,
+          articles,
+          relatedWords,
         });
       }
 

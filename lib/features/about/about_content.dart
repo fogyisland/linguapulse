@@ -315,10 +315,10 @@ class AboutContent {
     ],
     projects: [
       AboutProject(
-        title: 'BoomingRouter',
-        url: 'https://github.com/fogyisland/BoomRouter',
+        title: '如果你觉得这个很好，帮助我们 Star 下',
+        url: 'https://github.com/fogyisland/linguapulse',
         summary:
-            '自研 Rust 代理客户端：Windows 桌面 / 路由器 / Android 三形态共用一套内核，含自研 TLS 1.3、REALITY、ML-KEM 握手与分流规则。',
+            '欢迎前往 GitHub 为 LinguaPulse 点亮 Star，你的支持是我们持续维护与完善开源英语学习平台的最大动力。',
       ),
     ],
     donation: AboutDonation.fallback,

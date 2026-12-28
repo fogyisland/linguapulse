@@ -123,6 +123,28 @@ const HELP_FEATURES = [
     keywords: '词表 初中 高中 考纲 字母索引 wordlists',
   },
   {
+    id: 'wordsprint',
+    tab: 'wordsprint',
+    route: '/wordsprint',
+    category: 'resources',
+    badge: '5000+ 词',
+    title: '单词速记',
+    summary: '合并初中与高中 5000+ 考纲词汇为独立速记页，上方专注单词记忆与 FSRS 调度，下方联动例句、绘本文章段落与搭配。',
+    highlights: ['5000+ 词库合一', 'FSRS 四档调度', '例句与文章联动'],
+    keywords: '单词速记 快速记忆 5000词 初中 高中 FSRS 例句 文章 搭配 wordsprint',
+  },
+  {
+    id: 'cetsprint',
+    tab: 'cetsprint',
+    route: '/cetsprint',
+    category: 'resources',
+    badge: '大学 4-6 级',
+    title: '4-6级速记',
+    summary: '大学英语四级、六级词汇独立速记页，支持 4 选 1 双向含义匹配、语音提示、FSRS 调度与例句/绘本文章联动。',
+    highlights: ['CET-4 / CET-6 词库', '4选1 双向测验', '例句与文章联动'],
+    keywords: '四级 六级 大学英语 CET4 CET6 单词速记 cetsprint',
+  },
+  {
     id: 'stories',
     tab: 'stories',
     route: '/stories',
@@ -300,7 +322,7 @@ function renderHelpCardsHtml(items) {
     const actionBtn = locked
       ? '<span class="help-lock-hint">需管理员登录后访问</span>'
       : '<button type="button" class="btn-outline btn-sm" onclick="navigateFromHelp(\'' +
-          helpEsc(item.tab) + '\')">前往功能 →</button>';
+          attrJsArg(item.tab) + '\')">前往功能 →</button>';
     return '<article class="card help-card">' +
       '<div class="help-card-top">' +
         '<div>' +
@@ -335,7 +357,7 @@ function renderHelpPage() {
   const catButtons = HELP_CATEGORIES.map((cat) => {
     const active = helpState.category === cat.id ? ' is-active' : '';
     return '<button type="button" class="help-cat-btn' + active + '" ' +
-      'onclick="setHelpCategory(\'' + helpEsc(cat.id) + '\')">' +
+      'onclick="setHelpCategory(\'' + attrJsArg(cat.id) + '\')">' +
       helpEsc(cat.label) + '</button>';
   }).join('');
 
@@ -345,7 +367,7 @@ function renderHelpPage() {
       '<h4>' + helpEsc(step.title) + '</h4>' +
       '<p>' + helpEsc(step.desc) + '</p>' +
       '<button type="button" class="btn-ghost btn-sm" onclick="navigateFromHelp(\'' +
-        helpEsc(step.tab) + '\')">' + helpEsc(step.action) + ' →</button>' +
+        attrJsArg(step.tab) + '\')">' + helpEsc(step.action) + ' →</button>' +
     '</article>'
   ).join('');
 

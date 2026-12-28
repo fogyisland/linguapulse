@@ -86,9 +86,60 @@ async function loadPublicAnnouncements() {
   }
 }
 
+function renderRetentionCockpit() {
+  const dueEl = $id('rcDueCount');
+  const dueSub = $id('rcDueSub');
+  const schedEl = $id('rcTotalScheduled');
+  const wbEl = $id('rcWordbookCount');
+  const pctEl = $id('rcGoalPct');
+  const fillEl = $id('rcGoalFill');
+  const hintEl = $id('rcGoalHint');
+  if (!dueEl) return;
+
+  const today = new Date().toISOString().slice(0, 10);
+  const cards = typeof loadFsrsCards === 'function' ? loadFsrsCards() : {};
+  const entries = Object.values(cards);
+  const dueCount = entries.filter((c) => !c.dueDate || c.dueDate <= today).length;
+  const reviewedToday = entries.filter((c) => c.lastReviewedAt === today).length;
+
+  let wbCount = 0;
+  try {
+    const wb = JSON.parse(localStorage.getItem('lp_wordbook_v1') || '[]');
+    if (Array.isArray(wb)) wbCount = wb.length;
+  } catch {}
+
+  dueEl.textContent = dueCount + ' 词';
+  if (dueSub) {
+    dueSub.textContent = dueCount > 0 ? '点击立即清零今日复习 →' : '今日到期已清空，去刷新词吧 →';
+  }
+  if (schedEl) schedEl.textContent = entries.length + ' 词已调度';
+  if (wbEl) wbEl.textContent = wbCount + ' 词';
+
+  // Daily goal: 10 word/sentence reviews per day for 100% habit bar.
+  const prog = state.progress;
+  const todayAttempts = prog && typeof prog.todayAttempts === 'number' ? prog.todayAttempts : 0;
+  const doneUnits = reviewedToday + todayAttempts;
+  const pct = Math.min(100, Math.round((doneUnits / 10) * 100));
+  if (pctEl) pctEl.textContent = pct + '%';
+  if (fillEl) fillEl.style.width = pct + '%';
+  if (hintEl) {
+    hintEl.textContent = pct >= 100
+      ? '今日学习闭环已达成！保持连续打卡，记忆留存率持续攀升。'
+      : '今日已完成 ' + doneUnits + ' / 10 次练习，再完成 ' + Math.max(1, 10 - doneUnits) + ' 次即可点亮今日满格习惯。';
+  }
+}
+
+function openWordSprintDue() {
+  if (typeof wordSprintState === 'object' && wordSprintState) {
+    wordSprintState.mode = 'due';
+  }
+  switchTabByName('wordsprint');
+}
+
 async function loadOverview() {
   loadPublicAnnouncements();
   renderOverviewBriefing();
+  renderRetentionCockpit();
   loadLeaderboard();
   const bizMeta = $id('overviewBusinessMeta');
   if (bizMeta && Array.isArray(state.lessons) && state.lessons.length) {
@@ -186,7 +237,7 @@ async function loadOverview() {
     if (featuredEl) {
       const picks = (storyData.items || []).filter((s) => s.coverImage).slice(0, 4);
       featuredEl.innerHTML = picks.map((s) =>
-        '<button class="fstory-card" onclick="openFeaturedStory(\'' + esc(s.id) + '\')">' +
+        '<button class="fstory-card" onclick="openFeaturedStory(\'' + attrJsArg(s.id) + '\')">' +
           '<img class="fstory-cover" src="' + esc(s.coverImage) + '" loading="lazy" decoding="async" alt="" />' +
           '<div class="fstory-body">' +
             '<div class="row" style="gap:6px;">' +
@@ -457,7 +508,7 @@ function renderVocabDrill(autoSpeak = false) {
     '<div class="drill-meaning">' + esc(v.meaning) + '</div>' +
     '<div class="drill-ipa">' + esc(v.ipa || '') + '</div>' +
     '<div class="row" style="margin-bottom:10px;">' +
-      '<button type="button" class="btn-outline btn-sm" onclick="speakWord(\'' + esc(v.word).replace(/'/g, "\\'") + '\')">' + lpIcon('speaker', 14) + ' 听发音</button>' +
+      '<button type="button" class="btn-outline btn-sm" onclick="speakWord(\'' + attrJsArg(v.word) + '\')">' + lpIcon('speaker', 14) + ' 听发音</button>' +
       '<button type="button" class="btn-ghost btn-sm" onclick="revealVocabDrill()">' + lpIcon('bulb', 14) + ' 看首字母</button>' +
     '</div>' +
     '<input id="vocabDrillInput" class="drill-input" type="text" placeholder="输入听到的英文单词，按 Enter 校验…" ' +
@@ -542,7 +593,7 @@ function renderVocabulary(items) {
         '<span class="vocab-word">' + esc(v.word) + '</span>' +
         '<span class="vocab-pos">' + esc(v.pos) + '</span>' +
         '<span class="ipa" style="margin:0; color:var(--muted);">' + esc(v.ipa) + '</span>' +
-        '<button class="btn-ghost btn-sm" onclick="speakWord(\'' + esc(v.word).replace(/'/g, "\\'") + '\')" title="朗读单词">' + lpIcon('speaker', 14) + '</button>' +
+        '<button class="btn-ghost btn-sm" onclick="speakWord(\'' + attrJsArg(v.word) + '\')" title="朗读单词">' + lpIcon('speaker', 14) + '</button>' +
         '<span class="vocab-meaning">' + esc(v.meaning) + '</span>' +
       '</div>' +
       (resourceState.vocab.showExamples
@@ -628,7 +679,7 @@ function renderStoryCard(s) {
   // source/licence credit live in the tooltip and on the reader page.
   const tooltipParts = [s.title, s.titleZh, s.summary].filter(Boolean);
   if (s.source) tooltipParts.push('来源：' + s.source);
-  return '<button class="story-card" onclick="openStory(\'' + esc(s.id) + '\')" title="' +
+  return '<button class="story-card" onclick="openStory(\'' + attrJsArg(s.id) + '\')" title="' +
       esc(tooltipParts.join(' · ')) + '">' +
     '<div class="story-cover">' +
       (s.coverImage
@@ -890,7 +941,7 @@ function renderStoryQuizHtml(story) {
       '<div class="quiz-item">' +
         '<div class="quiz-q">' + (i + 1) + '. ' + esc(q.question) + ' <span class="tag">' + esc(q.type || '理解') + '</span></div>' +
         '<div class="row" style="gap:6px;">' +
-          '<button type="button" class="btn-outline btn-sm" onclick="speakWord(\'' + esc(q.question).replace(/'/g, "\\'") + '\')">' + lpIcon('speaker', 14) + ' 朗读问题</button>' +
+          '<button type="button" class="btn-outline btn-sm" onclick="speakWord(\'' + attrJsArg(q.question) + '\')">' + lpIcon('speaker', 14) + ' 朗读问题</button>' +
           '<button type="button" class="btn-ghost btn-sm" onclick="$id(\'qa_' + i + '\').hidden = !$id(\'qa_' + i + '\').hidden">显示 / 隐藏参考答案</button>' +
         '</div>' +
         '<div class="quiz-a" id="qa_' + i + '" hidden>参考答案：' + esc(q.answer) + '</div>' +
@@ -928,7 +979,7 @@ function updateStoryPage() {
       kwWrap.hidden = kws.length === 0;
       kwWrap.innerHTML = kws.length
         ? '<span class="story-kw-label">本页核心词：</span>' + kws.map((k) =>
-            '<button type="button" class="story-kw-pill" onclick="onStoryWordClick(null, \'' + esc(k.word).replace(/'/g, "\\'") + '\')">' +
+            '<button type="button" class="story-kw-pill" onclick="onStoryWordClick(null, \'' + attrJsArg(k.word) + '\')">' +
               '<span>' + esc(k.word) + '</span>' +
               (k.meaning ? '<span class="kw-mean">' + esc(k.meaning) + '</span>' : '') +
             '</button>').join('')
@@ -1256,7 +1307,7 @@ async function submitStoryShadow(index) {
     const a = data.assessment || {};
     const words = a.words || [];
     const chips = words.map((w) =>
-      '<span class="chip chip-audio ' + scoreChip(w.accuracyScore) + '" onclick="speakWord(\'' + esc(w.word).replace(/'/g, "\\'") + '\')" title="点击听标准发音">' +
+      '<span class="chip chip-audio ' + scoreChip(w.accuracyScore) + '" onclick="speakWord(\'' + attrJsArg(w.word) + '\')" title="点击听标准发音">' +
         esc(w.word) + ' <span class="muted" style="font-weight:600;">' + Math.round(w.accuracyScore) + '</span></span>').join('');
     report.hidden = false;
     report.innerHTML =
@@ -1292,7 +1343,7 @@ function renderStoryWordsHtml(text) {
     if (m.index > last) out += esc(src.slice(last, m.index));
     const w = m[0];
     out += '<span class="story-word" data-start="' + m.index + '" data-end="' + (m.index + w.length) + '" ' +
-      'onclick="onStoryWordClick(this, \'' + esc(w).replace(/'/g, "\\'") + '\')" title="点击发音与查词">' +
+      'onclick="onStoryWordClick(this, \'' + attrJsArg(w) + '\')" title="点击发音与查词">' +
       esc(w) + '</span>';
     last = m.index + w.length;
   }
@@ -1311,7 +1362,7 @@ async function onStoryWordClick(el, word) {
     '<div class="word-inspector-main">' +
       '<div class="word-inspector-head"><strong>' + esc(word) + '</strong><span class="small muted">正在查询分级词库…</span></div>' +
     '</div>' +
-    '<button type="button" class="btn-outline btn-sm" onclick="speakWord(\'' + esc(word).replace(/'/g, "\\'") + '\')">' + lpIcon('speaker', 14) + ' 重听</button>';
+    '<button type="button" class="btn-outline btn-sm" onclick="speakWord(\'' + attrJsArg(word) + '\')">' + lpIcon('speaker', 14) + ' 重听</button>';
   try {
     const data = await cachedApi('/api/resources/vocabulary?q=' + encodeURIComponent(word) + '&limit=5');
     const lower = word.toLowerCase();
@@ -1329,7 +1380,7 @@ async function onStoryWordClick(el, word) {
           '<div class="small">' + esc(hit.meaning) + '</div>' +
         '</div>' +
         '<div class="row" style="gap:6px;">' +
-          '<button type="button" class="btn-outline btn-sm" onclick="speakWord(\'' + esc(hit.word).replace(/'/g, "\\'") + '\')">' + lpIcon('speaker', 14) + ' 发音</button>' +
+          '<button type="button" class="btn-outline btn-sm" onclick="speakWord(\'' + attrJsArg(hit.word) + '\')">' + lpIcon('speaker', 14) + ' 发音</button>' +
           '<button type="button" class="btn-ghost btn-sm" onclick="practiceStorySentence(resourceState.stories.sentenceIdx, \'dictation\')">' + lpIcon('edit', 14) + ' 精听本页</button>' +
         '</div>';
     } else {
@@ -1338,7 +1389,7 @@ async function onStoryWordClick(el, word) {
           '<div class="word-inspector-head"><strong>' + esc(word) + '</strong><span class="small muted">未在核心分级词库中，已为你朗读发音</span></div>' +
         '</div>' +
         '<div class="row" style="gap:6px;">' +
-          '<button type="button" class="btn-outline btn-sm" onclick="speakWord(\'' + esc(word).replace(/'/g, "\\'") + '\')">' + lpIcon('speaker', 14) + ' 再听一遍</button>' +
+          '<button type="button" class="btn-outline btn-sm" onclick="speakWord(\'' + attrJsArg(word) + '\')">' + lpIcon('speaker', 14) + ' 再听一遍</button>' +
           '<button type="button" class="btn-ghost btn-sm" onclick="practiceStorySentence(resourceState.stories.sentenceIdx, \'dictation\')">' + lpIcon('edit', 14) + ' 精听本页</button>' +
         '</div>';
     }

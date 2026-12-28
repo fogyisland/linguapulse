@@ -118,8 +118,8 @@
   "path": "full_line_jsonl/sentence/正序/初中.jsonl",
   "url": "https://raw.githubusercontent.com/KyleBing/english-vocabulary/731240a848dca14e2cf17510f384312b788863c1/full_line_jsonl/sentence/%E6%AD%A3%E5%BA%8F/%E5%88%9D%E4%B8%AD.jsonl",
   "license": "BSD-3-Clause",
-  "importedAt": "2026-12-27T16:54:43.024Z",
-  "origin": "local:D:\\Temp\\opencode\\wl_src\\junior.jsonl",
+  "importedAt": "2026-12-28T14:15:41.857Z",
+  "origin": "local:D:\\ToolDevelop\\appEnligshTeaching\\server\\data\\wordlists_src\\junior.jsonl",
   "upstreamLines": 3223,
   "mergedRecords": 1232
  },

@@ -7,6 +7,7 @@ import '../../core/services/story_library_service.dart';
 import '../../core/services/speech_audio_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/local_file_helper.dart';
+import 'word_sprint_view.dart';
 
 /// Picture-book library: browses the cloud catalogue, downloads books with a
 /// tap (click-to-sync) and reads them - online or fully offline.
@@ -30,6 +31,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   bool _isLoading = true;
   String? _errorMessage;
   String _levelFilter = '';
+  bool _showWordSprint = false;
   final Set<String> _syncingIds = <String>{};
 
   @override
@@ -142,45 +144,82 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return RefreshIndicator(
-      onRefresh: _loadSummaries,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          SliverToBoxAdapter(child: _buildToolbar()),
-          if (_isLoading)
-            const SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (_errorMessage != null)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: _ErrorPane(message: _errorMessage!, onRetry: _loadSummaries),
-            )
-          else if (_summaries.isEmpty)
-            const SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(child: Text('没有匹配的绘本，换个筛选条件试试')),
-            )
-          else
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-              sliver: SliverList.builder(
-                itemCount: _summaries.length,
-                itemBuilder: (context, index) =>
-                    _StoryCard(
-                      summary: _summaries[index],
-                      service: _service,
-                      isSyncing: _syncingIds.contains(_summaries[index].id),
-                      onOpen: () => _openReader(_summaries[index]),
-                      onSync: () => _syncBook(_summaries[index]),
-                      onDelete: () => _deleteOfflineCopy(_summaries[index]),
-                    ),
-              ),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+          child: SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(
+                  value: false,
+                  icon: Icon(Icons.menu_book_rounded, size: 18),
+                  label: Text('绘本阅读'),
+                ),
+                ButtonSegment(
+                  value: true,
+                  icon: Icon(Icons.bolt_rounded, size: 18),
+                  label: Text('单词速记 · 4-6级'),
+                ),
+              ],
+              selected: {_showWordSprint},
+              onSelectionChanged: (sel) =>
+                  setState(() => _showWordSprint = sel.first),
             ),
-        ],
-      ),
+          ),
+        ),
+        Expanded(
+          child: _showWordSprint
+              ? const WordSprintView()
+              : RefreshIndicator(
+                  onRefresh: _loadSummaries,
+                  child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
+                      SliverToBoxAdapter(child: _buildToolbar()),
+                      if (_isLoading)
+                        const SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else if (_errorMessage != null)
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: _ErrorPane(
+                            message: _errorMessage!,
+                            onRetry: _loadSummaries,
+                          ),
+                        )
+                      else if (_summaries.isEmpty)
+                        const SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Center(
+                            child: Text('没有匹配的绘本，换个筛选条件试试'),
+                          ),
+                        )
+                      else
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                          sliver: SliverList.builder(
+                            itemCount: _summaries.length,
+                            itemBuilder: (context, index) => _StoryCard(
+                              summary: _summaries[index],
+                              service: _service,
+                              isSyncing:
+                                  _syncingIds.contains(_summaries[index].id),
+                              onOpen: () => _openReader(_summaries[index]),
+                              onSync: () => _syncBook(_summaries[index]),
+                              onDelete: () =>
+                                  _deleteOfflineCopy(_summaries[index]),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+      ],
     );
   }
 

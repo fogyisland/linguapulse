@@ -6,6 +6,56 @@ import 'package:lingua_pulse/core/services/edge_speech_engine.dart';
 import 'package:lingua_pulse/core/services/spaced_repetition.dart';
 
 void main() {
+  group('FSRS scheduler', () {
+    test('initial ratings differentiate Again, Good, and Easy intervals', () {
+      const base = ReviewCard(sentenceId: 's1');
+      final again = FsrsScheduler.review(base, FsrsRating.again, '2026-12-28');
+      final good = FsrsScheduler.review(base, FsrsRating.good, '2026-12-28');
+      final easy = FsrsScheduler.review(base, FsrsRating.easy, '2026-12-28');
+
+      expect(again.state, FsrsCardState.learning);
+      expect(again.dueDate, '2026-12-28');
+      expect(good.state, FsrsCardState.review);
+      expect(good.intervalDays, greaterThanOrEqualTo(2));
+      expect(easy.intervalDays, greaterThan(good.intervalDays));
+      expect(easy.difficulty, lessThan(good.difficulty));
+    });
+
+    test('successful recall grows stability and lapse increases lapses', () {
+      var card = const ReviewCard(sentenceId: 's1');
+      card = FsrsScheduler.review(card, FsrsRating.good, '2026-12-01');
+      final s1 = card.stability;
+      card = FsrsScheduler.review(card, FsrsRating.good, card.dueDate);
+      expect(card.stability, greaterThan(s1));
+      expect(card.repetitions, 2);
+
+      final lapsed = FsrsScheduler.review(card, FsrsRating.again, card.dueDate);
+      expect(lapsed.state, FsrsCardState.relearning);
+      expect(lapsed.lapses, 1);
+      expect(lapsed.repetitions, 0);
+      expect(lapsed.stability, lessThan(card.stability));
+      expect(lapsed.difficulty, greaterThan(card.difficulty));
+    });
+
+    test('migrates legacy SM-2 JSON seamlessly into FSRS ReviewCard', () {
+      final legacy = ReviewCard.fromJson({
+        'sentenceId': 'lesson_09',
+        'repetitions': 3,
+        'intervalDays': 14,
+        'easeFactor': 2.6,
+        'dueDate': '2026-12-30',
+        'lastReviewedAt': '2026-12-16',
+      });
+      expect(legacy.state, FsrsCardState.review);
+      expect(legacy.stability, 14.0);
+      expect(legacy.itemType, ReviewItemType.sentence);
+
+      final next = FsrsScheduler.review(legacy, FsrsRating.good, '2026-12-30');
+      expect(next.stability, greaterThan(14.0));
+      expect(next.intervalDays, greaterThan(14));
+    });
+  });
+
   group('SM-2 scheduler', () {
     test('first success schedules a 1-day interval', () {
       const card = ReviewCard(sentenceId: 's1');
@@ -161,16 +211,18 @@ void main() {
   });
 
   group('AppState integration', () {
-    test('training schedules SM-2 reviews and feeds due-review queue', () {
+    test('training schedules FSRS reviews and feeds due-review queue', () {
       final state = AppState();
       expect(state.dueReviewCount, 0);
 
       state.recordDictationOutcome(sentenceId: 'lesson_01', accuracyPercent: 90);
       expect(state.totalReviewCount, 1);
-      // First success -> due tomorrow, so not yet in "today" queue.
+      // First Good review -> FSRS schedules ~3 days ahead, not yet due today.
       final card = state.reviewCards.single;
       expect(card.sentenceId, 'lesson_01');
-      expect(card.intervalDays, 1);
+      expect(card.itemType, ReviewItemType.sentence);
+      expect(card.intervalDays, greaterThanOrEqualTo(1));
+      expect(card.stability, greaterThan(0));
 
       // Force the card due today to simulate a due review.
       state.debugForceDueToday('lesson_01');
@@ -191,19 +243,39 @@ void main() {
       expect(best.unlocked, isTrue);
     });
 
-    test('SM-2 review cards persist across AppState restarts', () async {
+    test('FSRS review cards persist across AppState restarts', () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       SharedPreferences.setMockInitialValues({});
       final first = AppState();
       first.recordDictationOutcome(sentenceId: 'lesson_01', accuracyPercent: 92);
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(first.reviewCards.length, 1);
+      final expectedInterval = first.reviewCards.single.intervalDays;
 
       final second = AppState();
       await second.init();
       expect(second.totalReviewCount, 1);
       expect(second.reviewCards.single.sentenceId, 'lesson_01');
-      expect(second.reviewCards.single.intervalDays, 1);
+      expect(second.reviewCards.single.intervalDays, expectedInterval);
+      expect(second.reviewCards.single.stability, greaterThan(0));
+    });
+
+    test('AppState unifies FSRS scheduling across sentences, wordbook, and vocab', () {
+      final state = AppState();
+      state.recordDictationOutcome(sentenceId: 'lesson_01', accuracyPercent: 85);
+      state.recordWordbookReview(word: 'Quarterly', accuracyPercent: 50);
+      state.recordVocabularyReview(word: 'inevitable', accuracyPercent: 96);
+
+      expect(state.totalReviewCount, 3);
+      // Wordbook entry scored 50% (Again) -> due immediately today.
+      expect(state.dueWordbookCards.length, 1);
+      expect(state.dueWordbookCards.single.label, 'Quarterly');
+      // Vocab entry scored 96% (Easy) -> scheduled well in the future.
+      final vocab = state.reviewCards
+          .firstWhere((c) => c.itemType == ReviewItemType.vocab);
+      expect(vocab.intervalDays, greaterThan(7));
+      expect(state.dueVocabCards, isEmpty);
+      expect(state.totalDueReviewCount, 1);
     });
 
     test('EdgeSpeechEngine DP alignment tolerates omitted words without shifting', () {

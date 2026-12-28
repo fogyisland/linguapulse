@@ -55,12 +55,19 @@ try {
   assert.equal(wordListApi.status, 200, 'word list catalogue API reachable');
   const wordListJson = await wordListApi.json();
   assert.equal(wordListJson.available, true, 'word list data is installed');
-  assert.equal(wordListJson.total, 2, 'junior and senior word lists are published');
+  assert.equal(wordListJson.total, 4, 'junior, senior, CET-4 and CET-6 word lists are published');
   const juniorEntries = await fetch(`${base}/api/wordlists/junior-3000/entries?pageSize=3`);
   assert.equal(juniorEntries.status, 200, 'word list entries API reachable');
   const juniorJson = await juniorEntries.json();
   assert.equal(juniorJson.items.length, 3, 'entries honour the requested page size');
   assert.ok(juniorJson.total > 1000, 'junior word list carries the full vocabulary');
+
+  const allEntries = await fetch(`${base}/api/wordlists/all/entries?stage=all&pageSize=5`);
+  assert.equal(allEntries.status, 200, 'merged word list entries API reachable');
+  const ctxRes = await fetch(`${base}/api/wordlists/context?word=a`);
+  assert.equal(ctxRes.status, 200, 'word context API returns 200 without 500');
+  const ctxJson = await ctxRes.json();
+  assert.ok(Array.isArray(ctxJson.sentences) && Array.isArray(ctxJson.articles));
 
   const aboutPage = await fetch(`${base}/about`);
   assert.equal(aboutPage.status, 200, 'standalone /about route reachable');
