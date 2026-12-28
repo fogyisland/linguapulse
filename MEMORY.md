@@ -3,9 +3,20 @@
 > 最后更新：2026-12-28
 > 用途：跨会话上下文交接。新会话继续工作前先读本文件。
 
+## 0. 待办（2026-12-28 下午，用户本人处理）
+
+- **[待用户操作 · 下午上传] 微信收款码图片**：门户与各终端「关于项目」页目前显示「未开放捐助通道」，因为还没有真实收款码。用户计划 **2026-12-28 下午**自行上传，**不需要代码改动**：
+  - 推荐路径：登录门户 → 管理后台 → 站点配置 → 关于页与捐赠设置 → 「上传收款码」→ 选择图片 → 上传。
+  - 限制：**单张 ≤ 10 MB**（PNG / JPEG / WebP）；**浏览器会自动压缩到 ≈1 MB**（Canvas 缩放到最长边 ≤1400 px，优先 PNG，超限降级 JPEG 并逐步缩小），实测 19.7 MB 原图 → 917 KB。
+  - 备选路径：把文件重命名为 `wechat-qr.png`（或 `.jpg` / `.webp`）放进 `server/assets/donation/`，服务端每次请求都会探测该目录并直接展示；该目录内有 `README.txt` 说明。
+  - 上传后**门户 `/about` 与 Android / 平板 / Windows / iOS 客户端的关于页会立即显示二维码**，无需重新打包、无需改代码。
+  - 同一面板还可以：打开「在关于页展示捐助入口」、填写微信号与说明；「作者其他作品」按 `名称 | 链接 | 说明` 逐行维护（默认已含 BoomingRouter）。
+- **[待用户操作 · 需服务器权限] 部署 `Up/server` 到生产机**：线上 `https://english.docsop.com` 仍是旧构建，`/api/speech/models` 与 `/api/about` 均返回 **401**。部署最新 `Up/server`（或 `Up/server.rar` 平铺包）后，App 用生产域名才能正常拉取/校验离线语音模型，并访问词表、关于页与捐赠等新接口。
+- 平板上的 App 云端地址已切回 `https://english.docsop.com`（本地调试用的 `adb reverse` 方案已验证可行，需要时再用「我的 → 云端地址」临时切换）。
+
 ## 1. 项目概览
 
-- 工作目录：`D:\ToolDevelop\appEnligshTeaching`（非 git 仓库）
+- 工作目录：`D:\ToolDevelop\appEnligshTeaching`（**已是 Git 仓库**，远端 `origin` = `https://github.com/fogyisland/linguapulse`，public，分支 `main`；首次提交 `3b7f2a2`，最新提交见 `git log`）
 - 技术栈：
   - 客户端：Flutter 3.50.4 / Dart 3.14.4，SDK 在 `C:\src\flutter`（不在 PATH，需用完整路径 `C:\src\flutter\bin\flutter.bat`）
   - 云端服务：`server/`（Node.js ESM，Express 风格原生实现），支持 JSON 与 MySQL 两种存储
@@ -146,14 +157,16 @@
 - 服务端无需新增接口（MySQL/JSON 两种存储的 settings LWW 原有实现已支持）；仅更新 Web 门户空态文案为「我的」。
 - `README.md` 已同步说明；`server/test/cloud.test.js` 10/10、`flutter test` 52/52 通过，`flutter analyze` 无 error（22 条既有 SDK 弃用 info）。
 
-## 6. 发布包（`Up/` 目录，2026-12-24 首次生成，2026-12-27 全量重建）
+## 6. 发布包（`Up/` 目录，2026-12-24 首次生成，2026-12-28 最新重建）
 
-| 目录 | 文件 | 大小 / 哈希（2026-12-27） |
+| 目录 | 文件 | 大小 / 哈希（2026-12-28） |
 |---|---|---|
-| `Up/android/` | `lingua_pulse-android-phone.apk`（`main_android_mobile.dart`，`LP_TARGET=androidMobile`） | 143,791,499 字节（137.1 MB），SHA-256 `9D61583FAF47B4734C3AB679F31DCC9B3635CA4C8DB20171EC5EA91457236177` |
-| `Up/android pad/` | `lingua_pulse-android-pad.apk`（`main_desktop_tablet.dart`，`LP_TARGET=desktopTablet`） | 143,791,499 字节（137.1 MB），SHA-256 `E3BD9D7595876EDC8F5EF8620C0FA7D1C2F5571994AE5512B16CE63C7EF395FB` |
-| `Up/windows/` | `lingua_pulse.exe` + 依赖 DLL + `data/`（`main_desktop_tablet.dart`，`LP_TARGET=desktopTablet`） | 21 个文件，54,331,421 字节 |
-| `Up/server/` + `Up/server.rar` | Node 云服务 + Web 门户（`scripts/copy-to-up.py`） | 3825 文件 / 358,939,431 字节；rar 4167 条目 / 307,968,703 字节 |
+| `Up/android/` | `lingua_pulse-android-phone.apk`（`main_android_mobile.dart`，`LP_TARGET=androidMobile`） | 143,857,459 字节（137.1 MB），SHA-256 `90A5DABBC19BC0D01612CB255B0A2401E4770E1B3DDF0179B3FF3138C4ECB54F` |
+| `Up/android pad/` | `lingua_pulse-android-pad.apk`（`main_desktop_tablet.dart`，`LP_TARGET=desktopTablet`） | 143,857,459 字节（137.1 MB），SHA-256 `8A3B5DAC112489737AEFEA25CB5385573591992079EEEE1BFB5CE5A3D168F950` |
+| `Up/windows/` | `lingua_pulse.exe` + 依赖 DLL + `data/`（`main_desktop_tablet.dart`，`LP_TARGET=desktopTablet`） | 21 个文件，54,381,241 字节 |
+| `Up/server/` + `Up/server.rar` | Node 云服务 + Web 门户（`scripts/copy-to-up.py`） | 3840 文件 / 364,551,200 字节；rar 4184 条目 / 309,116,310 字节，SHA-256 `18443be03b40f800112fcb2d75579fdadb4e50e47985ca97c1ce03df0928cd65` |
+
+> 重建提醒：手机与平板 APK **必须分别构建并立即拷贝**（两次构建输出同一路径 `build\app\outputs\flutter-apk\app-release.apk`，后构建的平板包会覆盖手机包，两者哈希会变得相同）；Windows 构建与平板 APK 同为 `main_desktop_tablet.dart`。
 
 - **2026-12-27 构建命令**：
   - Android 手机：`flutter build apk --release -t lib\main_android_mobile.dart --dart-define=LP_TARGET=androidMobile --no-pub`（23:34，Gradle 134.2s）
@@ -574,15 +587,15 @@
 - **服务端** `server/src/about.js`（新建）：
   - `ABOUT_PROJECT`（项目简介、4 条设计原则、4 层架构、上下行数据流、10 条目录与关键模块、技术栈、5 条质量门禁、第三方许可）与 `ABOUT_AUTHOR`（作者 `fogyisland`、邮箱 `10853913@qq.com`、GitHub 仓库与站点链接）为静态元信息；
   - 捐赠配置存 `siteSettings.donation`（`enabled` / `wechatId` / `note` / `qrUrl` / `qrUpdatedAt` / `updatedAt`），`readDonationSettings` 与默认值合并，`normalizeDonationPatch` 做长度与 `qrUrl` 白名单校验（必须匹配 `^/assets/donation/…\.(png|jpg|jpeg|webp)$`）；
-  - 收款码存 `server/assets/donation/`（`DONATION_DIR` 可覆盖），`saveDonationQr` 按魔数识别 PNG/JPEG/WebP、限制 1 MB、先写临时文件再原子改名并清理其它扩展名；`deleteDonationQr` 删除文件；`donationQrStatus` 检查文件是否仍在磁盘上（未配置 `qrUrl` 时也会探测默认文件名，支持手工放置二维码）；`donationView` 仅在「开关打开且文件存在」时对外暴露 `enabled=true`。
-  - 新接口：`GET /api/about`（公开，返回 project/author/donation）；`GET/PUT /api/admin/donation`（管理员）；`POST /api/admin/donation/qr`（原始二进制上传，≤1 MB，`readRawBody` 读取）；`DELETE /api/admin/donation/qr`；`GET /api/admin/site` 响应新增 `donation` / `donationQr` / `donationLimits`。
+  - 收款码存 `server/assets/donation/`（`DONATION_DIR` 可覆盖），`saveDonationQr` 按魔数识别 PNG/JPEG/WebP、限制 1 MB（**6.21 起放宽为 10 MB**）、先写临时文件再原子改名并清理其它扩展名；`deleteDonationQr` 删除文件；`donationQrStatus` 检查文件是否仍在磁盘上（未配置 `qrUrl` 时也会探测默认文件名，支持手工放置二维码）；`donationView` 仅在「开关打开且文件存在」时对外暴露 `enabled=true`。
+  - 新接口：`GET /api/about`（公开，返回 project/author/donation）；`GET/PUT /api/admin/donation`（管理员）；`POST /api/admin/donation/qr`（原始二进制上传，≤1 MB，**6.21 起 ≤10 MB**，`readRawBody` 读取）；`DELETE /api/admin/donation/qr`；`GET /api/admin/site` 响应新增 `donation` / `donationQr` / `donationLimits`。
   - 资产路由：`resolveAssetPath` 对 `donation/` 前缀改从 `DONATION_DIR` 解析（仍限制在其根目录内），因此 `/assets/donation/wechat-qr.png` 可用且不暴露磁盘路径。
   - 审计：`donation.update` / `donation.qr_upload` / `donation.qr_remove`，只记录字段名与 `updated`/`cleared` 状态。
 - **门户前端**：新脚本 `client_about.js`（`loadAboutPage` / `renderAboutPage` + 卡片、模块表、门禁列表、第三方列表、捐赠卡渲染器）；`body.html` 新增 `tab-about` 区块与菜单/页脚入口；`client_core.js` 增加 `about` 标题与切换钩子；`client_admin_content.js` 新增「关于页与捐赠设置」面板（开关、微信号、说明、收款码上传/移除 + 进度条），`client_admin_core.js` 增加 `saveAdminDonation` / `uploadAdminDonationQr` / `removeAdminDonationQr` 三个委托动作；`styles.css` 新增 `.about-*` 与 `.admin-donation-*` 样式。
 - **修复首屏路由缺陷（本轮附带发现）**：`styles.css` 原本用硬编码路由白名单（`html[data-route="…"] #tab-…`）决定首屏可见面板，上一轮新增的 `wordlists` 路由未登记，导致**词表页在服务端首屏渲染为空白**（DOM 有内容但 `display:none`）。已改为通用机制：`renderLandingHtml()` 给目标面板加 `is-route` 类，`applyTabView()` 同步该类，CSS 改为 `html[data-route] .tab-panel.is-route { display: block; }`；`smoke_webpage.mjs` 增加 13 条路由的首屏断言防止再次漏登记。Playwright 实测 `/wordlists` 521px、`/about` 2412px、`/download` 486px、`/vocabulary` 4595px 均正常显示。
 - **测试与门禁**：`server/test/cloud.test.js` 新增用例「about page: public project metadata plus admin donation settings and QR upload」（公开载荷、管理员权限 401/403、配置保存与落库、PNG 上传后公开页启用、`/assets/donation/wechat-qr.png` 返回 200、非法图片 400 且不覆盖旧图、删除后重新隐藏、审计记录）；`check_nav_and_forms.mjs` TAB_ORDER 12→**13** 并新增 about 导航/菜单/页脚断言；`smoke_webpage.mjs` 新增 `/about` 路由、`/api/about`、脚本函数与首屏路由断言。门禁：`node --check` 通过；`npm test` **55/55**（原 54 + about 1）；`check_nav_and_forms.mjs` 输出 `direct about tab: true | about menu entry: true | about footer link: true`；smoke HTML 90,169 字节 / external script 455,277 字节 / styles 187,203 字节。
 - **实测（8787 服务，MySQL 模式，PID 22156）**：`/about` 200（页面含 7 个板块，作者邮箱可见，捐赠卡存在，无 JS 错误）；`/api/about` 200（4 段架构、10 条模块、5 条门禁）；未登录 `/api/admin/donation` 与 `/api/admin/site` 均 401；Playwright 截图确认桌面版排版正常。
-- **待办（需用户操作）**：真实微信收款码图片尚未提供——请在「管理后台 → 站点配置 → 关于页与捐赠设置」上传 PNG/JPEG/WebP（≤1 MB），或把文件命名为 `wechat-qr.png` 放到 `server/assets/donation/`（目录内 `README.txt` 有说明），上传/放置后关于页立即展示二维码。
+- **待办（需用户操作）**：真实微信收款码图片尚未提供——**用户计划 2026-12-28 下午自行上传**（详见文首「## 0. 待办」）。上传路径：管理后台 → 站点配置 → 关于页与捐赠设置 → 上传收款码（**单张 ≤ 10 MB，浏览器自动压缩到 ≈1 MB**；限额在 6.21 由 1 MB 放宽为 10 MB），或把文件命名为 `wechat-qr.png` 放到 `server/assets/donation/`（目录内 `README.txt` 有说明）；上传/放置后门户与各终端关于页立即展示二维码。
 
 ### 6.20 生产域名拼写修正 + 客户端云端地址设置（2026-12-28）
 
