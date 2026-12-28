@@ -94,12 +94,30 @@ import {
   trackingRangeSinceIso,
 } from './tracking_helpers.js';
 import { handleMcpHttp } from './mcp.js';
+import {
+  getClientIp,
+  setCorsHeaders,
+  sendJson,
+  sendCsv,
+  positiveIntParam,
+  readJsonBody,
+  readRawBody,
+  decodePathSegment,
+} from './http_helpers.js';
 /**
  * Creates the HTTP request handler for LinguaPulse Cloud Platform.
  */
 export function createApp(initialStore, options = {}) {
   const init = options.init || null;
   const loginLimiter = options.loginLimiter || new LoginRateLimiter();
+  const registerIpMax = Number(process.env.REGISTER_RATE_LIMIT_MAX || 30);
+  const registerLimiter =
+    options.registerLimiter ||
+    new LoginRateLimiter({
+      maxFailures: registerIpMax,
+      ipMaxFailures: registerIpMax,
+      windowMs: 15 * 60 * 1000,
+    });
   const storeRef = { current: initialStore };
   if (init) {
     init.activateStore = async (activeStore) => {
@@ -537,6 +555,26 @@ export function createApp(initialStore, options = {}) {
       }
 
       if (req.method === 'POST' && pathName === '/api/auth/register') {
+        const registerIpKey = `reg_ip:${getClientIp(req)}`;
+        const registerLimit = registerLimiter.check([
+          {
+            key: registerIpKey,
+            max: registerLimiter.ipMaxFailures || 30,
+          },
+        ]);
+        if (!registerLimit.allowed) {
+          res.setHeader('Retry-After', String(registerLimit.retryAfterSeconds));
+          await recordAuthLog(store, req, {
+            username: '',
+            event: 'register',
+            status: 'blocked',
+            detail: '注册请求过于频繁',
+          });
+          return sendJson(res, 429, {
+            error: `注册请求过于频繁，请 ${registerLimit.retryAfterSeconds} 秒后再试`,
+          });
+        }
+        registerLimiter.recordFailure([{ key: registerIpKey, max: registerLimiter.ipMaxFailures || 30 }]);
         const body = await readJsonBody(req);
         const username = String(body.username || '').trim();
         const password = String(body.password || '');
@@ -2200,10 +2238,11 @@ export function startServer({
   host = '127.0.0.1',
   init = null,
   loginLimiter = null,
+  registerLimiter = null,
   speechFetch = null,
 }) {
   const server = http.createServer(
-    createApp(store, { init, loginLimiter, speechFetch }),
+    createApp(store, { init, loginLimiter, registerLimiter, speechFetch }),
   );
   return new Promise((resolve) => {
     server.listen(port, host, () => resolve(server));
@@ -2215,6 +2254,8 @@ function sendHtmlBundle(req, res, bundle) {
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'SAMEORIGIN',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Content-Security-Policy':
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
     'Vary': 'Accept-Encoding',
     'ETag': bundle.etag,
     'Cache-Control': 'no-cache',
@@ -3136,21 +3177,6 @@ function describeUserPatch(patch) {
     .join('; ');
 }
 
-/**
- * Resolves the caller address used for login throttling. Forwarded headers
- * are only honoured when TRUST_PROXY=1 (i.e. the service sits behind a trusted
- * reverse proxy on the same host), because they are trivially spoofable.
- */
-function getClientIp(req) {
-  if (String(process.env.TRUST_PROXY || '') === '1') {
-    const forwarded = String(req.headers['x-forwarded-for'] || '')
-      .split(',')[0]
-      .trim();
-    if (forwarded) return forwarded;
-  }
-  return req.socket?.remoteAddress || 'unknown';
-}
-
 /** Builds one public leaderboard row from a user's cloud attempts + progress. */
 function buildLeaderboardEntry(user, attempts, progress) {
   const list = Array.isArray(attempts) ? attempts : [];
@@ -3258,185 +3284,4 @@ function dayKeyOfAttempt(attempt) {
   return Number.isFinite(parsed)
     ? new Date(parsed).toISOString().slice(0, 10)
     : '';
-}
-
-/**
- * Only explicitly allow-listed browser origins (ALLOWED_ORIGINS, comma
- * separated) receive CORS headers. Same-origin requests need no CORS headers,
- * and wildcard `*` is never emitted.
- */
-function setCorsHeaders(req, res) {
-  const origin = req.headers.origin;
-  if (!origin) return;
-  let normalized;
-  try {
-    normalized = new URL(origin).origin.toLowerCase();
-  } catch {
-    return;
-  }
-  const allowed = new Set();
-  for (const entry of String(process.env.ALLOWED_ORIGINS || '').split(',')) {
-    const value = entry.trim();
-    if (!value || value === '*') continue;
-    try {
-      allowed.add(new URL(value).origin.toLowerCase());
-    } catch (error) {
-      console.error('[cors] Ignoring invalid ALLOWED_ORIGINS entry:', value);
-    }
-  }
-  if (!allowed.has(normalized)) return;
-  res.setHeader('Access-Control-Allow-Origin', normalized);
-  res.setHeader('Vary', 'Origin');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-}
-
-function sendJson(res, status, payload) {
-  const raw = Buffer.from(JSON.stringify(payload), 'utf8');
-  const accept = String(res.req?.headers?.['accept-encoding'] || '');
-  const baseHeaders = {
-    'Content-Type': 'application/json; charset=utf-8',
-    'X-Content-Type-Options': 'nosniff',
-  };
-  if (raw.length > 1024) {
-    if (accept.includes('br')) {
-      const compressed = zlib.brotliCompressSync(raw, {
-        params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 },
-      });
-      res.writeHead(status, {
-        ...baseHeaders,
-        'Content-Encoding': 'br',
-        'Vary': 'Accept-Encoding',
-        'Content-Length': compressed.length,
-      });
-      res.end(compressed);
-      return;
-    }
-    if (accept.includes('gzip')) {
-      const compressed = zlib.gzipSync(raw, { level: 5 });
-      res.writeHead(status, {
-        ...baseHeaders,
-        'Content-Encoding': 'gzip',
-        'Vary': 'Accept-Encoding',
-        'Content-Length': compressed.length,
-      });
-      res.end(compressed);
-      return;
-    }
-  }
-  res.writeHead(status, {
-    ...baseHeaders,
-    'Content-Length': raw.length,
-  });
-  res.end(raw);
-}
-
-/** Escapes a single CSV cell (RFC 4180) and protects against formula injection. */
-function csvCell(value) {
-  let text = value === null || value === undefined ? '' : String(value);
-  if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
-  return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
-}
-
-/** Sends a UTF-8 (BOM-prefixed) CSV attachment download with export metadata headers. */
-function sendCsv(res, filename, header, rows, meta = {}) {
-  const lines = [header, ...rows].map((row) => row.map(csvCell).join(','));
-  const raw = Buffer.from('\uFEFF' + lines.join('\r\n'), 'utf8');
-  const headers = {
-    'Content-Type': 'text/csv; charset=utf-8',
-    'Content-Disposition': `attachment; filename="${filename}"`,
-    'Content-Length': raw.length,
-    'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff',
-    'X-Export-Rows': String(rows.length),
-    'X-Export-Truncated': meta.truncated ? '1' : '0',
-  };
-  if (Number.isFinite(Number(meta.total))) {
-    headers['X-Export-Total'] = String(Math.trunc(Number(meta.total)));
-  }
-  res.writeHead(200, headers);
-  res.end(raw);
-}
-
-/** Reads an optional positive integer query parameter within [min, max]. */
-function positiveIntParam(url, key, fallback, min, max) {
-  const raw = url.searchParams.get(key);
-  if (raw === null || String(raw).trim() === '') return fallback;
-  const parsed = Number(raw);
-  if (!Number.isFinite(parsed)) return fallback;
-  return Math.min(max, Math.max(min, Math.trunc(parsed)));
-}
-
-function readJsonBody(req) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    let size = 0;
-    req.on('data', (chunk) => {
-      size += chunk.length;
-      if (size > 2 * 1024 * 1024) {
-        reject(Object.assign(new Error('Payload too large'), { statusCode: 413 }));
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on('end', () => {
-      if (chunks.length === 0) return resolve({});
-      try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
-      } catch {
-        reject(Object.assign(new Error('Invalid JSON body'), { statusCode: 400 }));
-      }
-    });
-    req.on('error', reject);
-  });
-}
-
-/**
- * Reads a raw request body (binary upload) with a hard size cap.
- *
- * When the cap is exceeded the request is *not* destroyed: the remaining
- * bytes are discarded so the client can still finish its upload and read the
- * 413 response instead of seeing a connection reset.
- *
- * @param {import('node:http').IncomingMessage} req
- * @param {number} maxBytes
- * @returns {Promise<Buffer>}
- */
-function readRawBody(req, maxBytes) {
-  const limit = Math.max(1, Number(maxBytes) || 1024 * 1024);
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    let size = 0;
-    let settled = false;
-    req.on('data', (chunk) => {
-      if (settled) return;
-      size += chunk.length;
-      if (size > limit) {
-        settled = true;
-        reject(Object.assign(new Error(`文件超过 ${Math.floor(limit / (1024 * 1024))} MB 上限`), { statusCode: 413 }));
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on('end', () => {
-      if (settled) return;
-      settled = true;
-      resolve(Buffer.concat(chunks));
-    });
-    req.on('error', (error) => {
-      if (settled) return;
-      settled = true;
-      reject(Object.assign(new Error(error?.message || '读取请求体失败'), { statusCode: 400 }));
-    });
-  });
-}
-
-function decodePathSegment(segment) {
-  try {
-    return decodeURIComponent(segment);
-  } catch (error) {
-    console.error('[http] Invalid URL segment:', error?.message || error);
-    return String(segment || '');
-  }
 }

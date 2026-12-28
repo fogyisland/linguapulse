@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +6,7 @@ import '../../core/services/app_state.dart';
 import '../../core/services/story_library_service.dart';
 import '../../core/services/speech_audio_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/local_file_helper.dart';
 
 /// Picture-book library: browses the cloud catalogue, downloads books with a
 /// tap (click-to-sync) and reads them - online or fully offline.
@@ -380,12 +379,12 @@ class _CoverThumb extends StatelessWidget {
                 future: service.localStoryDirPath(summary.id),
                 builder: (context, snapshot) {
                   final dirPath = snapshot.data ?? '';
-                  final localFile = dirPath.isEmpty
-                      ? null
-                      : File('$dirPath${Platform.pathSeparator}cover.webp');
-                  if (localFile != null && localFile.existsSync()) {
-                    return Image.file(
-                      localFile,
+                  final coverPath = dirPath.isEmpty
+                      ? ''
+                      : joinLocalPath(dirPath, 'cover.webp');
+                  if (localFileExists(coverPath)) {
+                    return buildLocalImage(
+                      coverPath,
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => _networkOrFallback(url),
                     );
@@ -756,8 +755,8 @@ class _PageView extends StatelessWidget {
   Widget build(BuildContext context) {
     final isOffline = localDirPath.isNotEmpty;
     final image = isOffline
-        ? Image.file(
-            File('$localDirPath${Platform.pathSeparator}${page.image}'),
+        ? buildLocalImage(
+            joinLocalPath(localDirPath, page.image),
             fit: BoxFit.contain,
             errorBuilder: (_, __, ___) =>
                 const Center(child: Text('📖', style: TextStyle(fontSize: 48))),

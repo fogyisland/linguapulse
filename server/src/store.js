@@ -91,7 +91,22 @@ export class CloudStore {
           ? parsed.learningEvents
           : [],
       };
-    } catch {
+    } catch (error) {
+      const backupPath = `${this.dbPath}.corrupt-${Date.now()}`;
+      try {
+        if (fs.existsSync(this.dbPath)) {
+          fs.copyFileSync(this.dbPath, backupPath);
+          console.error(
+            `[store] Failed to parse ${this.dbPath}; backed up corrupt file to ${backupPath}:`,
+            error?.message || error,
+          );
+        }
+      } catch (backupErr) {
+        console.error(
+          `[store] Failed to back up corrupt ${this.dbPath}:`,
+          backupErr?.message || backupErr,
+        );
+      }
       this._save();
     }
   }

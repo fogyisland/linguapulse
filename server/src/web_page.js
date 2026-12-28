@@ -34,6 +34,7 @@ const PORTAL_TABS = [
   'account',
   'download',
   'admin',
+  'help',
   'about',
 ];
 
@@ -55,6 +56,7 @@ const PORTAL_TITLES = {
   profile: '学习档案 · LinguaPulse',
   account: '个人中心 · LinguaPulse',
   download: '客户端下载 · LinguaPulse',
+  help: '帮助导航 · LinguaPulse',
   about: '关于项目 · LinguaPulse',
   admin: '管理后台 · LinguaPulse',
   login: '登录 · LinguaPulse',
@@ -112,6 +114,7 @@ function loadAssets() {
     accountScript: read('client_account.js'),
     downloadScript: read('client_download.js'),
     wordListScript: read('client_word_lists.js'),
+    helpScript: read('client_help.js'),
     aboutScript: read('client_about.js'),
     adminCoreScript: read('client_admin_core.js'),
     adminOverviewScript: read('client_admin_overview.js'),
@@ -153,6 +156,7 @@ export function getPortalAssets() {
     assets.accountScript,
     assets.downloadScript,
     assets.wordListScript,
+    assets.helpScript,
     assets.aboutScript,
     assets.adminCoreScript,
     assets.adminOverviewScript,

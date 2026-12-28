@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:record/record.dart';
 import '../../core/models/cloud_provider_config.dart';
@@ -10,6 +8,7 @@ import '../../core/models/speech_assessment.dart';
 import '../../core/services/app_state.dart';
 import '../../core/services/speech_audio_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/local_file_helper.dart';
 import '../../core/utils/wav_encoder.dart';
 import '../../core/widgets/celebration_overlay.dart';
 import '../../core/widgets/score_ring.dart';
@@ -95,7 +94,7 @@ class _PronunciationScreenState extends State<PronunciationScreen>
 
   Future<void> _replayRecording() async {
     final path = _recordingPath;
-    if (path == null || !File(path).existsSync()) return;
+    if (path == null || !localFileExists(path)) return;
     if (_isReplaying) {
       await _audioService.stop();
       if (mounted) setState(() => _isReplaying = false);
@@ -166,8 +165,7 @@ class _PronunciationScreenState extends State<PronunciationScreen>
         return;
       }
 
-      final tempDir = await getTemporaryDirectory();
-      final path = '${tempDir.path}/utterance_16k.wav';
+      final path = await createTempWavPath() ?? 'utterance_16k.wav';
       _recordingPath = path;
 
       await _recorder.start(
@@ -215,8 +213,9 @@ class _PronunciationScreenState extends State<PronunciationScreen>
       Uint8List wavBytes;
       Float32List pcmFloats;
 
-      if (path != null && File(path).existsSync()) {
-        wavBytes = await File(path).readAsBytes();
+      final fileBytes = await readLocalFileBytes(path);
+      if (fileBytes != null && fileBytes.isNotEmpty) {
+        wavBytes = fileBytes;
         pcmFloats = WavEncoder.decodePcm16ToFloat(wavBytes);
       } else {
         final emptyPcm = Int16List(16000);
@@ -502,8 +501,7 @@ class _PronunciationScreenState extends State<PronunciationScreen>
               : null,
           isPlayingModel: _isPlayingModel,
           isReplaying: _isReplaying,
-          hasRecording:
-              _recordingPath != null && File(_recordingPath!).existsSync(),
+          hasRecording: localFileExists(_recordingPath),
           onPlayModel: () => _playModelAudio(appState, lesson.text),
           onReplay: _replayRecording,
         ),

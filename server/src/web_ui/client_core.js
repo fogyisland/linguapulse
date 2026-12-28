@@ -4,7 +4,7 @@
    State, utilities, theme, toasts, API layer, curriculum, auth, profile.
    ========================================================================== */
 const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1'];
-const TAB_ORDER = ['overview', 'daily', 'curriculum', 'vocabulary', 'wordlists', 'stories', 'dictation', 'speaking', 'profile', 'account', 'download', 'about', 'admin'];
+const TAB_ORDER = ['overview', 'daily', 'curriculum', 'vocabulary', 'wordlists', 'stories', 'dictation', 'speaking', 'profile', 'account', 'download', 'help', 'about', 'admin'];
 // The curriculum library reveals lessons progressively: only the first batch
 // renders on entry, and a "继续展开" control unveils further batches so the page
 // never opens as one very long list.
@@ -353,6 +353,7 @@ const TAB_TITLES = {
   profile: '学习档案',
   account: '个人中心',
   download: '客户端下载',
+  help: '帮助导航',
   about: '关于项目',
   admin: '管理后台',
   login: '登录',
@@ -615,6 +616,7 @@ function switchTab(name, btnEl, options = {}) {
   }
   if (tab === 'account') loadAccount();
   if (tab === 'download' && typeof loadDownloadPage === 'function') loadDownloadPage();
+  if (tab === 'help' && typeof loadHelpPage === 'function') loadHelpPage();
   if (tab === 'about' && typeof loadAboutPage === 'function') loadAboutPage();
   if (tab === 'admin') loadAdminConsole();
   if (tab === 'login') enterAuthPage({ fresh: previousTab !== 'login' });

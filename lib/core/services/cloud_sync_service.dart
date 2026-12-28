@@ -1,8 +1,18 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:http/http.dart' as http;
 import '../models/cloud_sync_models.dart';
 import '../models/lesson_item.dart';
+
+/// Exception thrown when a LinguaPulse Cloud API request fails.
+class CloudSyncException implements Exception {
+  const CloudSyncException(this.message, {this.statusCode});
+
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => message;
+}
 
 /// Client for the Node.js LinguaPulse Cloud Platform:
 /// handles user registration/login, attempt & progress upload, and
@@ -292,11 +302,28 @@ class CloudSyncService {
   }
 
   Map<String, dynamic> _decodeResponse(http.Response res) {
-    final body = res.body.isEmpty ? '{}' : res.body;
-    final map = jsonDecode(body) as Map<String, dynamic>;
+    final body = res.body.trim();
+    Map<String, dynamic> map = const {};
+    if (body.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(body);
+        if (decoded is Map<String, dynamic>) {
+          map = decoded;
+        }
+      } catch (_) {
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          throw CloudSyncException(
+            'HTTP ${res.statusCode}',
+            statusCode: res.statusCode,
+          );
+        }
+        rethrow;
+      }
+    }
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw HttpException(
+      throw CloudSyncException(
         map['error'] as String? ?? 'HTTP ${res.statusCode}',
+        statusCode: res.statusCode,
       );
     }
     return map;
