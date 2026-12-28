@@ -96,4 +96,27 @@ void main() {
     expect(prefs.getString('cloud_sync_public_v1'), isNotNull);
     expect(prefs.getString('provider_public_linguapulse_cloud'), isNotNull);
   });
+
+  test('a self-hosted cloud endpoint overrides the production domain', () async {
+    final repo = ConfigRepository(
+      secureStorage: const _FailingSecureStorage(),
+    );
+
+    // Without an override the production domain is used.
+    final defaults = await repo.loadCloudSyncConfig();
+    expect(defaults.baseUrl, CloudSyncConfig.defaultBaseUrl);
+    expect(defaults.baseUrl, 'https://english.docsop.com');
+
+    // An explicit endpoint wins, even for loopback addresses used by
+    // `adb reverse` during local testing.
+    await repo.saveCloudBaseUrlOverride('http://127.0.0.1:8787');
+    final local = await repo.loadCloudSyncConfig();
+    expect(local.baseUrl, 'http://127.0.0.1:8787');
+    expect(await repo.loadCloudBaseUrlOverride(), 'http://127.0.0.1:8787');
+
+    // Clearing the override restores the default domain.
+    await repo.saveCloudBaseUrlOverride('');
+    final restored = await repo.loadCloudSyncConfig();
+    expect(restored.baseUrl, CloudSyncConfig.defaultBaseUrl);
+  });
 }

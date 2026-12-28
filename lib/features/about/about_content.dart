@@ -146,7 +146,7 @@ class AboutContent {
         '输入（精听听写）→ 输出（音素级口音评测）闭环，以 14 天时间衰减 + 难度校准 + 样本置信度门控的算法给出严谨 CEFR 能力档案。',
     version: '1.0.0',
     repository: 'https://github.com/fogyisland/linguapulse',
-    siteUrl: 'https://english.docosop.com',
+    siteUrl: 'https://english.docsop.com',
     principles: [
       AboutPoint(
         title: '云端是唯一权威',
@@ -310,7 +310,7 @@ class AboutContent {
       ),
       AboutLink(
         label: '项目站点',
-        url: 'https://english.docosop.com',
+        url: 'https://english.docsop.com',
       ),
     ],
     projects: [

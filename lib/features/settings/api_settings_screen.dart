@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/models/cloud_provider_config.dart';
+import '../../core/models/cloud_sync_models.dart';
 import '../../core/services/app_state.dart';
 import '../../core/services/speech_audio_service.dart';
 import '../about/about_screen.dart';
@@ -33,6 +34,8 @@ class ApiSettingsScreen extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 12),
+        const CloudEndpointCard(),
+        const SizedBox(height: 12),
         const AboutEntryTile(),
       ],
     );
@@ -55,6 +58,117 @@ class AboutEntryTile extends StatelessWidget {
         trailing: const Icon(Icons.chevron_right),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lets the user point the app at a self-hosted cloud endpoint.
+///
+/// The production domain (`english.docsop.com`) is the default; deployments
+/// that run their own server — or a local one reached through
+/// `adb reverse tcp:8787 tcp:8787` — can override it here. Without a
+/// resolvable endpoint every cloud call (login, sync, TTS proxy, offline
+/// model download) fails with a host lookup error.
+class CloudEndpointCard extends StatefulWidget {
+  const CloudEndpointCard({super.key});
+
+  @override
+  State<CloudEndpointCard> createState() => _CloudEndpointCardState();
+}
+
+class _CloudEndpointCardState extends State<CloudEndpointCard> {
+  late final TextEditingController _controller =
+      TextEditingController(text: context.read<AppState>().cloudBaseUrl);
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save(AppState appState) async {
+    setState(() => _saving = true);
+    final error = await appState.setCloudBaseUrl(_controller.text);
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    _controller.text = appState.cloudBaseUrl;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('云端地址已更新为 ${appState.cloudBaseUrl}')),
+    );
+  }
+
+  Future<void> _restoreDefault(AppState appState) async {
+    setState(() => _saving = true);
+    await appState.setCloudBaseUrl('');
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _controller.text = appState.cloudBaseUrl;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('已恢复默认云端地址 ${appState.cloudBaseUrl}')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final appState = context.watch<AppState>();
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '云端地址',
+              style:
+                  theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '默认使用官方云端 ${CloudSyncConfig.defaultBaseUrl}。自建部署可改成自己的服务器地址；本机调试可用 adb reverse 把 127.0.0.1:8787 转发到电脑上的服务。',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _controller,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              decoration: const InputDecoration(
+                labelText: '云端服务地址',
+                hintText: CloudSyncConfig.defaultBaseUrl,
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _saving ? null : () => _save(appState),
+                    icon: const Icon(Icons.save),
+                    label: const Text('保存地址'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                OutlinedButton.icon(
+                  onPressed: _saving ? null : () => _restoreDefault(appState),
+                  icon: const Icon(Icons.restart_alt),
+                  label: const Text('恢复默认'),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -390,7 +504,7 @@ class _SettingsConfigSectionsState extends State<_SettingsConfigSections> {
         ),
         const SizedBox(height: 4),
         Text(
-          '默认通过 LinguaPulse 云端 Edge-TTS 代理（https://english.docosop.com/v1/audio/speech）合成语音，登录后自动使用账号令牌鉴权；也可改为自建兼容 /v1/audio/speech 的服务。未启用或不可用时将自动降级为系统离线朗读。',
+          '默认通过 LinguaPulse 云端 Edge-TTS 代理（https://english.docsop.com/v1/audio/speech）合成语音，登录后自动使用账号令牌鉴权；也可改为自建兼容 /v1/audio/speech 的服务。未启用或不可用时将自动降级为系统离线朗读。',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),

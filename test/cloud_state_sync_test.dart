@@ -341,7 +341,7 @@ void main() {
         'en-US-GuyNeural');
     expect(pushed['routingMode'], 'cloud_only');
     expect(pushed['activeProvider'], 'custom_openai');
-    expect(state.cloudSyncConfig.baseUrl, 'https://english.docosop.com');
+    expect(state.cloudSyncConfig.baseUrl, 'https://english.docsop.com');
     state.dispose();
   });
 

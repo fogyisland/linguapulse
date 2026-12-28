@@ -312,7 +312,7 @@ void main() {
     test('EdgeTtsConfig defaults to the cloud Edge-TTS proxy endpoint', () {
       const cfg = EdgeTtsConfig();
       expect(cfg.enabled, isFalse);
-      expect(cfg.endpoint, 'https://english.docosop.com/v1/audio/speech');
+      expect(cfg.endpoint, 'https://english.docsop.com/v1/audio/speech');
       expect(cfg.endpoint, EdgeTtsConfig.defaultProxyEndpoint);
       expect(cfg.isConfigured, isTrue);
 
@@ -355,7 +355,7 @@ void main() {
         expect(req.method, 'POST');
         expect(
           req.url.toString(),
-          'https://english.docosop.com/v1/audio/speech',
+          'https://english.docsop.com/v1/audio/speech',
         );
         expect(req.headers['Authorization'], 'Bearer cloud-token');
         final payload = jsonDecode(req.body) as Map<String, dynamic>;
@@ -531,7 +531,7 @@ void main() {
       const config = CloudProviderConfig(
         type: CloudProviderType.linguapulseCloud,
         enabled: true,
-        endpoint: 'https://english.docosop.com/api/assess/speech',
+        endpoint: 'https://english.docsop.com/api/assess/speech',
       );
       final payload = LinguaPulseCloudAdapter.buildPayload(
         audioBytes: audio,

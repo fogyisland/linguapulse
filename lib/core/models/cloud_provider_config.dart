@@ -109,7 +109,7 @@ class CloudProviderConfig {
         return const CloudProviderConfig(
           type: CloudProviderType.linguapulseCloud,
           enabled: true,
-          endpoint: 'https://english.docosop.com/api/assess/speech',
+          endpoint: 'https://english.docsop.com/api/assess/speech',
           accentTarget: 'en-US',
         );
       case CloudProviderType.azureSpeech:
@@ -152,7 +152,7 @@ class CloudProviderConfig {
 class EdgeTtsConfig {
   /// Default server-side Edge-TTS gateway endpoint.
   static const String defaultProxyEndpoint =
-      'https://english.docosop.com/v1/audio/speech';
+      'https://english.docsop.com/v1/audio/speech';
 
   const EdgeTtsConfig({
     this.enabled = false,

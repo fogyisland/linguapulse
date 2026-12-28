@@ -64,7 +64,8 @@ cd server && npm start
 flutter run            # 或 flutter run -d chrome
 ```
 
-> App 默认云端地址为 `https://english.docosop.com`（无需手动配置）；在「我的」登录后自动同步学习数据与端云配置，未登录时显示未登录状态。
+> App 默认云端地址为 `https://english.docsop.com`（无需手动配置）；在「我的」登录后自动同步学习数据与端云配置，未登录时显示未登录状态。
+> 自建部署或本机调试可在「我的 → 云端地址」改写服务地址（保存后登录、同步、TTS 代理、离线模型下载全部改用该地址）；本机调试可执行 `adb reverse tcp:8787 tcp:8787` 后填写 `http://127.0.0.1:8787`。地址不可解析时所有云端请求都会报 `failed host lookup`。
 
 ### 云端 MySQL 部署（生产模式）
 
@@ -169,7 +170,7 @@ python scripts/copy-to-up.py
 1. **数据库**：选择 MySQL 或 JSON，填写连接信息并点击「测试连接」；MySQL 可勾选「数据库不存在时自动创建」。测试通过后才能进入下一步。
 2. **环境准备**：「检测环境」与「验证 Edge TTS 并准备环境」都会真实调用内置 Edge TTS 合成一段测试语音；勾选 Piper 时还会依次检查 Python、创建 venv、安装固定版本 `piper-tts==1.9.2`、下载音色模型并校验其完整性（默认音色校验固定 SHA-256 与文件大小，其它音色按官方 `voices.json` 的 MD5），再用 `python -m piper_tts` 实际合成一段 WAV 验证整条链路（实时显示日志；首次安装可能耗时数分钟，需要云主机可访问 `speech.platform.bing.com:443`、PyPI 与 HuggingFace）。取消勾选 Piper 时只验证 Edge TTS 并跳过 Python/Piper。**验证通过后立即将存储配置与 TTS/Piper 配置写入 `.env`，并写入所选数据库的 `site_settings` 表（JSON 存储写入 `siteSettings`）及 `init-state.json` 验证记录**；任一步失败都不会写入配置，也不会锁定向导。
 3. **管理员创建**：设置首个管理员用户名、显示名、可选邮箱与密码（至少 8 位，两次确认）。
-4. **站点设置**：站点名称、公开地址（默认 `https://english.docosop.com`）、描述、默认朗读音色与可选 Edge TTS 代理密钥（可随机生成）。
+4. **站点设置**：站点名称、公开地址（默认 `https://english.docsop.com`）、描述、默认朗读音色与可选 Edge TTS 代理密钥（可随机生成）。
 5. **初始化环境**：确认摘要后点击「开始初始化」，服务端真实依次执行并轮询显示各步骤状态与命令输出日志：
 
    `写入 .env` → `初始化存储与数据表` → `创建管理员账号` → `保存站点设置（写入 site_settings）` → `准备 Python 虚拟环境与 Piper` → `激活服务并完成初始化`。
@@ -185,7 +186,7 @@ python scripts/copy-to-up.py
 
 ### 云端 Edge-TTS 语音合成（内置，无需额外服务）
 
-App 默认仅在本地设置开启「启用 Edge TTS 云端朗读」时，向 `https://english.docosop.com/v1/audio/speech` 发请求；未开启或代理不可用时自动回退系统离线朗读。
+App 默认仅在本地设置开启「启用 Edge TTS 云端朗读」时，向 `https://english.docsop.com/v1/audio/speech` 发请求；未开启或代理不可用时自动回退系统离线朗读。
 
 语音合成已**内置在现有 Node 云服务中**（`server/src/edge_tts.js` + `edge_tts_drm.js`）：直接使用 Node 内置模块完成 Edge 朗读 WebSocket 协议、`Sec-MS-GEC` v2 令牌与 MP3 流解析，不再需要单独部署 Docker / `openai-edge-tts`。云端 Node 服务负责鉴权、限流、请求校验与磁盘缓存。
 
@@ -205,7 +206,7 @@ cd server && npm start
 - 鉴权：`Authorization: Bearer <云端账号令牌>`（App 登录后自动携带）或 `EDGE_TTS_PROXY_API_KEY`。
 - 能力：`POST/GET /v1/audio/speech`（OpenAI 兼容，参数 `model/input/voice/response_format/speed`，输入 ≤4096 字符且 XML 转义后 UTF-8 ≤4096 字节（Edge 单请求上限，超出返回 400），内置模式支持 `mp3` 与 `webm`（Microsoft Edge 朗读接口已拒绝 WAV/PCM/OGG；`response_format=wav` 在未配置 Piper 时返回 400，配置 Piper 后由 Piper 返回 WAV））、`GET /v1/models`。
 - 重试与协议对齐：内置客户端握手头与上游 `edge-tts` 7.4.3 一致（含 `Accept-Encoding: gzip, deflate, br, zstd`）；服务端在未收到任何音频即断连时按上游策略最多重试 2 次（1s、2s 指数退避），正常 `turn.end` 无音频不重试；重试等待与单次尝试共享 `EDGE_TTS_TIMEOUT_MS` / `EDGE_TTS_EDGE_ATTEMPT_MS` 总超时预算，不会无限拖长。
-- Nginx 只需把 `https://english.docosop.com` 全站反代到 Node 服务 `127.0.0.1:8787`（`/v1/audio/speech` 已由 Node 路由处理）；建议为该 location 放宽 `client_max_body_size` 与 `proxy_read_timeout 60s`。
+- Nginx 只需把 `https://english.docsop.com` 全站反代到 Node 服务 `127.0.0.1:8787`（`/v1/audio/speech` 已由 Node 路由处理）；建议为该 location 放宽 `client_max_body_size` 与 `proxy_read_timeout 60s`。
 - 云主机需能出站访问 `speech.platform.bing.com:443`（部署前可用 `curl -I https://speech.platform.bing.com` 验证）。微软接口非官方、无 SLA，若后续协议调整或网络不可达，可切换外部实现：
   - 直接内置 Piper 降级（推荐，无需 5052 等额外常驻服务）：安装 Piper 并配置 `PIPER_MODEL` 后，Edge 合成失败时由现有 Node 服务临时拉起 Piper 进程生成 WAV，结果写入同一磁盘缓存；见下节。
   - `EDGE_TTS_MODE=upstream` + `EDGE_TTS_UPSTREAM_URL=http://127.0.0.1:5050/v1/audio/speech` + `EDGE_TTS_UPSTREAM_API_KEY=<上游密钥>`，直接复用同一 `/v1/audio/speech` 路由。
@@ -334,6 +335,7 @@ cd server && npm start
 - **页面内容**：项目简介、4 条设计原则、项目构造方式（4 层架构 + 上下行数据流 + 目录与关键模块 + 技术栈）、5 项质量门禁、作者与联系方式（邮箱支持一键复制）、**作者其他作品**（默认 BoomingRouter，来自云端）、第三方与许可、支持项目（微信二维码）。
 - **离线可用**：项目结构、作者、技术栈等说明随包内置，断网也能完整阅读；联网时自动刷新云端维护的「其他作品」、捐助说明与微信收款码（`Image.network` 从 `/assets/donation/wechat-qr.png` 加载，带加载中/失败占位）。
 - **测试**：`test/about_screen_test.dart` 4 个用例（内置内容契约、云端合并逻辑、离线渲染、云端二维码与捐助文案），`flutter test` 由 63 增至 **67** 项。
+- **云端地址可配置**：「我的 → 云端地址」可把 App 指向自建服务器或本机调试地址（`adb reverse tcp:8787 tcp:8787` + `http://127.0.0.1:8787`）。保存后登录、同步、Edge-TTS 代理与**离线 ASR 模型下载**统一改用该地址；「恢复默认」一键回到 `https://english.docsop.com`。
 
 ## Azure 语音评测运行时配置（2026-12-28）
 

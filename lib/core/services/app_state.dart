@@ -244,6 +244,40 @@ class AppState extends ChangeNotifier {
     return base.isEmpty ? CloudSyncConfig.defaultBaseUrl : base;
   }
 
+  /// Current cloud endpoint (self-hosted override or the production domain).
+  String get cloudBaseUrl => modelDownloadBaseUrl;
+
+  /// Points the app at a self-hosted cloud endpoint.
+  ///
+  /// Self-hosted deployments (own server, LAN address, or a loopback address
+  /// forwarded with `adb reverse`) need their own origin, otherwise every
+  /// cloud call - login, sync, TTS proxy, offline model download - fails with
+  /// a DNS error. Pass an empty string to restore the default domain.
+  ///
+  /// Returns an error message when the address is not a valid http(s) URL.
+  Future<String?> setCloudBaseUrl(String url) async {
+    final value = url.trim();
+    if (value.isEmpty) {
+      await _configRepo.saveCloudBaseUrlOverride('');
+      _cloudSyncConfig = _cloudSyncConfig.copyWith(
+        baseUrl: CloudSyncConfig.defaultBaseUrl,
+      );
+      await _configRepo.saveCloudSyncConfig(_cloudSyncConfig);
+      notifyListeners();
+      return null;
+    }
+    final uri = Uri.tryParse(value);
+    if (uri == null || !uri.hasAuthority || !['http', 'https'].contains(uri.scheme)) {
+      return '云端地址必须是有效的 http:// 或 https:// 地址';
+    }
+    final normalized = value.replaceAll(RegExp(r'/+$'), '');
+    await _configRepo.saveCloudBaseUrlOverride(normalized);
+    _cloudSyncConfig = _cloudSyncConfig.copyWith(baseUrl: normalized);
+    await _configRepo.saveCloudSyncConfig(_cloudSyncConfig);
+    notifyListeners();
+    return null;
+  }
+
   void _onAsrModelChanged() {
     notifyListeners();
   }

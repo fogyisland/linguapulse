@@ -34,7 +34,7 @@ export const ABOUT_PROJECT = Object.freeze({
   tagline: '端云一体的英语精听与口音评估平台',
   summary: '输入（精听听写）→ 输出（音素级口音评测）闭环，以 14 天时间衰减 + 难度校准 + 样本置信度门控的算法给出严谨 CEFR 能力档案。',
   repository: 'https://github.com/fogyisland/linguapulse',
-  siteUrl: 'https://english.docosop.com',
+  siteUrl: 'https://english.docsop.com',
   version: '1.0.0',
   principles: Object.freeze([
     { title: '云端是唯一权威', detail: '课程库、训练记录、进度与 CEFR 评估全部由云端持有并派生；客户端只做缓存与乐观反馈，上报后由云端返回权威值覆盖本地。' },
@@ -97,7 +97,7 @@ export const ABOUT_AUTHOR = Object.freeze({
   email: '10853913@qq.com',
   links: Object.freeze([
     { label: 'GitHub 仓库', url: 'https://github.com/fogyisland/linguapulse' },
-    { label: '项目站点', url: 'https://english.docosop.com' },
+    { label: '项目站点', url: 'https://english.docsop.com' },
   ]),
 });
 

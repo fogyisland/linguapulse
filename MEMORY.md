@@ -119,7 +119,7 @@
 
 ### 5.1 云端地址
 
-- 生产云平台：`https://english.docosop.com`
+- 生产云平台：`https://english.docsop.com`
 - `CloudSyncConfig.defaultBaseUrl` 即该地址；`lib/core/models/cloud_sync_models.dart` 默认值与 `fromPublicJson` 兜底均已更新。
 - `ConfigRepository.loadCloudSyncConfig()` 会把旧的本机回环地址（`127.0.0.1` / `localhost` / `10.0.2.2` / `0.0.0.0`）自动迁移为生产域名，用户无需任何特殊设置。
 - UI 已移除云端地址输入框；登录/注册直接使用默认地址。
@@ -171,10 +171,10 @@
   - `server/src/edge_tts.js`：基于 Node 内置 `https/http/crypto` 的 RFC6455 WebSocket 客户端，直连 `wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1`；含 SSML/音色转换、文本 XML 转义、二进制音频帧解析、ping/pong、分片帧、超时、403 时钟偏移重试、连接中断重试；支持 `mp3`/`wav`。
   - `server/src/tts_proxy.js`：`EDGE_TTS_MODE`（`builtin` 默认 / `upstream` / `auto`）；未设置 `EDGE_TTS_UPSTREAM_URL` 时走内置；设置后或 `auto` 且有 URL 时兼容外部 OpenAI TTS 上游。`EDGE_TTS_MODE=builtin` 时忽略上游配置。
 - 本机真实连通验证：`synthesizeEdgeSpeech` 直连微软接口约 1.2s 返回 24768 字节 MP3（与 Python edge-tts 输出字节数一致）；经 `POST /v1/audio/speech`（builtin）实测返回 30384 字节 `audio/mpeg`，二次请求缓存命中。
-- App 端：`EdgeTtsConfig.defaultProxyEndpoint = 'https://english.docosop.com/v1/audio/speech'`，旧本机地址经 `normalizeEndpoint` 迁移到云端代理；`SpeechAudioService` 支持 `authToken` 回退云端账号令牌；听写/发音/绘本/设置页均已传入登录令牌；本地开关关闭时不发请求。
+- App 端：`EdgeTtsConfig.defaultProxyEndpoint = 'https://english.docsop.com/v1/audio/speech'`，旧本机地址经 `normalizeEndpoint` 迁移到云端代理；`SpeechAudioService` 支持 `authToken` 回退云端账号令牌；听写/发音/绘本/设置页均已传入登录令牌；本地开关关闭时不发请求。
 - 服务端测试新增：DRM 令牌与 SSML 助手用例、本地假 WebSocket 服务端测试内置合成完整协议（握手头、Sec-MS-GEC 格式、speech.config/ssml 帧、二进制音频、turn.end、缓存命中、格式不支持返回 400）；总计 `server npm test` 10/10 通过。
 - `.env.example` 默认 `EDGE_TTS_MODE=builtin`；`EDGE_TTS_UPSTREAM_URL`/`EDGE_TTS_UPSTREAM_API_KEY` 仅作可选外部实现；`EDGE_TTS_WS_URL` 可覆盖内置连接地址（测试/网关用）。
-- App 端无需改动，仍默认请求 `https://english.docosop.com/v1/audio/speech`；云主机只需保证出站可访问 `speech.platform.bing.com:443`。
+- App 端无需改动，仍默认请求 `https://english.docsop.com/v1/audio/speech`；云主机只需保证出站可访问 `speech.platform.bing.com:443`。
 - **Piper 本地降级（2026-12-24 追加）**：不需要 5052 薄封装服务或额外常驻进程：
   - `server/src/piper_tts.js`：按需 `spawn` 本地 Piper（`PIPER_BIN` + `PIPER_PYTHON_MODULE=piper_tts` 或单二进制；`PIPER_MODEL` + `PIPER_DATA_DIR` 解析模型）；文本仅走 stdin，`-f` 写临时 WAV 后读取并清理；WAV 头校验（RIFF/WAVE）；`PIPER_MAX_CONCURRENCY` 默认 1（上限 4）、队列 16、超时杀进程；`PIPER_VOICE_MAP` 支持 Edge 音色到 Piper 模型映射；`length_scale` 按 `PIPER_LENGTH_SCALE/speed` 计算。
   - `server/src/tts_proxy.js`：`fetchSpeechAudio` 在主合成（内置 Edge 或外部 upstream）失败且 `PIPER_MODEL` 已配置、请求格式为 `mp3`/`wav`、非参数校验错误时自动降级到 Piper；结果继承同一磁盘缓存；响应头 `X-Edge-Tts-Engine: edge|piper|upstream`（仅缓存未命中时）；缓存读写按 RIFF/ID3 魔数修正 `Content-Type`（Piper WAV 在 `mp3` 请求键下仍返回 `audio/wav`，App 按魔数识别 ext 播放）。
@@ -186,7 +186,7 @@
 ### 6.2 首次安装初始化 Web 向导 `/init`（2026-12-24）
 
 - 形态：Node 内置全屏五页安装向导，统一命名 `init`（无 `setup` 残留）；页面资源 `server/src/web_ui/init_body.html`、`init_styles.css`、`init_client.js`，由 `server/src/init_page.js` 拼装并 br/gzip 预压缩。
-- 五页顺序：①数据库（MySQL / JSON，测试连接，MySQL 可自动建库）→ ②环境准备（检测 + 真实创建 Python venv、升级 pip、安装 `piper-tts`、下载音色模型，实时日志；可取消勾选跳过）→ ③管理员创建 → ④站点设置（名称、公开地址默认 `https://english.docosop.com`、描述、默认音色、可选代理密钥随机生成）→ ⑤初始化环境（真实执行、轮询日志）。
+- 五页顺序：①数据库（MySQL / JSON，测试连接，MySQL 可自动建库）→ ②环境准备（检测 + 真实创建 Python venv、升级 pip、安装 `piper-tts`、下载音色模型，实时日志；可取消勾选跳过）→ ③管理员创建 → ④站点设置（名称、公开地址默认 `https://english.docsop.com`、描述、默认音色、可选代理密钥随机生成）→ ⑤初始化环境（真实执行、轮询日志）。
 - 后端：
   - `server/src/init_manager.js`：`InitManager` 负责状态读写（`server/data/init-state.json`）、参数校验（`InitValidationError` 400）、`testDatabase`、`detectEnvironment`、任务引擎（`startPrepareEnvironment`/`startInitialize`、`runStep` 记录每步状态与日志，限 300 行/步）、`.env` 合并写入（保留注释与其它键，密码/密钥仅在 `.env`，Linux chmod 0600，原子 rename）、完成锁定（state `completed: true` + `.env` `INIT_COMPLETED=1`）。旧部署无状态文件但已有用户时由 `isLegacyInitialized` 识别并 `markLegacyCompleted` 自动锁定。同一时间仅允许一个任务运行（409）。
   - `server/src/init_environment.js`：所有命令 `spawn` 参数数组（不拼接 shell 字符串）+ 超时；动态检测 `piper-tts` 包版本与模块名（`piper_tts` 优先，兼容旧版 `piper`），下载音色用 `python -m <module>.download_voices <voice> --data-dir <dir>`。
@@ -198,7 +198,7 @@
 - 启动细节：已彻底移除 `ensureSeedData` 调用与 `seed` 脚本，任何模式重启都不会生成默认账号。
 - 质量门禁：`cd server && npm test` 15/15 通过；`flutter analyze` 仅剩 22 条既有 SDK info（无 error）；`flutter test` 52/52 通过（App 无改动）。
 - `Up/server` 已同步（3790 个文件，218.3 MB，更新时间 2026-12-24 22:44）：新增 `src/init_manager.js`、`src/init_environment.js`、`src/init_page.js`、`src/web_ui/init_body.html`、`init_styles.css`、`init_client.js`、`test/init.test.js`，更新 `src/app.js`、`src/server.js`、`package.json`（`test` 脚本含两个测试文件）；临时挂载 dev `node_modules` 后在 `Up/server` 跑 `npm test` 同样 15/15 通过（`Up/server` 本身不包含 `node_modules`，部署时执行 `npm ci --omit=dev`）。
-- 说明：Flutter App 无改动；App 云端地址仍固定 `https://english.docosop.com`。
+- 说明：Flutter App 无改动；App 云端地址仍固定 `https://english.docsop.com`。
 
 ### 6.3 第 2 页环境准备增强：Edge TTS 验证 + Piper 部署验证 + 配置落盘（2026-12-24）
 
@@ -429,7 +429,7 @@
 - 22 条 Flutter SDK 弃用 info（`material.dart` → `material_ui`）未处理。
 - ~~无 `Up/` 自动同步脚本~~ → 已由 `scripts/copy-to-up.py` 取代（2026-12-27）：质量门禁（JS 语法 / CSS 配平 / smoke / nav / `npm test` / MySQL 测试）→ `Up/server` 镜像 → `Up/server.rar` 平铺重建与 `rar t` + 关键文件哈希校验一条命令完成，门禁失败不触碰 `Up/`。
 - 非 git 仓库，改动无版本记录。
-- 生产域名 `https://english.docosop.com` 尚未真实部署，模拟器上登录需等云端上线或临时改 `dotenv` 之外的方式（正式版不再提供地址输入框）。
+- 生产域名 `https://english.docsop.com` 尚未真实部署，模拟器上登录需等云端上线或临时改 `dotenv` 之外的方式（正式版不再提供地址输入框）。
 - Google Play 服务（GMS）在模拟器中被禁用，地图/Play 商店类功能不可用，学习功能不受影响。
 
 - **精听 / 评测移出「更多」下拉，直接常驻顶栏（2026-12-27）**：`body.html` 顶栏 `#navTabs` 删除 `#navMore`/`#navMoreToggle`/`#navMorePop` 弹层，改为 `精听`（`/dictation`，耳机图标）与 `评测`（`/speaking`，麦克风图标）两个常规 `.nav-tab` 一级锚点（均带 `handleTabLink` SPA 导航）；`client_core.js` 删除 `MORE_NAV_TABS`、`positionNavMore/openNavMore/closeNavMore/toggleNavMore/handleNavMoreLink` 与 `initUserMenuEvents` 中的更多弹层键盘/外部点击/resize 逻辑，`applyTabView` 只同步主 tab 与账号菜单，`switchTab`/`openUserMenu`/`switchTabByName` 去掉 nav-more 分支；`client_studio.js` 去掉 Esc 关闭更多弹层的分支；`styles.css` 删除 `.nav-more*` 样式块并将激活态选择器改为 `html[data-route="dictation|speaking"] .nav-tab[data-tab=...]`（含 svg 不透明度与 hover），新增 `@media (min-width:721px) and (max-width:900px)` 紧凑顶栏（品牌 15px/图标 30px、tab 6px 8px/12px/13px 图标、topbar 14px 内边距）使 6 个一级 tab 在 721–900px 仍不出现横向滚动；`check_nav_and_forms.mjs` 新增 `hasDirectTrainingTabs`（dictation/speaking 必须为 `#navTabs` 内直接 `<a class="nav-tab">`）与 `hasLegacyMorePopover`（存在 `navMore|nav-more` 即失败）门禁；Playwright 同步：`route_check.py` 断言语义（`/` 顶栏可见 tab 为 `daily, curriculum, vocabulary, stories, dictation, speaking`），`admin_route_check.py` 断言登录后 `#navTabs` 为 `daily..speaking, admin`，`p1_check.py` 删除 nav-more 用例改为直接点击/键盘 Enter 进入精听/评测并校验高亮，新增 `nav_direct_check.py`（1440/1280/1024/800/721 五档宽度 6 tab 全部可见、≥1024 无滚动、1440 点击精听/评测路由与高亮、暗色截图、390px 移动端仍为底部导航且 `dictation` 高亮）。验证：`smoke_webpage.mjs`（HTML 77,379 / script 338,937 / styles 164,349 bytes）、`check_nav_and_forms.mjs`（`direct training tabs: true | legacy more popover: false`）、`npm test` 39/39、8790 `nav_direct_check.py`/`route_check.py`（含可见 tab 断言）/`admin_route_check.py`/`p1_check.py`/`p2_check.py`/`overview_biz_check.py` 全过且控制台 0 错误；截图 `shots\p6-nav-direct.png`、`p6-nav-direct-dark.png`、`p6-dictation-nav.png`、`p6-dictation-mobile.png`；重跑 `scripts/copy-to-up.py`（13:17–13:19）全门禁（含 MySQL 5/5）并重新生成 `Up/server`（**3809 文件 / 234,825,302 字节**）与 `Up/server.rar`（**4148 条目 / 226,054,376 字节**，SHA-256 `39156609c02212e4ffe75405f6bcb58c676553d1271993c855a77f628381d2e8`，`rar t` OK、平铺顶层 10 项、22 关键文件哈希一致）；8787 重启后 `/` 输出新 hash 且顶栏直接显示 6 个一级学习 tab（每日一练 / 课程 / 词汇 / 绘本 / 精听 / 评测）。
@@ -561,7 +561,7 @@
 
 ### 6.17 GitHub 首次推送（2026-12-28）
 
-- **仓库**：`https://github.com/fogyisland/linguapulse`（账号 `fogyisland`，**public**，默认分支 `main`）。本项目此前不是 Git 仓库，本轮 `git init -b main` 初始化并建立远端 `origin`；本地仓库身份 `fogyisland <10853913@qq.com>`（仅写入本仓库 `.git/config`，未动全局配置）。首次提交 `3b7f2a2`「feat: LinguaPulse 端云英语精听与口音评估平台初始版本」，跟踪 **4,042 个文件 / 230.7 MB**（远端 tree 4,472 条目）；仓库 description、homepage（`https://english.docosop.com`）与 8 个 topics（flutter/dart/nodejs/education/english-learning/pronunciation/cefr/edge-tts）已设置。
+- **仓库**：`https://github.com/fogyisland/linguapulse`（账号 `fogyisland`，**public**，默认分支 `main`）。本项目此前不是 Git 仓库，本轮 `git init -b main` 初始化并建立远端 `origin`；本地仓库身份 `fogyisland <10853913@qq.com>`（仅写入本仓库 `.git/config`，未动全局配置）。首次提交 `3b7f2a2`「feat: LinguaPulse 端云英语精听与口音评估平台初始版本」，跟踪 **4,042 个文件 / 230.7 MB**（远端 tree 4,472 条目）；仓库 description、homepage（`https://english.docsop.com`）与 8 个 topics（flutter/dart/nodejs/education/english-learning/pronunciation/cefr/edge-tts）已设置。
 - **`.gitignore` 增补**（根目录）：`node_modules/`、`**/node_modules/`、`/Up/`、`server/data/db.json`、`server/data/init-state.json`、`server/releases/`、`server/assets/models/asr/moonshine-tiny-en-int8/`、`.flutter-plugins-dependencies`、`*.bak`、`*.tmp`。
 - **排除理由**：`Up/` 为 1,015 MB 部署包（含 143 MB APK 与 309 MB `server.rar`，超过 GitHub 单文件 100 MB 限制），由 `python scripts/copy-to-up.py` 重新生成；ASR Moonshine 模型二进制 124 MB 可由 `node scripts/download_asr_model.js` 按 manifest 校验重下（`assets/models/asr/manifest.json` 已入库）；`build/`（5.18 GB）、`.dart_tool/`（730 MB）、`windows/flutter/ephemeral/`（260 MB）、`android/.gradle/`（16 MB）由 Flutter 模板规则排除。**绘本插图 228 MB / 3,739 个文件保留入库**（属内容资产，依赖 AI 生成难以重建）。
 - **敏感信息核验（推送前）**：staged 清单中无 `.env`、`key.properties`、`*.jks`、`init-state.json`、`db.json`、`Up/`；`git grep --cached` 扫描 `AZURE_SPEECH_KEY=`、`MYSQL_PASSWORD=`、`gho_[A-Za-z0-9]{20,}`、`AKIA…`、`-----BEGIN … PRIVATE KEY-----` 仅命中 `server/.env.example` 与 `README.md` 的注释占位符；`android/key.properties.example` 仅含 `change-me`。最大入库文件 4.88 MB（`server/seeds/1.0/stories.json`），远低于 100 MB 限制。远端抽查：`server/src/word_lists.js`（10,069 字节，含 `export function queryWordList`）、`server/data/wordlists/index.json`（2 个词表，junior-3000:1991 / senior-5000:3753）均正确。
@@ -583,6 +583,24 @@
 - **测试与门禁**：`server/test/cloud.test.js` 新增用例「about page: public project metadata plus admin donation settings and QR upload」（公开载荷、管理员权限 401/403、配置保存与落库、PNG 上传后公开页启用、`/assets/donation/wechat-qr.png` 返回 200、非法图片 400 且不覆盖旧图、删除后重新隐藏、审计记录）；`check_nav_and_forms.mjs` TAB_ORDER 12→**13** 并新增 about 导航/菜单/页脚断言；`smoke_webpage.mjs` 新增 `/about` 路由、`/api/about`、脚本函数与首屏路由断言。门禁：`node --check` 通过；`npm test` **55/55**（原 54 + about 1）；`check_nav_and_forms.mjs` 输出 `direct about tab: true | about menu entry: true | about footer link: true`；smoke HTML 90,169 字节 / external script 455,277 字节 / styles 187,203 字节。
 - **实测（8787 服务，MySQL 模式，PID 22156）**：`/about` 200（页面含 7 个板块，作者邮箱可见，捐赠卡存在，无 JS 错误）；`/api/about` 200（4 段架构、10 条模块、5 条门禁）；未登录 `/api/admin/donation` 与 `/api/admin/site` 均 401；Playwright 截图确认桌面版排版正常。
 - **待办（需用户操作）**：真实微信收款码图片尚未提供——请在「管理后台 → 站点配置 → 关于页与捐赠设置」上传 PNG/JPEG/WebP（≤1 MB），或把文件命名为 `wechat-qr.png` 放到 `server/assets/donation/`（目录内 `README.txt` 有说明），上传/放置后关于页立即展示二维码。
+
+### 6.20 生产域名拼写修正 + 客户端云端地址设置（2026-12-28）
+
+- **根因**：App 默认云端地址写成 `https://english.docosop.com`（**多了一个 o**），该域名**没有 DNS 记录**，设备与电脑均 `unknown host` → 平板端点「下载离线语音识别模型」报 **`failed host lookup`**。真实生产域名是 **`english.docsop.com`**（解析到 45.197.12.253，`/health` 200）。
+- **修正范围**：`english.docosop.com` → `english.docsop.com` 共 **14 个文件**（`lib/core/models/cloud_sync_models.dart` 的 `defaultBaseUrl`、`cloud_provider_config.dart` 的服务端托管评测端点与 Edge-TTS 代理端点、`features/about/about_content.dart` 的站点/链接、`features/settings/api_settings_screen.dart` 的说明文案、`server/src/init_manager.js` 的 `DEFAULT_SITE_URL`、`server/src/web_ui/init_body.html` 占位符、`server/.env.example` 注释、`server/test/init.test.js`、`test/hybrid_speech_test.dart`、`test/cloud_state_sync_test.dart`、README.md、MEMORY.md、`server/data/init-state.json`）。**包名 `com.docosop.linguapulse`、证书 `O=Docosop` 与组织名一律不改**（改名会破坏升级链与签名身份）。批量替换用 Python 按字节读写，避免把 CRLF 文件整体改写成 LF（MEMORY.md 曾被误改，已 `git checkout` 撤销后用字节替换重做，差异仅 7 行）。
+- **客户端新增「云端地址」设置**（`ApiSettingsScreen` 新增 `CloudEndpointCard`）：
+  - `AppState.setCloudBaseUrl(url)`：校验 http(s) 协议 → 写入 `ConfigRepository.saveCloudBaseUrlOverride()`（SharedPreferences 键 `cloud_base_url_override_v1`）→ 更新 `_cloudSyncConfig` 并持久化；传空串恢复默认域名。
+  - `ConfigRepository.loadCloudSyncConfig()`：**显式覆盖优先于**旧的 `_normalizeCloudBaseUrl()`（后者仍会把遗留的回环地址改写回生产域名），因此自建部署、局域网地址与 `adb reverse` 的 `http://127.0.0.1:8787` 都能用。
+  - 卡片提示写明：本机调试可用 `adb reverse` 把 127.0.0.1:8787 转发到电脑上的服务。登录、同步、TTS 代理、离线模型下载统一走 `modelDownloadBaseUrl`（= `cloudSyncConfig.baseUrl`）。
+- **关于页排版修复**：`_PointGrid` 原用 `GridView.count` + 固定 `childAspectRatio`，平板宽屏下卡片被拉高并留下大片空白；改为 `Wrap` + 按列数计算宽度，卡片按内容自适应高度（真机截图确认）。
+- **小米平板真机验证**（设备 `24018RPACC`，Android 17 / API 37，2032×3048）：
+  - `flutter run` 安装被 MIUI 拦截（`INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`）；修复：`adb shell appops set com.android.shell REQUEST_INSTALL_PACKAGES allow` + 唤醒解锁屏幕后 `adb install -r -g` 成功（release 包）。
+  - `adb reverse tcp:8787 tcp:8787` 建立平板→本机 8787 转发（`adb shell curl http://127.0.0.1:8787/health` 返回 200）。
+  - 「我的 → 云端地址」填 `http://127.0.0.1:8787` 并保存后，「重试下载」成功拉取模型清单并下载 **118 MB（123,967,539 字节）** 离线 ASR 模型，SHA-256 校验通过，卡片显示绿色对勾「已就绪 · 支持离线语音识别与本地评分」；切回生产域名后模型仍保留。
+  - 关于页在真机上渲染正常（新版自适应卡片布局），右上角「关于」按钮与「我的 → 关于项目」两个入口均可用。
+- **线上服务器仍为旧版本**：`https://english.docsop.com/api/speech/models` 与 `/api/about` 均返回 **401**（旧构建里这些路由不在公开位置），本地新代码返回 200。**必须把最新 `Up/server` 部署到生产机**，域名修正与词表/关于页/捐赠等新接口才会在线上生效。
+- **门禁与产物**：`flutter analyze` **No issues found**；`flutter test` **68/68**（新增云端地址覆盖用例）；`server npm test` **55/55**；三端重建：手机 APK `Up/android/lingua_pulse-android-phone.apk` **143,857,459 字节** SHA-256 `90A5DABBC19BC0D01612CB255B0A2401E4770E1B3DDF0179B3FF3138C4ECB54F`；平板 APK `Up/android pad/lingua_pulse-android-pad.apk` **143,857,459 字节** SHA-256 `8A3B5DAC112489737AEFEA25CB5385573591992079EEEE1BFB5CE5A3D168F950`；`Up/windows/` 21 文件 / **54,381,241 字节**。
+- **同步（2026-12-28 10:21:29–10:23:44，`scripts/copy-to-up.py`，耗时 136.6s）**：门禁全过（20 个 JS `node --check`、CSS 1719 块平衡、smoke/nav、`npm test` **55/55**、MySQL **5/5**）；`Up/server` **3840 文件 / 364,545,957 字节**，`Up/server.rar` **4184 条目 / 309,114,852 字节**，SHA-256 `5a4c671aa7ad4ebbe62f1fd609319cac203cccc96740043fe6495eca5527dc8c`，45 个关键文件归档内哈希校验通过。
 - **同步（2026-12-28 09:21:47–09:23:37，`scripts/copy-to-up.py`，耗时 142.0s）**：门禁全过（19 个 JS `node --check`、CSS 块平衡、smoke/nav、`npm test` **55/55**、MySQL **5/5**、`flutter analyze` **No issues found**、`flutter test` **63/63**）；`Up/server` **3840 文件 / 364,536,623 字节**，`Up/server.rar` **4184 条目 / 309,112,827 字节**（平铺布局），SHA-256 `27682f91bdf2d8242bdd666ef156a88d96e35eb5666a38465ea6aa11fb40e57b`，**45 个关键文件**归档内哈希校验通过（新增 `src/about.js`、`src/web_ui/client_about.js`、`assets/donation/README.txt`）；`server/assets/donation/README.txt` 随包发布，管理员可直接按说明放置收款码。
 
 ### 6.19 关于页嵌入本地各终端 + 作者其他作品（2026-12-28）

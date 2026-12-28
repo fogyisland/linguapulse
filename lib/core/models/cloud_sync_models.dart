@@ -168,7 +168,7 @@ class CloudStateSnapshot {
 /// (user registration/login, learning tracking upload, and CEFR evaluation).
 class CloudSyncConfig {
   /// Production cloud platform origin. Users never configure a server URL.
-  static const String defaultBaseUrl = 'https://english.docosop.com';
+  static const String defaultBaseUrl = 'https://english.docsop.com';
 
   const CloudSyncConfig({
     this.enabled = true,

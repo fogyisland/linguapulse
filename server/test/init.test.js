@@ -62,7 +62,7 @@ function validInitPayload(root, overrides = {}) {
     },
     site: {
       name: 'TestSite',
-      publicUrl: 'https://english.docosop.com',
+      publicUrl: 'https://english.docsop.com',
       description: '测试站点',
       defaultVoice: 'en-US-AriaNeural',
       readingVoice: 'en-US-GuyNeural',
@@ -80,7 +80,7 @@ test('init manager validates inputs and detects legacy installations', async () 
     assert.equal(manager.isCompleted(), false);
 
     const defaults = manager.getDefaults();
-    assert.equal(defaults.site.publicUrl, 'https://english.docosop.com');
+    assert.equal(defaults.site.publicUrl, 'https://english.docsop.com');
     assert.equal(defaults.storage.type, 'mysql');
     assert.equal(defaults.environment.venvDir, 'data/piper/venv');
     assert.equal(defaults.environment.voicesDir, 'data/piper/voices');
@@ -233,7 +233,7 @@ test('five-step init wizard serves /init, runs initialize job, writes .env and l
     assert.equal(statusResponse.status, 200);
     const status = await statusResponse.json();
     assert.equal(status.completed, false);
-    assert.equal(status.defaults.site.publicUrl, 'https://english.docosop.com');
+    assert.equal(status.defaults.site.publicUrl, 'https://english.docsop.com');
     assert.equal(status.defaults.site.defaultVoice, 'en-US-AriaNeural');
 
     // Cross-origin writes to the installer are rejected.

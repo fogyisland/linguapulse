@@ -26,7 +26,7 @@ import {
 } from './init_environment.js';
 
 const DEFAULT_SITE_NAME = 'LinguaPulse';
-const DEFAULT_SITE_URL = 'https://english.docosop.com';
+const DEFAULT_SITE_URL = 'https://english.docsop.com';
 const DEFAULT_SITE_DESCRIPTION = '端云英语精听与口音评估平台';
 const DEFAULT_VOICE = 'en-US-AriaNeural';
 const DEFAULT_PIPER_VOICE = 'en_US-lessac-medium';

@@ -283,6 +283,9 @@ class _SubTitle extends StatelessWidget {
 }
 
 /// Responsive grid of titled paragraphs.
+///
+/// Uses a [Wrap] so every card keeps its natural height instead of being
+/// stretched to a fixed grid ratio (which left large empty areas on tablets).
 class _PointGrid extends StatelessWidget {
   const _PointGrid({required this.points});
 
@@ -293,45 +296,41 @@ class _PointGrid extends StatelessWidget {
     final theme = Theme.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
+        const gap = 12.0;
         final columns = constraints.maxWidth >= 720 ? 2 : 1;
-        final ratio = columns == 2 ? 2.1 : 3.4;
-        return GridView.count(
-          crossAxisCount: columns,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          childAspectRatio: ratio,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
+        final itemWidth = (constraints.maxWidth - gap * (columns - 1)) / columns;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
           children: points
               .map(
-                (point) => Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    borderRadius: AppTheme.borderRadius,
-                    border: Border.all(color: AppTheme.border(context)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        point.title,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Expanded(
-                        child: SingleChildScrollView(
-                          child: Text(
-                            point.detail,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              height: 1.5,
-                              color: AppTheme.muted(context),
-                            ),
+                (point) => SizedBox(
+                  width: itemWidth,
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      borderRadius: AppTheme.borderRadius,
+                      border: Border.all(color: AppTheme.border(context)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          point.title,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 6),
+                        Text(
+                          point.detail,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            height: 1.5,
+                            color: AppTheme.muted(context),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               )

@@ -54,6 +54,7 @@ class ConfigRepository {
   static const _keyEdgeTtsSecret = 'edge_tts_secret_v1';
   static const _keyCloudSyncPublic = 'cloud_sync_public_v1';
   static const _keyCloudSyncToken = 'cloud_sync_token_v1';
+  static const _keyCloudBaseOverride = 'cloud_base_url_override_v1';
   static const _keyCloudLevelCache = 'cloud_level_cache_v1';
   static const _keyPendingAttempts = 'pending_attempts_v1';
   static const _keyDailyPractice = 'daily_practice_v1';
@@ -205,17 +206,45 @@ class ConfigRepository {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_keyCloudSyncPublic);
     final token = await _readSecret(_keyCloudSyncToken);
+    final override = (prefs.getString(_keyCloudBaseOverride) ?? '').trim();
+    CloudSyncConfig base;
     if (raw == null || raw.isEmpty) {
-      return _normalizeCloudBaseUrl(CloudSyncConfig(token: token));
+      base = CloudSyncConfig(token: token);
+    } else {
+      try {
+        base = CloudSyncConfig.fromPublicJson(
+          jsonDecode(raw) as Map<String, dynamic>,
+          token: token,
+        );
+      } catch (_) {
+        base = CloudSyncConfig(token: token);
+      }
     }
-    try {
-      final map = jsonDecode(raw) as Map<String, dynamic>;
-      return _normalizeCloudBaseUrl(
-        CloudSyncConfig.fromPublicJson(map, token: token),
-      );
-    } catch (_) {
-      return _normalizeCloudBaseUrl(CloudSyncConfig(token: token));
+    final normalized = _normalizeCloudBaseUrl(base);
+    // An explicitly configured endpoint (self-hosted server, LAN address or
+    // `adb reverse` loopback for local testing) always wins over the
+    // production domain.
+    if (override.isEmpty) return normalized;
+    return normalized.copyWith(baseUrl: override);
+  }
+
+  /// Stores the cloud endpoint override used for self-hosted deployments.
+  ///
+  /// An empty string removes the override and restores the default domain.
+  Future<void> saveCloudBaseUrlOverride(String url) async {
+    final prefs = await SharedPreferences.getInstance();
+    final value = url.trim();
+    if (value.isEmpty) {
+      await prefs.remove(_keyCloudBaseOverride);
+      return;
     }
+    await prefs.setString(_keyCloudBaseOverride, value);
+  }
+
+  /// Reads the stored cloud endpoint override (empty when unset).
+  Future<String> loadCloudBaseUrlOverride() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getString(_keyCloudBaseOverride) ?? '').trim();
   }
 
   /// The cloud platform lives at a fixed public domain. Legacy development
