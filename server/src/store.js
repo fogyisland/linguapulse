@@ -6,6 +6,9 @@ import {
   tokenExpiryFromNow,
   isTokenExpired,
   newSessionToken,
+  hashSessionToken,
+  isHashedSessionToken,
+  sessionTokenMatches,
 } from './auth_guard.js';
 import {
   queryStories as queryStaticStories,
@@ -128,27 +131,56 @@ export class CloudStore {
     const user =
       this.data.users.find(
         (u) =>
-          u.token === token ||
-          (Array.isArray(u.tokens) && u.tokens.includes(token)),
+          sessionTokenMatches(u.token, token) ||
+          (Array.isArray(u.tokens) &&
+            u.tokens.some((entry) => sessionTokenMatches(entry, token))),
       ) || null;
-    if (!user || isTokenExpired(user.tokenExpiresAt)) return null;
+    if (!user) return null;
+    // Legacy plaintext sessions are replaced by their digest on first use.
+    if (this._upgradeLegacyToken(user, token)) this._save();
+    if (isTokenExpired(user.tokenExpiresAt)) return null;
     if ((user.status || 'active') === 'disabled') return null;
     return user;
+  }
+
+  /**
+   * Rewrites any legacy plaintext session matching [token] to its digest.
+   * Only the presented token is upgraded; other legacy sessions keep working
+   * until they authenticate again.
+   */
+  _upgradeLegacyToken(user, token) {
+    const hashed = hashSessionToken(token);
+    let changed = false;
+    if (user.token && !isHashedSessionToken(user.token) && user.token === token) {
+      user.token = hashed;
+      changed = true;
+    }
+    if (Array.isArray(user.tokens)) {
+      const next = [];
+      for (const entry of user.tokens) {
+        const replacement = sessionTokenMatches(entry, token) ? hashed : entry;
+        if (replacement !== entry) changed = true;
+        if (!next.includes(replacement)) next.push(replacement);
+      }
+      user.tokens = next;
+    }
+    return changed;
   }
 
   createUser({ username, password, displayName = '', email = '', role = 'user' }) {
     const cleanName = String(username || '').trim();
     const salt = crypto.randomBytes(16).toString('hex');
     const hash = crypto.scryptSync(password, salt, 64).toString('hex');
-    const token = newSessionToken();
+    const rawToken = newSessionToken();
+    const storedToken = hashSessionToken(rawToken);
     const user = {
       id: `usr_${crypto.randomUUID()}`,
       username: cleanName,
       usernameLower: cleanName.toLowerCase(),
       passwordSalt: salt,
       passwordHash: hash,
-      token,
-      tokens: [token],
+      token: storedToken,
+      tokens: [storedToken],
       tokenExpiresAt: tokenExpiryFromNow(),
       role,
       status: 'active',
@@ -163,7 +195,9 @@ export class CloudStore {
     };
     this.data.users.push(user);
     this._save();
-    return user;
+    // The caller needs the raw token once (to hand it to the client); only
+    // its digest is persisted in this.data.
+    return { ...user, token: rawToken };
   }
 
   /** Public-facing user shape: never expose password hashes or tokens. */
@@ -224,12 +258,13 @@ export class CloudStore {
     user.passwordHash = crypto.scryptSync(newPassword, salt, 64).toString('hex');
     // Invalidate all existing sessions so a stolen token cannot survive a
     // password change.
-    const token = newSessionToken();
-    user.token = token;
-    user.tokens = [token];
+    const rawToken = newSessionToken();
+    const storedToken = hashSessionToken(rawToken);
+    user.token = storedToken;
+    user.tokens = [storedToken];
     user.tokenExpiresAt = tokenExpiryFromNow();
     this._save();
-    return { ok: true, token, expiresAt: user.tokenExpiresAt };
+    return { ok: true, token: rawToken, expiresAt: user.tokenExpiresAt };
   }
 
   listUsers() {
@@ -769,18 +804,49 @@ export class CloudStore {
   rotateToken(userId) {
     const user = this.data.users.find((u) => u.id === userId);
     if (!user) return null;
-    const newToken = newSessionToken();
+    const rawToken = newSessionToken();
+    const storedToken = hashSessionToken(rawToken);
     // Expired sessions are dropped instead of being revived by a new login.
     const list = !isTokenExpired(user.tokenExpiresAt) && Array.isArray(user.tokens)
       ? [...user.tokens]
       : [];
-    list.push(newToken);
+    list.push(storedToken);
     // Keep up to 5 concurrent sessions (desktop + web + mobile)
     user.tokens = list.slice(-5);
-    user.token = newToken;
+    user.token = storedToken;
     user.tokenExpiresAt = tokenExpiryFromNow();
     this._save();
-    return newToken;
+    return rawToken;
+  }
+
+  /**
+   * Revokes one session token (sign-out). The token is removed from every
+   * session slot so a copied token cannot be replayed after logout.
+   *
+   * @param {string} userId
+   * @param {string} token
+   * @returns {boolean} true when the token was present and removed
+   */
+  revokeToken(userId, token) {
+    if (!userId || !token) return false;
+    const user = this.data.users.find((u) => u.id === userId);
+    if (!user) return false;
+    let changed = false;
+    if (Array.isArray(user.tokens)) {
+      const next = user.tokens.filter((entry) => !sessionTokenMatches(entry, token));
+      if (next.length !== user.tokens.length) {
+        user.tokens = next;
+        changed = true;
+      }
+    }
+    if (sessionTokenMatches(user.token, token)) {
+      user.token = Array.isArray(user.tokens) && user.tokens.length
+        ? user.tokens[user.tokens.length - 1]
+        : null;
+      changed = true;
+    }
+    if (changed) this._save();
+    return changed;
   }
 
   addAttempts(userId, incomingAttempts) {

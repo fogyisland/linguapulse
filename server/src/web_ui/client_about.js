@@ -211,7 +211,7 @@ async function loadAboutPage(force) {
     root.innerHTML = '<div class="card about-empty"><div class="empty-state" role="alert">' +
       '<div class="about-empty-title">项目信息加载失败</div>' +
       '<div class="small muted">' + aboutEsc(err && err.message ? err.message : '请稍后重试') + '</div>' +
-      '<button type="button" class="btn-outline btn-sm" onclick="loadAboutPage(true)">重试</button>' +
+      '<button type="button" class="btn-outline btn-sm" data-lp-click="loadAboutPage" data-lp-args="[true]">重试</button>' +
     '</div></div>';
   } finally {
     if (requestId === aboutState.requestId) aboutState.loading = false;

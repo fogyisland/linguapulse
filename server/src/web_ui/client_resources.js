@@ -157,7 +157,7 @@ async function loadOverview() {
   const tracksEl = $id('overviewTracks');
   if (tracksEl) {
     tracksEl.innerHTML = tracks.map((t) =>
-      '<button class="track-card" onclick="openTrackFromHome(\'' + t.id + '\')">' +
+      '<button class="track-card" data-lp-click="openTrackFromHome" data-lp-args="' + lpJsonArgs([t.id]) + '">' +
         '<span class="track-card-top">' +
           '<span class="track-ico-badge ' + t.tone + '" aria-hidden="true">' + t.svg + '</span>' +
           '<span class="badge diff-' + esc(t.badge.split('–')[0]) + '">' + esc(t.badge) + '</span>' +
@@ -222,7 +222,7 @@ async function loadOverview() {
       },
     ];
     $id('resourceOverview').innerHTML = cards.map((c) =>
-      '<button class="resource-card" onclick="switchTabByName(\'' + c.tab + '\')">' +
+      '<button class="resource-card" data-lp-click="switchTabByName" data-lp-args="' + lpJsonArgs([c.tab]) + '">' +
         '<span class="r-top">' +
           '<span class="r-ico ' + c.tone + '" aria-hidden="true">' + c.svg + '</span>' +
           '<span class="r-go" aria-hidden="true">' + lpIcon('arrowRight', 16) + '</span>' +
@@ -237,7 +237,7 @@ async function loadOverview() {
     if (featuredEl) {
       const picks = (storyData.items || []).filter((s) => s.coverImage).slice(0, 4);
       featuredEl.innerHTML = picks.map((s) =>
-        '<button class="fstory-card" onclick="openFeaturedStory(\'' + attrJsArg(s.id) + '\')">' +
+        '<button class="fstory-card" data-lp-click="openFeaturedStory" data-lp-args="' + lpJsonArgs([s.id]) + '">' +
           '<img class="fstory-cover" src="' + esc(s.coverImage) + '" loading="lazy" decoding="async" alt="" />' +
           '<div class="fstory-body">' +
             '<div class="row" style="gap:6px;">' +
@@ -256,10 +256,10 @@ async function loadOverview() {
       '<div class="callout tip">当前云端等级 <strong>' + esc(level === '--' ? '未评估' : level) + '</strong>。' +
       '推荐路径：① 完成今日 3 句精听 → ② 在词汇库「默写训练」刷 5 词 → ③ 精读 1 篇双语绘本并页内跟读。</div>' +
       '<div class="row">' +
-        '<button class="btn-primary btn-sm" onclick="switchTabByName(\'daily\')">开始今日一练</button>' +
-        '<button class="btn-outline btn-sm" onclick="openTrackFromHome(\'business\')">练商务/备考</button>' +
-        '<button class="btn-ghost btn-sm" onclick="openOnboarding()">4 步新手引导</button>' +
-        '<button class="btn-ghost btn-sm" onclick="switchTabByName(\'profile\')">查看档案</button>' +
+        '<button class="btn-primary btn-sm" data-lp-click="switchTabByName" data-lp-args="[&quot;daily&quot;]">开始今日一练</button>' +
+        '<button class="btn-outline btn-sm" data-lp-click="openTrackFromHome" data-lp-args="[&quot;business&quot;]">练商务/备考</button>' +
+        '<button class="btn-ghost btn-sm" data-lp-click="openOnboarding">4 步新手引导</button>' +
+        '<button class="btn-ghost btn-sm" data-lp-click="switchTabByName" data-lp-args="[&quot;profile&quot;]">查看档案</button>' +
       '</div>';
   } catch (err) {
     $id('resourceOverview').innerHTML =
@@ -411,7 +411,7 @@ function renderLeaderboard() {
   const metric = st.metric === 'streak' ? 'streak' : 'xp';
   if (st.error && !st.items.length) {
     box.innerHTML = '<div class="empty-state">排行榜加载失败：' + esc(st.error) +
-      '<div style="margin-top:10px;"><button type="button" class="btn-outline btn-sm" onclick="loadLeaderboard()">重新加载</button></div></div>';
+      '<div style="margin-top:10px;"><button type="button" class="btn-outline btn-sm" data-lp-click="loadLeaderboard">重新加载</button></div></div>';
     return;
   }
   if (st.loading && !st.items.length) return;
@@ -508,15 +508,15 @@ function renderVocabDrill(autoSpeak = false) {
     '<div class="drill-meaning">' + esc(v.meaning) + '</div>' +
     '<div class="drill-ipa">' + esc(v.ipa || '') + '</div>' +
     '<div class="row" style="margin-bottom:10px;">' +
-      '<button type="button" class="btn-outline btn-sm" onclick="speakWord(\'' + attrJsArg(v.word) + '\')">' + lpIcon('speaker', 14) + ' 听发音</button>' +
-      '<button type="button" class="btn-ghost btn-sm" onclick="revealVocabDrill()">' + lpIcon('bulb', 14) + ' 看首字母</button>' +
+      '<button type="button" class="btn-outline btn-sm" data-lp-click="speakWord" data-lp-args="' + lpJsonArgs([v.word]) + '">' + lpIcon('speaker', 14) + ' 听发音</button>' +
+      '<button type="button" class="btn-ghost btn-sm" data-lp-click="revealVocabDrill">' + lpIcon('bulb', 14) + ' 看首字母</button>' +
     '</div>' +
     '<input id="vocabDrillInput" class="drill-input" type="text" placeholder="输入听到的英文单词，按 Enter 校验…" ' +
       'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" ' +
-      'onkeydown="if(event.key===\'Enter\'){event.preventDefault();checkVocabDrill();}" />' +
+      'data-lp-keydown="lpVocabDrillEnter" data-lp-event />' +
     '<div class="row" style="margin-top:12px;">' +
-      '<button type="button" class="btn-primary" onclick="checkVocabDrill()">校验拼写</button>' +
-      '<button type="button" class="btn-outline" onclick="nextVocabDrill()">下一词 →</button>' +
+      '<button type="button" class="btn-primary" data-lp-click="checkVocabDrill">校验拼写</button>' +
+      '<button type="button" class="btn-outline" data-lp-click="nextVocabDrill">下一词 →</button>' +
     '</div>' +
     '<div id="vocabDrillFeedback"></div>';
   if (autoSpeak) speakWord(v.word);
@@ -593,7 +593,7 @@ function renderVocabulary(items) {
         '<span class="vocab-word">' + esc(v.word) + '</span>' +
         '<span class="vocab-pos">' + esc(v.pos) + '</span>' +
         '<span class="ipa" style="margin:0; color:var(--muted);">' + esc(v.ipa) + '</span>' +
-        '<button class="btn-ghost btn-sm" onclick="speakWord(\'' + attrJsArg(v.word) + '\')" title="朗读单词">' + lpIcon('speaker', 14) + '</button>' +
+        '<button class="btn-ghost btn-sm" data-lp-click="speakWord" data-lp-args="' + lpJsonArgs([v.word]) + '" title="朗读单词">' + lpIcon('speaker', 14) + '</button>' +
         '<span class="vocab-meaning">' + esc(v.meaning) + '</span>' +
       '</div>' +
       (resourceState.vocab.showExamples
@@ -679,7 +679,7 @@ function renderStoryCard(s) {
   // source/licence credit live in the tooltip and on the reader page.
   const tooltipParts = [s.title, s.titleZh, s.summary].filter(Boolean);
   if (s.source) tooltipParts.push('来源：' + s.source);
-  return '<button class="story-card" onclick="openStory(\'' + attrJsArg(s.id) + '\')" title="' +
+  return '<button class="story-card" data-lp-click="openStory" data-lp-args="' + lpJsonArgs([s.id]) + '" title="' +
       esc(tooltipParts.join(' · ')) + '">' +
     '<div class="story-cover">' +
       (s.coverImage
@@ -712,7 +712,7 @@ function renderStoryGrid() {
   if (!pager) return;
   const remaining = Math.max(0, (Number(st.total) || 0) - st.items.length);
   if (remaining > 0) {
-    pager.innerHTML = '<button type="button" class="btn-outline btn-sm" onclick="loadMoreStories()">加载更多（还有 ' +
+    pager.innerHTML = '<button type="button" class="btn-outline btn-sm" data-lp-click="loadMoreStories">加载更多（还有 ' +
       remaining + ' 篇）</button>';
   } else if (st.items.length > 0) {
     pager.innerHTML = '<span class="small muted">已显示全部 ' + st.items.length + ' 篇</span>';
@@ -889,7 +889,7 @@ function renderStorySkeleton() {
       '<div class="book-page">' +
         '<div class="book-image-wrap">' +
           '<img id="storyPageImg" class="book-image" src="" alt="绘本插图" ' +
-            'onclick="playStorySentence(resourceState.stories.sentenceIdx)" title="点击朗读本页" />' +
+            'data-lp-click="lpPlayCurrentStorySentence" title="点击朗读本页" />' +
         '</div>' +
         '<div class="book-caption">' +
           '<div id="storyPageText" class="book-text"></div>' +
@@ -898,12 +898,12 @@ function renderStorySkeleton() {
           '<div id="storyPageTip" class="story-phonics-tip" hidden></div>' +
           '<div id="storyWordCard" class="word-inspector" hidden></div>' +
           '<div class="book-nav">' +
-            '<button id="storyPrevBtn" class="btn-outline" onclick="storyPrevPage()">← 上一页</button>' +
+            '<button id="storyPrevBtn" class="btn-outline" data-lp-click="storyPrevPage">← 上一页</button>' +
             '<span id="storyPageNum" class="book-page-num"></span>' +
             '<div class="row" style="gap:6px;">' +
-              '<button id="storySpeakBtn" class="btn-outline" onclick="playStorySentence(resourceState.stories.sentenceIdx)">' + lpIcon('speaker', 14) + ' 朗读</button>' +
-              '<button id="storyShadowBtn" class="btn-primary" onclick="toggleStoryShadow(resourceState.stories.sentenceIdx)">' + lpIcon('mic', 14) + ' 跟读</button>' +
-              '<button id="storyNextBtn" class="btn-outline" onclick="storyNextPage()">下一页 →</button>' +
+              '<button id="storySpeakBtn" class="btn-outline" data-lp-click="lpPlayCurrentStorySentence">' + lpIcon('speaker', 14) + ' 朗读</button>' +
+              '<button id="storyShadowBtn" class="btn-primary" data-lp-click="lpToggleCurrentStoryShadow">' + lpIcon('mic', 14) + ' 跟读</button>' +
+              '<button id="storyNextBtn" class="btn-outline" data-lp-click="storyNextPage">下一页 →</button>' +
             '</div>' +
           '</div>' +
           '<div id="storyShadowPanel" class="story-shadow" hidden></div>' +
@@ -922,8 +922,8 @@ function renderStorySkeleton() {
           '<div class="reader-text">' + renderStoryWordsHtml(s.text) + '</div>' +
           '<div class="reader-translation" style="display:none;">' + esc(s.translation || '') + '</div>' +
           '<div class="row" style="margin-top:6px;">' +
-            '<button class="btn-outline btn-sm" onclick="playStorySentence(' + i + ')">' + lpIcon('speaker', 14) + '</button>' +
-            '<button class="btn-primary btn-sm" onclick="toggleStoryShadow(' + i + ')">' + lpIcon('mic', 14) + ' 跟读</button>' +
+            '<button class="btn-outline btn-sm" data-lp-click="playStorySentence" data-lp-args="' + lpJsonArgs([i]) + '">' + lpIcon('speaker', 14) + '</button>' +
+            '<button class="btn-primary btn-sm" data-lp-click="toggleStoryShadow" data-lp-args="' + lpJsonArgs([i]) + '">' + lpIcon('mic', 14) + ' 跟读</button>' +
           '</div>' +
         '</div>').join('') +
       '<div class="book-credit">' + creditLine(story) + '</div>' +
@@ -941,8 +941,8 @@ function renderStoryQuizHtml(story) {
       '<div class="quiz-item">' +
         '<div class="quiz-q">' + (i + 1) + '. ' + esc(q.question) + ' <span class="tag">' + esc(q.type || '理解') + '</span></div>' +
         '<div class="row" style="gap:6px;">' +
-          '<button type="button" class="btn-outline btn-sm" onclick="speakWord(\'' + attrJsArg(q.question) + '\')">' + lpIcon('speaker', 14) + ' 朗读问题</button>' +
-          '<button type="button" class="btn-ghost btn-sm" onclick="$id(\'qa_' + i + '\').hidden = !$id(\'qa_' + i + '\').hidden">显示 / 隐藏参考答案</button>' +
+          '<button type="button" class="btn-outline btn-sm" data-lp-click="speakWord" data-lp-args="' + lpJsonArgs([q.question]) + '">' + lpIcon('speaker', 14) + ' 朗读问题</button>' +
+          '<button type="button" class="btn-ghost btn-sm" data-lp-click="lpToggleHiddenById" data-lp-args="' + lpJsonArgs(['qa_' + i]) + '">显示 / 隐藏参考答案</button>' +
         '</div>' +
         '<div class="quiz-a" id="qa_' + i + '" hidden>参考答案：' + esc(q.answer) + '</div>' +
       '</div>').join('') +
@@ -979,7 +979,7 @@ function updateStoryPage() {
       kwWrap.hidden = kws.length === 0;
       kwWrap.innerHTML = kws.length
         ? '<span class="story-kw-label">本页核心词：</span>' + kws.map((k) =>
-            '<button type="button" class="story-kw-pill" onclick="onStoryWordClick(null, \'' + attrJsArg(k.word) + '\')">' +
+            '<button type="button" class="story-kw-pill" data-lp-click="onStoryWordClick" data-lp-args="' + lpJsonArgs([null, k.word]) + '">' +
               '<span>' + esc(k.word) + '</span>' +
               (k.meaning ? '<span class="kw-mean">' + esc(k.meaning) + '</span>' : '') +
             '</button>').join('')
@@ -1218,16 +1218,16 @@ function toggleStoryShadow(index) {
   panel.innerHTML =
     '<div class="story-shadow-head">' +
       '<strong>' + lpIcon('mic', 15) + ' 第 ' + (index + 1) + ' 页跟读评测（页内实时打分）</strong>' +
-      '<button type="button" class="btn-ghost btn-sm" onclick="stopStoryMic(); $id(\'storyShadowPanel\').hidden=true;">收起</button>' +
+      '<button type="button" class="btn-ghost btn-sm" data-lp-click="lpStopStoryShadow">收起</button>' +
     '</div>' +
     '<div class="row" style="margin-bottom:8px;">' +
-      '<button type="button" class="btn-outline btn-sm" onclick="playStorySentence(' + index + ')">' + lpIcon('speaker', 14) + ' 先听示范</button>' +
-      '<button type="button" class="btn-primary btn-sm mic-btn" id="storyMicBtn" onclick="toggleStoryMic(' + index + ')">' + lpIcon('mic', 14) + ' 开始跟读本页</button>' +
-      '<button type="button" class="btn-outline btn-sm" onclick="simulateStoryShadow(' + index + ')">' + lpIcon('bolt', 14) + ' 模拟高分</button>' +
+      '<button type="button" class="btn-outline btn-sm" data-lp-click="playStorySentence" data-lp-args="' + lpJsonArgs([index]) + '">' + lpIcon('speaker', 14) + ' 先听示范</button>' +
+      '<button type="button" class="btn-primary btn-sm mic-btn" id="storyMicBtn" data-lp-click="toggleStoryMic" data-lp-args="' + lpJsonArgs([index]) + '">' + lpIcon('mic', 14) + ' 开始跟读本页</button>' +
+      '<button type="button" class="btn-outline btn-sm" data-lp-click="simulateStoryShadow" data-lp-args="' + lpJsonArgs([index]) + '">' + lpIcon('bolt', 14) + ' 模拟高分</button>' +
     '</div>' +
     '<textarea id="storyShadowInput" rows="2" placeholder="点击「开始跟读本页」或直接输入你朗读的英文…">' + '</textarea>' +
     '<div class="row" style="margin-top:8px;">' +
-      '<button type="button" class="btn-primary btn-sm" id="storyShadowSubmitBtn" onclick="submitStoryShadow(' + index + ')">提交本页评测</button>' +
+      '<button type="button" class="btn-primary btn-sm" id="storyShadowSubmitBtn" data-lp-click="submitStoryShadow" data-lp-args="' + lpJsonArgs([index]) + '">提交本页评测</button>' +
       '<span class="small muted" id="storyShadowStatus">目标句：' + esc(page.text) + '</span>' +
     '</div>' +
     '<div id="storyShadowReport" class="story-shadow-report" hidden></div>';
@@ -1307,7 +1307,7 @@ async function submitStoryShadow(index) {
     const a = data.assessment || {};
     const words = a.words || [];
     const chips = words.map((w) =>
-      '<span class="chip chip-audio ' + scoreChip(w.accuracyScore) + '" onclick="speakWord(\'' + attrJsArg(w.word) + '\')" title="点击听标准发音">' +
+      '<span class="chip chip-audio ' + scoreChip(w.accuracyScore) + '" data-lp-click="speakWord" data-lp-args="' + lpJsonArgs([w.word]) + '" title="点击听标准发音">' +
         esc(w.word) + ' <span class="muted" style="font-weight:600;">' + Math.round(w.accuracyScore) + '</span></span>').join('');
     report.hidden = false;
     report.innerHTML =
@@ -1343,7 +1343,7 @@ function renderStoryWordsHtml(text) {
     if (m.index > last) out += esc(src.slice(last, m.index));
     const w = m[0];
     out += '<span class="story-word" data-start="' + m.index + '" data-end="' + (m.index + w.length) + '" ' +
-      'onclick="onStoryWordClick(this, \'' + attrJsArg(w) + '\')" title="点击发音与查词">' +
+      'data-lp-click="onStoryWordClick" data-lp-this data-lp-args="' + lpJsonArgs([w]) + '" title="点击发音与查词">' +
       esc(w) + '</span>';
     last = m.index + w.length;
   }
@@ -1362,7 +1362,7 @@ async function onStoryWordClick(el, word) {
     '<div class="word-inspector-main">' +
       '<div class="word-inspector-head"><strong>' + esc(word) + '</strong><span class="small muted">正在查询分级词库…</span></div>' +
     '</div>' +
-    '<button type="button" class="btn-outline btn-sm" onclick="speakWord(\'' + attrJsArg(word) + '\')">' + lpIcon('speaker', 14) + ' 重听</button>';
+    '<button type="button" class="btn-outline btn-sm" data-lp-click="speakWord" data-lp-args="' + lpJsonArgs([word]) + '">' + lpIcon('speaker', 14) + ' 重听</button>';
   try {
     const data = await cachedApi('/api/resources/vocabulary?q=' + encodeURIComponent(word) + '&limit=5');
     const lower = word.toLowerCase();
@@ -1380,8 +1380,8 @@ async function onStoryWordClick(el, word) {
           '<div class="small">' + esc(hit.meaning) + '</div>' +
         '</div>' +
         '<div class="row" style="gap:6px;">' +
-          '<button type="button" class="btn-outline btn-sm" onclick="speakWord(\'' + attrJsArg(hit.word) + '\')">' + lpIcon('speaker', 14) + ' 发音</button>' +
-          '<button type="button" class="btn-ghost btn-sm" onclick="practiceStorySentence(resourceState.stories.sentenceIdx, \'dictation\')">' + lpIcon('edit', 14) + ' 精听本页</button>' +
+          '<button type="button" class="btn-outline btn-sm" data-lp-click="speakWord" data-lp-args="' + lpJsonArgs([hit.word]) + '">' + lpIcon('speaker', 14) + ' 发音</button>' +
+          '<button type="button" class="btn-ghost btn-sm" data-lp-click="lpPracticeCurrentStorySentence" data-lp-args="[&quot;dictation&quot;]">' + lpIcon('edit', 14) + ' 精听本页</button>' +
         '</div>';
     } else {
       card.innerHTML =
@@ -1389,8 +1389,8 @@ async function onStoryWordClick(el, word) {
           '<div class="word-inspector-head"><strong>' + esc(word) + '</strong><span class="small muted">未在核心分级词库中，已为你朗读发音</span></div>' +
         '</div>' +
         '<div class="row" style="gap:6px;">' +
-          '<button type="button" class="btn-outline btn-sm" onclick="speakWord(\'' + attrJsArg(word) + '\')">' + lpIcon('speaker', 14) + ' 再听一遍</button>' +
-          '<button type="button" class="btn-ghost btn-sm" onclick="practiceStorySentence(resourceState.stories.sentenceIdx, \'dictation\')">' + lpIcon('edit', 14) + ' 精听本页</button>' +
+          '<button type="button" class="btn-outline btn-sm" data-lp-click="speakWord" data-lp-args="' + lpJsonArgs([word]) + '">' + lpIcon('speaker', 14) + ' 再听一遍</button>' +
+          '<button type="button" class="btn-ghost btn-sm" data-lp-click="lpPracticeCurrentStorySentence" data-lp-args="[&quot;dictation&quot;]">' + lpIcon('edit', 14) + ' 精听本页</button>' +
         '</div>';
     }
   } catch {
@@ -1612,7 +1612,7 @@ async function loadDailyPractice() {
     if (!resourceState.daily) {
       if (subtitle) subtitle.textContent = '云端每天自动为你生成精选练习，无需手动同步。';
       list.innerHTML = '<div class="empty-state">今日精选加载失败：' + esc(err.message) +
-        '<div style="margin-top:10px;"><button type="button" class="btn-outline btn-sm" onclick="loadDailyPractice()">重新加载</button></div></div>';
+        '<div style="margin-top:10px;"><button type="button" class="btn-outline btn-sm" data-lp-click="loadDailyPractice">重新加载</button></div></div>';
     }
   } finally {
     if (requestId === resourceState.dailyRequestId) resourceState.dailyLoading = false;
@@ -1639,8 +1639,8 @@ function renderDaily(data) {
           (item.attemptsToday ? ' · 今日已练 ' + item.attemptsToday + ' 次' : '') + '</div>' +
       '</div>' +
       '<div class="row" style="gap:6px; flex-shrink:0;">' +
-        '<button class="btn-outline btn-sm" onclick="practiceDaily(' + i + ', \'dictation\')">精听</button>' +
-        '<button class="btn-primary btn-sm" onclick="practiceDaily(' + i + ', \'speaking\')">评测</button>' +
+        '<button class="btn-outline btn-sm" data-lp-click="practiceDaily" data-lp-args="' + lpJsonArgs([i, 'dictation']) + '">精听</button>' +
+        '<button class="btn-primary btn-sm" data-lp-click="practiceDaily" data-lp-args="' + lpJsonArgs([i, 'speaking']) + '">评测</button>' +
       '</div>' +
     '</div>').join('');
 }
@@ -1726,7 +1726,7 @@ function renderOnboardPage() {
       '<p class="sub">我们将据此为你推荐起点课程、词汇词库与每日练习。</p>' +
       '<div class="onboard-options">' +
         tracks.map((t) =>
-          '<button type="button" class="onboard-opt' + (onboardState.track === t.id ? ' selected' : '') + '" onclick="pickOnboard(\'track\', \'' + t.id + '\')">' +
+          '<button type="button" class="onboard-opt' + (onboardState.track === t.id ? ' selected' : '') + '" data-lp-click="pickOnboard" data-lp-args="' + lpJsonArgs(['track', t.id]) + '">' +
             '<span class="onboard-opt-ico" aria-hidden="true">' + t.ico + '</span>' +
             '<strong>' + esc(t.title) + '</strong><span>' + esc(t.sub) + '</span>' +
           '</button>').join('') +
@@ -1749,7 +1749,7 @@ function renderOnboardPage() {
       '<p class="sub">云端会根据你的实际听写与跟读表现动态校准真实 CEFR 等级。</p>' +
       '<div class="onboard-options" style="margin-bottom:12px;">' +
         levels.map((l) =>
-          '<button type="button" class="onboard-opt' + (onboardState.level === l.id ? ' selected' : '') + '" onclick="pickOnboard(\'level\', \'' + l.id + '\')">' +
+          '<button type="button" class="onboard-opt' + (onboardState.level === l.id ? ' selected' : '') + '" data-lp-click="pickOnboard" data-lp-args="' + lpJsonArgs(['level', l.id]) + '">' +
             '<span class="onboard-opt-ico" aria-hidden="true">' + l.ico + '</span>' +
             '<strong>' + esc(l.title) + '</strong><span>' + esc(l.sub) + '</span>' +
           '</button>').join('') +
@@ -1757,7 +1757,7 @@ function renderOnboardPage() {
       '<p class="sub" style="margin:0 0 8px;">每日练习强度</p>' +
       '<div class="onboard-options">' +
         goals.map((g) =>
-          '<button type="button" class="onboard-opt' + (onboardState.dailyGoal === g.xp ? ' selected' : '') + '" onclick="pickOnboard(\'dailyGoal\', ' + g.xp + ')">' +
+          '<button type="button" class="onboard-opt' + (onboardState.dailyGoal === g.xp ? ' selected' : '') + '" data-lp-click="pickOnboard" data-lp-args="' + lpJsonArgs(['dailyGoal', g.xp]) + '">' +
             '<span class="onboard-opt-ico" aria-hidden="true">' + g.ico + '</span>' +
             '<strong>' + esc(g.title) + '</strong><span>' + esc(g.sub) + '</span>' +
           '</button>').join('') +
@@ -1773,7 +1773,7 @@ function renderOnboardPage() {
         '<div class="onboard-step-card"><span class="onboard-step-num">3</span><div><strong>音素级跟读评测</strong><p>实时语音识别 + 准确 / 流利 / 完整 / 韵律四维诊断。</p></div></div>' +
       '</div>' +
       '<div style="margin-top:14px;">' +
-        '<button type="button" class="btn-outline btn-sm" onclick="speakWord(\'Could you walk me through the quarterly report?\')">' + lpIcon('play', 12) + ' 试听示例句发音</button>' +
+        '<button type="button" class="btn-outline btn-sm" data-lp-click="speakWord" data-lp-args="[&quot;Could you walk me through the quarterly report?&quot;]">' + lpIcon('play', 12) + ' 试听示例句发音</button>' +
       '</div>';
   } else {
     const trackNames = {

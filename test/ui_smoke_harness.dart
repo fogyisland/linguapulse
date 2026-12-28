@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lingua_pulse/core/config/app_release_target.dart';
 import 'package:lingua_pulse/core/services/app_state.dart';
+import 'package:lingua_pulse/core/theme/theme_controller.dart';
 import 'package:lingua_pulse/main.dart';
 import 'package:provider/provider.dart';
 
@@ -18,8 +19,11 @@ Future<void> pumpPhoneShell(
   addTearDown(tester.view.reset);
 
   await tester.pumpWidget(
-    ChangeNotifierProvider(
-      create: (_) => AppState(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AppState()),
+        ChangeNotifierProvider(create: (_) => ThemeController()),
+      ],
       child: MaterialApp(
         home: MainShell(
           profile: ReleaseProfile.of(AppReleaseTarget.androidMobile),

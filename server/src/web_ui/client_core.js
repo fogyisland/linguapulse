@@ -79,11 +79,159 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ESC_MAP[c]);
    `'` and break the literal (`SyntaxError: missing ) after argument list`). */
 const JS_STR_ESC = { '\\': '\\\\', "'": "\\'", '\n': '\\n', '\r': '\\r' };
 const jsStrEsc = (v) => String(v ?? '').replace(/[\\'\n\r]/g, (c) => JS_STR_ESC[c]);
-/* Ready-to-embed argument for an inline `onclick="fn('...')"` handler. */
+/* Legacy argument escaper for JS string literals embedded in HTML attributes. */
 const attrJsArg = (v) => esc(jsStrEsc(v));
+/* Serialises delegated action arguments (see installDelegatedActions) as an
+   HTML-attribute-safe JSON array: `data-lp-args="[&quot;word&quot;]"`. */
+const lpJsonArgs = (args) => esc(JSON.stringify(Array.isArray(args) ? args : []));
 const scoreColor = (s) => (s >= 85 ? 'var(--emerald)' : s >= 70 ? 'var(--amber)' : 'var(--coral)');
 const scoreChip = (s) => (s >= 85 ? 'chip-ok' : s >= 65 ? 'chip-warn' : 'chip-bad');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ---------- Declarative event delegation (CSP-safe interactions) ----------
+   A strict `script-src 'self'` policy forbids inline `onclick`-style
+   attributes, so markup declares handlers as `data-lp-<event>="fnName"` with
+   an optional JSON argument list in `data-lp-args`. `data-lp-event` prepends
+   the DOM event and `data-lp-this` prepends the element itself. One
+   bubble-phase listener per event type resolves the global function by name
+   (no eval) and calls it with the element as `this`; returning `false`
+   cancels the default action. */
+const LP_DELEGATED_EVENTS = ['click', 'input', 'change', 'submit', 'keydown'];
+let lpDelegatedActionsInstalled = false;
+
+function lpActionHandler(name) {
+  if (!/^[A-Za-z_$][\w$]*$/.test(name)) return null;
+  const fn = window[name];
+  return typeof fn === 'function' ? fn : null;
+}
+
+function lpParseActionArgs(raw) {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [parsed];
+  } catch (err) {
+    console.error('[ui] Invalid data-lp-args payload:', err);
+    return null;
+  }
+}
+
+function lpInvokeDelegatedAction(target, event, type) {
+  const name = String(target.getAttribute('data-lp-' + type) || '').trim();
+  if (!name) return;
+  const handler = lpActionHandler(name);
+  if (!handler) {
+    console.error('[ui] Unknown delegated action: ' + name);
+    return;
+  }
+  const args = lpParseActionArgs(target.getAttribute('data-lp-args'));
+  if (!args) return;
+  const callArgs = args.slice();
+  if (target.hasAttribute('data-lp-event')) callArgs.unshift(event);
+  if (target.hasAttribute('data-lp-this')) callArgs.unshift(target);
+  let result;
+  try {
+    result = handler.apply(target, callArgs);
+  } catch (err) {
+    console.error('[ui] Delegated action failed: ' + name, err);
+    return;
+  }
+  if (result === false && typeof event.preventDefault === 'function') event.preventDefault();
+}
+
+function installDelegatedActions() {
+  if (lpDelegatedActionsInstalled) return;
+  lpDelegatedActionsInstalled = true;
+  LP_DELEGATED_EVENTS.forEach((type) => {
+    const attr = 'data-lp-' + type;
+    document.addEventListener(type, (event) => {
+      let node = event.target && event.target.nodeType === 1 ? event.target : null;
+      if (!node && event.target && event.target.parentElement) node = event.target.parentElement;
+      while (node && node !== document.documentElement) {
+        if (typeof node.hasAttribute === 'function' && node.hasAttribute(attr)) {
+          lpInvokeDelegatedAction(node, event, type);
+        }
+        node = node.parentElement;
+      }
+    });
+  });
+}
+
+/* Wrappers for markup that used to rely on inline `event` / `this`. */
+function lpTabLink(event, name) {
+  return handleTabLink(event, name);
+}
+
+function lpUserMenuLink(event, name) {
+  return handleUserMenuLink(event, name);
+}
+
+function lpToggleUserMenu(event) {
+  toggleUserMenu(event);
+}
+
+function lpScrollAccountSection(event, sectionId) {
+  scrollToAccountSection(event, sectionId);
+}
+
+function lpSetStoryTopic() {
+  setStoryTopic(this.value);
+}
+
+function lpSetVocabTrack() {
+  setVocabTrack(this.value);
+}
+
+function lpToggleSwitchClass() {
+  this.parentElement.classList.toggle('on', this.checked);
+}
+
+function lpWordSprintEnter(event) {
+  if (event.key === 'Enter') checkWordSprintSpell();
+}
+
+function lpSubmitChangePassword(event) {
+  event.preventDefault();
+  changePassword();
+}
+
+function lpSubmitAuthForm(event) {
+  event.preventDefault();
+  submitAuthForm();
+}
+
+function lpToggleHiddenById(id) {
+  const el = $id(id);
+  if (el) el.hidden = !el.hidden;
+}
+
+function lpStopStoryShadow() {
+  stopStoryMic();
+  const panel = $id('storyShadowPanel');
+  if (panel) panel.hidden = true;
+}
+
+function lpPlayCurrentStorySentence() {
+  playStorySentence(resourceState.stories.sentenceIdx);
+}
+
+function lpToggleCurrentStoryShadow() {
+  toggleStoryShadow(resourceState.stories.sentenceIdx);
+}
+
+function lpPracticeCurrentStorySentence(mode) {
+  practiceStorySentence(resourceState.stories.sentenceIdx, mode);
+}
+
+function lpVocabDrillEnter(event) {
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  checkVocabDrill();
+}
+
+function lpHelpSearchInput() {
+  onHelpSearchInput(this.value);
+}
 
 /* ---------- Shared line-icon set (replaces decorative emoji in UI chrome) ---------- */
 const LP_ICON_BODY = {
@@ -286,8 +434,8 @@ function ensureLpConfirmOverlay() {
       '<h2 class="lp-confirm-title" id="lpConfirmTitle">请确认操作</h2>' +
       '<p class="lp-confirm-message" id="lpConfirmMessage"></p>' +
       '<div class="lp-confirm-actions">' +
-        '<button type="button" class="btn-outline" id="lpConfirmCancel" onclick="settleLpConfirm(false)">取消</button>' +
-        '<button type="button" class="btn-primary lp-confirm-ok" id="lpConfirmOk" onclick="settleLpConfirm(true)">确定</button>' +
+        '<button type="button" class="btn-outline" id="lpConfirmCancel" data-lp-click="settleLpConfirm" data-lp-args="[false]">取消</button>' +
+        '<button type="button" class="btn-primary lp-confirm-ok" id="lpConfirmOk" data-lp-click="settleLpConfirm" data-lp-args="[true]">确定</button>' +
       '</div>' +
     '</div>';
   overlay.addEventListener('click', (event) => {
@@ -850,7 +998,7 @@ function renderLevelRail() {
         '<span class="ls-mastery">已掌握 ' + done + ' / ' + total + ' 句</span>'
       : '';
     return '<button class="level-step' + (isActive ? ' is-active' : '') + (isCurrent ? ' is-current' : '') +
-      '" role="tab" aria-selected="' + isActive + '" data-level="' + esc(level) + '" onclick="toggleLevelFilter(\'' + attrJsArg(level) + '\')">' +
+      '" role="tab" aria-selected="' + isActive + '" data-level="' + esc(level) + '" data-lp-click="toggleLevelFilter" data-lp-args="' + lpJsonArgs([level]) + '">' +
       '<span class="ls-top"><span class="ls-code">' + esc(level) + '</span>' + tag + '</span>' +
       '<span class="ls-name">' + esc(g.name) + '</span>' +
       '<span class="ls-tagline">' + esc(g.tagline || '') + '</span>' +
@@ -1001,8 +1149,8 @@ function renderLessonList() {
           '<span class="lesson-cues">' + (cueCount ? cueCount + ' 个语音点' : '暂无语音点') +
             (selected ? ' · <b>当前句子</b>' : '') + '</span>' +
           '<div class="lesson-actions">' +
-            '<button class="btn-outline btn-sm" onclick="openLesson(' + idx + ', \'dictation\')">1. 精听听写</button>' +
-            '<button class="btn-primary btn-sm" onclick="openLesson(' + idx + ', \'speaking\')">2. 口音评测</button>' +
+            '<button class="btn-outline btn-sm" data-lp-click="openLesson" data-lp-args="' + lpJsonArgs([idx, 'dictation']) + '">1. 精听听写</button>' +
+            '<button class="btn-primary btn-sm" data-lp-click="openLesson" data-lp-args="' + lpJsonArgs([idx, 'speaking']) + '">2. 口音评测</button>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -1015,16 +1163,16 @@ function renderLessonList() {
           '<span class="muted">按等级从 A2 到 C1 递进，继续展开查看后续课程</span>' +
         '</div>' +
         '<button type="button" class="btn-outline btn-sm lesson-more-btn" id="lessonMoreBtn" ' +
-          'onclick="showMoreLessons()" aria-controls="lessonList">继续展开（还有 ' + remaining + ' 句）' +
+          'data-lp-click="showMoreLessons" aria-controls="lessonList">继续展开（还有 ' + remaining + ' 句）' +
           lpIcon('chevronDown', 14) + '</button>';
     } else {
       end.innerHTML = '<span>已显示全部 ' + items.length + ' 句' + (filtered ? '（已按条件筛选）' : '') + '</span>' +
         (filtered
-          ? '<button class="btn-ghost btn-sm" onclick="resetLessonFilters()">查看全部课程</button>'
+          ? '<button class="btn-ghost btn-sm" data-lp-click="resetLessonFilters">查看全部课程</button>'
           : '<span class="lesson-end-actions">' +
               '<span class="muted">可从右侧添加自定义练习句继续扩展</span>' +
               (lessonVisibleCount > LESSON_INITIAL_VISIBLE
-                ? '<button type="button" class="btn-ghost btn-sm" id="lessonCollapseBtn" onclick="collapseLessonList()">收起列表</button>'
+                ? '<button type="button" class="btn-ghost btn-sm" id="lessonCollapseBtn" data-lp-click="collapseLessonList">收起列表</button>'
                 : '') +
             '</span>');
     }
@@ -1508,6 +1656,16 @@ async function authRequest(path, mode = authMode) {
 
 function logoutAccount(options = {}) {
   const wasOnProfile = tabFromPathname(window.location.pathname) === 'profile';
+  const tokenToRevoke = state.token;
+  // Revoke the server-side session before dropping the local copy so a stolen
+  // token cannot outlive the sign-out. Best-effort: never blocks local logout.
+  if (options.revoke !== false && tokenToRevoke) {
+    fetch('/api/auth/logout', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + tokenToRevoke },
+      keepalive: true,
+    }).catch((err) => console.warn('[auth] Failed to revoke session:', err));
+  }
   state.token = ''; state.username = ''; state.role = ''; state.history = []; state.progress = null;
   localStorage.removeItem('lp_token');
   localStorage.removeItem('lp_username');
@@ -1534,7 +1692,7 @@ function handleInvalidToken() {
   const returnPath = currentTab !== 'login' && currentTab !== 'overview'
     ? window.location.pathname + window.location.search
     : '';
-  logoutAccount({ redirect: false });
+  logoutAccount({ redirect: false, revoke: false });
   const search = authPageUrl('login', returnPath).slice('/login'.length);
   switchTab('login', null, { history: 'replace', search });
   setStatus('登录令牌已失效，请重新登录。', true);

@@ -321,8 +321,8 @@ function renderHelpCardsHtml(items) {
       .join('');
     const actionBtn = locked
       ? '<span class="help-lock-hint">需管理员登录后访问</span>'
-      : '<button type="button" class="btn-outline btn-sm" onclick="navigateFromHelp(\'' +
-          attrJsArg(item.tab) + '\')">前往功能 →</button>';
+      : '<button type="button" class="btn-outline btn-sm" data-lp-click="navigateFromHelp" data-lp-args="' +
+          lpJsonArgs([item.tab]) + '">前往功能 →</button>';
     return '<article class="card help-card">' +
       '<div class="help-card-top">' +
         '<div>' +
@@ -357,7 +357,7 @@ function renderHelpPage() {
   const catButtons = HELP_CATEGORIES.map((cat) => {
     const active = helpState.category === cat.id ? ' is-active' : '';
     return '<button type="button" class="help-cat-btn' + active + '" ' +
-      'onclick="setHelpCategory(\'' + attrJsArg(cat.id) + '\')">' +
+      'data-lp-click="setHelpCategory" data-lp-args="' + lpJsonArgs([cat.id]) + '">' +
       helpEsc(cat.label) + '</button>';
   }).join('');
 
@@ -366,8 +366,8 @@ function renderHelpPage() {
       '<div class="help-step-num">' + helpEsc(step.step) + '</div>' +
       '<h4>' + helpEsc(step.title) + '</h4>' +
       '<p>' + helpEsc(step.desc) + '</p>' +
-      '<button type="button" class="btn-ghost btn-sm" onclick="navigateFromHelp(\'' +
-        attrJsArg(step.tab) + '\')">' + helpEsc(step.action) + ' →</button>' +
+      '<button type="button" class="btn-ghost btn-sm" data-lp-click="navigateFromHelp" data-lp-args="' +
+        lpJsonArgs([step.tab]) + '">' + helpEsc(step.action) + ' →</button>' +
     '</article>'
   ).join('');
 
@@ -397,7 +397,7 @@ function renderHelpPage() {
           '<input type="search" id="helpSearchInput" class="input" ' +
             'placeholder="搜索功能、路由或关键词（如：听写、绘本、MCP、Azure、词表）…" ' +
             'value="' + helpEsc(helpState.query) + '" ' +
-            'oninput="onHelpSearchInput(this.value)" aria-label="搜索平台功能" />' +
+            'data-lp-input="lpHelpSearchInput" aria-label="搜索平台功能" />' +
         '</div>' +
         '<div class="help-cat-row" role="tablist" aria-label="功能分类筛选">' +
           catButtons +

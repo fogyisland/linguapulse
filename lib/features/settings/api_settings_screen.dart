@@ -4,6 +4,7 @@ import '../../core/models/cloud_provider_config.dart';
 import '../../core/models/cloud_sync_models.dart';
 import '../../core/services/app_state.dart';
 import '../../core/services/speech_audio_service.dart';
+import '../../core/theme/theme_controller.dart';
 import '../about/about_screen.dart';
 import 'widgets/asr_model_card.dart';
 import 'widgets/cloud_account_section.dart';
@@ -27,6 +28,8 @@ class ApiSettingsScreen extends StatelessWidget {
         const AsrModelCard(),
         const SizedBox(height: 12),
         const CloudAccountSection(),
+        const SizedBox(height: 12),
+        const AppearanceCard(),
         if (isLoggedIn) ...[
           const SizedBox(height: 8),
           _SettingsConfigSections(
@@ -38,6 +41,34 @@ class ApiSettingsScreen extends StatelessWidget {
         const SizedBox(height: 12),
         const AboutEntryTile(),
       ],
+    );
+  }
+}
+
+/// Appearance switch for light ("白天") and dark ("黑夜") themes.
+///
+/// Mirrors the header [ThemeToggleButton] so the setting is also discoverable
+/// from "我的" on every form factor.
+class AppearanceCard extends StatelessWidget {
+  const AppearanceCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<ThemeController>();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Card(
+      child: SwitchListTile(
+        key: const ValueKey('appearance-dark-switch'),
+        secondary: Icon(
+          isDark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+        ),
+        title: const Text('深色模式'),
+        subtitle: Text(isDark ? '当前为黑夜主题' : '当前为白天主题'),
+        value: isDark,
+        onChanged: (value) {
+          controller.setThemeMode(value ? ThemeMode.dark : ThemeMode.light);
+        },
+      ),
     );
   }
 }

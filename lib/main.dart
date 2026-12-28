@@ -5,7 +5,9 @@ import 'core/config/app_release_target.dart';
 import 'core/models/lesson_item.dart';
 import 'core/services/app_state.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_controller.dart';
 import 'core/widgets/haptics.dart';
+import 'core/widgets/theme_toggle_button.dart';
 import 'features/dictation/dictation_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/library/library_screen.dart';
@@ -19,8 +21,15 @@ void launchLinguaPulse([AppReleaseTarget? target]) {
   WidgetsFlutterBinding.ensureInitialized();
   final resolved = target ?? ReleaseProfile.resolveDefault();
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => AppState()..init(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => AppState()..init(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => ThemeController()..init(),
+        ),
+      ],
       child: LinguaPulseApp(target: resolved),
     ),
   );
@@ -34,12 +43,13 @@ class LinguaPulseApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final profile = ReleaseProfile.of(target ?? ReleaseProfile.resolveDefault());
+    final themeController = context.watch<ThemeController>();
     return MaterialApp(
       title: profile.displayName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(platform: profile.targetPlatform),
       darkTheme: AppTheme.dark(platform: profile.targetPlatform),
-      themeMode: ThemeMode.system,
+      themeMode: themeController.themeMode,
       scrollBehavior: _TargetScrollBehavior(profile.scrollPhysics),
       home: MainShell(profile: profile),
     );
@@ -95,6 +105,10 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = isDark ? AppTheme.inkDark : AppTheme.inkPrimary;
+    // On 320px phones the header cannot fit the theme toggle, the about
+    // button and the streak pill at once; the about entry stays reachable
+    // from "我的" so the theme toggle wins the slot.
+    final isNarrow = MediaQuery.sizeOf(context).width < 360;
 
     final screens = [
       HomeScreen(
@@ -257,6 +271,7 @@ class _MainShellState extends State<MainShell> {
                               const Spacer(),
                               const _HeaderPills(),
                               const SizedBox(width: 8),
+                              const ThemeToggleButton(),
                               IconButton(
                                 tooltip: '关于项目',
                                 onPressed: () => openAboutScreen(context),
@@ -282,14 +297,16 @@ class _MainShellState extends State<MainShell> {
               centerTitle: true,
               title: _AnimatedTitle(title: _titles[_currentIndex], color: accent),
               actions: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: IconButton(
-                    tooltip: '关于项目',
-                    onPressed: () => openAboutScreen(context),
-                    icon: const Icon(Icons.info_outline),
+                const ThemeToggleButton(),
+                if (!isNarrow)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: IconButton(
+                      tooltip: '关于项目',
+                      onPressed: () => openAboutScreen(context),
+                      icon: const Icon(Icons.info_outline),
+                    ),
                   ),
-                ),
                 const Padding(
                   padding: EdgeInsets.only(right: 12),
                   child: Center(child: _StreakPill()),
@@ -338,11 +355,13 @@ class _MainShellState extends State<MainShell> {
           appBar: AppBar(
             title: _AnimatedTitle(title: _titles[_currentIndex], color: accent),
             actions: [
-              IconButton(
-                tooltip: '关于项目',
-                onPressed: () => openAboutScreen(context),
-                icon: const Icon(Icons.info_outline),
-              ),
+              const ThemeToggleButton(),
+              if (!isNarrow)
+                IconButton(
+                  tooltip: '关于项目',
+                  onPressed: () => openAboutScreen(context),
+                  icon: const Icon(Icons.info_outline),
+                ),
               const Padding(
                 padding: EdgeInsets.only(right: 12),
                 child: Center(child: _StreakPill()),

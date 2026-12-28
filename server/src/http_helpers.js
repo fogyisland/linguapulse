@@ -52,6 +52,7 @@ export function sendJson(res, status, payload) {
   const baseHeaders = {
     'Content-Type': 'application/json; charset=utf-8',
     'X-Content-Type-Options': 'nosniff',
+    'Strict-Transport-Security': 'max-age=31536000',
   };
   if (raw.length > 1024) {
     if (accept.includes('br')) {

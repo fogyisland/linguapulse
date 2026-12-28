@@ -90,9 +90,9 @@ function wsApplyGroupLayout(group) {
     if (title) title.textContent = '大学 4-6 级核心词汇沉浸速记';
     if (seg) {
       seg.innerHTML =
-        '<button type="button" class="active" data-stage="cet46" onclick="setWordSprintStage(\'cet46\')">全部 4-6 级</button>' +
-        '<button type="button" data-stage="cet4" onclick="setWordSprintStage(\'cet4\')">大学四级</button>' +
-        '<button type="button" data-stage="cet6" onclick="setWordSprintStage(\'cet6\')">大学六级</button>';
+        '<button type="button" class="active" data-stage="cet46" data-lp-click="setWordSprintStage" data-lp-args="[&quot;cet46&quot;]">全部 4-6 级</button>' +
+        '<button type="button" data-stage="cet4" data-lp-click="setWordSprintStage" data-lp-args="[&quot;cet4&quot;]">大学四级</button>' +
+        '<button type="button" data-stage="cet6" data-lp-click="setWordSprintStage" data-lp-args="[&quot;cet6&quot;]">大学六级</button>';
     }
     if (changed || !['cet46', 'cet4', 'cet6'].includes(wordSprintState.stage)) {
       wordSprintState.stage = 'cet46';
@@ -102,9 +102,9 @@ function wsApplyGroupLayout(group) {
     if (title) title.textContent = '5000+ 考纲词汇沉浸速记';
     if (seg) {
       seg.innerHTML =
-        '<button type="button" class="active" data-stage="all" onclick="setWordSprintStage(\'all\')">全部 5000+</button>' +
-        '<button type="button" data-stage="junior" onclick="setWordSprintStage(\'junior\')">初中词汇</button>' +
-        '<button type="button" data-stage="senior" onclick="setWordSprintStage(\'senior\')">高中词汇</button>';
+        '<button type="button" class="active" data-stage="all" data-lp-click="setWordSprintStage" data-lp-args="[&quot;all&quot;]">全部 5000+</button>' +
+        '<button type="button" data-stage="junior" data-lp-click="setWordSprintStage" data-lp-args="[&quot;junior&quot;]">初中词汇</button>' +
+        '<button type="button" data-stage="senior" data-lp-click="setWordSprintStage" data-lp-args="[&quot;senior&quot;]">高中词汇</button>';
     }
     if (changed || !['all', 'junior', 'senior'].includes(wordSprintState.stage)) {
       wordSprintState.stage = 'all';
@@ -201,7 +201,7 @@ function renderWordSprintLetters() {
   const chips = [
     '<button type="button" class="wordlist-letter' +
       (wordSprintState.letter ? '' : ' is-active') +
-      '" onclick="filterWordSprintLetter(\'\')">全部</button>',
+      '" data-lp-click="filterWordSprintLetter" data-lp-args="[&quot;&quot;]">全部</button>',
   ];
   for (const item of letters) {
     const l = String(item.letter || '');
@@ -209,7 +209,7 @@ function renderWordSprintLetters() {
     chips.push(
       '<button type="button" class="wordlist-letter' +
         (wordSprintState.letter === l ? ' is-active' : '') +
-        '" onclick="filterWordSprintLetter(\'' + attrJsArg(l) + '\')">' +
+        '" data-lp-click="filterWordSprintLetter" data-lp-args="' + lpJsonArgs([l]) + '">' +
         esc(l.toUpperCase()) + '<span>' + Number(item.count || 0) + '</span></button>',
     );
   }
@@ -386,7 +386,7 @@ function renderWordSprintCurrent() {
       quizOptsEl.innerHTML = opts
         .map(
           (o, idx) =>
-            '<button type="button" class="ws-quiz-opt" data-idx="' + idx + '" onclick="answerWordSprintQuiz(' + idx + ')">' +
+            '<button type="button" class="ws-quiz-opt" data-idx="' + idx + '" data-lp-click="answerWordSprintQuiz" data-lp-args="' + lpJsonArgs([idx]) + '">' +
               '<span class="ws-quiz-opt-key">' + keys[idx] + '</span>' +
               '<span>' + esc(o.label) + '</span>' +
             '</button>',
@@ -538,11 +538,9 @@ async function loadWordSprintContext(entry) {
                     '<span class="badge">' + esc(s.source) + '</span>' +
                     '<div class="row au-gap-8">' +
                       (s.id
-                        ? '<button type="button" class="btn-outline btn-sm" onclick="openWordSprintLessonInDictation(\'' +
-                            attrJsArg(s.id) + '\')">去精听</button>'
+                        ? '<button type="button" class="btn-outline btn-sm" data-lp-click="openWordSprintLessonInDictation" data-lp-args="' + lpJsonArgs([s.id]) + '">去精听</button>'
                         : '') +
-                      '<button type="button" class="btn-ghost btn-sm" onclick="speakWordSprintText(\'' +
-                        attrJsArg(s.en) + '\')">朗读</button>' +
+                      '<button type="button" class="btn-ghost btn-sm" data-lp-click="speakWordSprintText" data-lp-args="' + lpJsonArgs([s.en]) + '">朗读</button>' +
                     '</div>' +
                   '</div>' +
                   '<div>' + wsHighlightWord(s.en, entry.word) + '</div>' +
@@ -563,8 +561,7 @@ async function loadWordSprintContext(entry) {
                 '<div class="ws-context-item">' +
                   '<div class="ws-context-item-head">' +
                     '<strong>' + esc(a.title) + ' <span class="badge diff-' + esc(a.difficulty) + '">' + esc(a.difficulty) + '</span></strong>' +
-                    '<button type="button" class="btn-ghost btn-sm" onclick="speakWordSprintText(\'' +
-                      attrJsArg(a.matchEn) + '\')">朗读</button>' +
+                    '<button type="button" class="btn-ghost btn-sm" data-lp-click="speakWordSprintText" data-lp-args="' + lpJsonArgs([a.matchEn]) + '">朗读</button>' +
                   '</div>' +
                   '<div>' + wsHighlightWord(a.excerptEn, entry.word) + '</div>' +
                   (a.matchZh ? '<div class="small muted">' + esc(a.matchZh) + '</div>' : '') +
@@ -597,8 +594,7 @@ async function loadWordSprintContext(entry) {
             related
               .map(
                 (r) =>
-                  '<button type="button" class="ws-related-chip" onclick="jumpWordSprintTo(\'' +
-                    attrJsArg(r.word) + '\')"><strong>' + esc(r.word) + '</strong> ' +
+                  '<button type="button" class="ws-related-chip" data-lp-click="jumpWordSprintTo" data-lp-args="' + lpJsonArgs([r.word]) + '"><strong>' + esc(r.word) + '</strong> ' +
                     '<span class="muted">' + esc(r.mean || '') + '</span></button>',
               )
               .join('') +

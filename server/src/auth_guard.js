@@ -1,14 +1,26 @@
 import crypto from 'node:crypto';
 
 export const MIN_PASSWORD_LENGTH = 8;
+export const MAX_PASSWORD_LENGTH = 128;
 export const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const LOGIN_MAX_FAILURES = 8;
 export const LOGIN_IP_MAX_FAILURES = 100;
 export const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
+/** Prefix that distinguishes hashed session tokens from legacy plaintext ones. */
+export const SESSION_TOKEN_PREFIX = 'sha256:';
+
+/** Placeholder salt used to equalise login timing for unknown usernames. */
+const DUMMY_PASSWORD_SALT = '00000000000000000000000000000000';
+const DUMMY_PASSWORD_HASH = crypto
+  .scryptSync('timing-equaliser', DUMMY_PASSWORD_SALT, 64)
+  .toString('hex');
+
 /**
- * Checks the minimum password policy shared by registration, password changes
- * and the installer admin step.
+ * Checks the password policy shared by registration, password changes and
+ * the installer admin step. The upper bound rejects multi-megabyte inputs
+ * before they reach scrypt (CPU/RAM exhaustion) and keeps scrypt's input
+ * handling predictable across platforms.
  *
  * @param {unknown} password
  * @returns {{ ok: boolean, error: string }}
@@ -18,12 +30,74 @@ export function validatePassword(password) {
   if (value.length < MIN_PASSWORD_LENGTH) {
     return { ok: false, error: `密码至少 ${MIN_PASSWORD_LENGTH} 位` };
   }
+  if (value.length > MAX_PASSWORD_LENGTH) {
+    return { ok: false, error: `密码不能超过 ${MAX_PASSWORD_LENGTH} 位` };
+  }
   return { ok: true, error: '' };
 }
 
 /** Creates a cryptographically strong bearer token. */
 export function newSessionToken() {
   return crypto.randomBytes(32).toString('hex');
+}
+
+/**
+ * Returns the value persisted for a session token. Only this digest is
+ * stored in JSON/MySQL; the raw token exists solely in the client response,
+ * so a database dump cannot be replayed as a live Bearer credential.
+ *
+ * @param {unknown} token
+ * @returns {string}
+ */
+export function hashSessionToken(token) {
+  const raw = String(token ?? '');
+  if (!raw) return '';
+  return (
+    SESSION_TOKEN_PREFIX +
+    crypto.createHash('sha256').update(raw, 'utf8').digest('hex')
+  );
+}
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+export function isHashedSessionToken(value) {
+  return typeof value === 'string' && value.startsWith(SESSION_TOKEN_PREFIX);
+}
+
+/**
+ * Compares a stored session entry with a presented raw token. Hashed entries
+ * are compared by digest; unprefixed entries are legacy plaintext sessions
+ * that are upgraded on their next successful authentication.
+ *
+ * @param {unknown} storedValue
+ * @param {unknown} presentedToken
+ * @returns {boolean}
+ */
+export function sessionTokenMatches(storedValue, presentedToken) {
+  if (typeof storedValue !== 'string' || !storedValue) return false;
+  if (!presentedToken) return false;
+  if (isHashedSessionToken(storedValue)) {
+    return storedValue === hashSessionToken(presentedToken);
+  }
+  return storedValue === presentedToken;
+}
+
+/**
+ * Runs the same scrypt work as a real password verification so a login for
+ * an unknown username is not measurably faster than one for a known user.
+ *
+ * @param {unknown} password
+ * @returns {false}
+ */
+export function dummyPasswordCheck(password) {
+  const derived = crypto.scryptSync(String(password ?? ''), DUMMY_PASSWORD_SALT, 64);
+  const stored = Buffer.from(DUMMY_PASSWORD_HASH, 'hex');
+  if (derived.length === stored.length) {
+    crypto.timingSafeEqual(derived, stored);
+  }
+  return false;
 }
 
 /**

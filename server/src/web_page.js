@@ -112,6 +112,7 @@ function loadAssets() {
   cachedAssets = {
     styles: read('styles.css'),
     body: read('body.html'),
+    themeBootScript: read('theme_boot.js'),
     coreScript: read('client_core.js'),
     studioScript: read('client_studio.js'),
     resourceScript: read('client_resources.js'),
@@ -180,16 +181,21 @@ export function getPortalAssets() {
     .update(styles, 'utf8')
     .update('\n/* lp-portal-split */\n', 'utf8')
     .update(script, 'utf8')
+    .update('\n/* lp-theme-boot */\n', 'utf8')
+    .update(assets.themeBootScript, 'utf8')
     .digest('hex')
     .slice(0, 12);
   const cssRaw = Buffer.from(styles, 'utf8');
   const jsRaw = Buffer.from(script, 'utf8');
+  const themeRaw = Buffer.from(assets.themeBootScript, 'utf8');
   cachedPortalAssets = {
     hash,
     cssPath: `/portal-assets/app-${hash}.css`,
     jsPath: `/portal-assets/app-${hash}.js`,
+    themePath: `/portal-assets/theme-${hash}.js`,
     css: encodeStaticBundle(cssRaw, `"css-${hash}"`),
     js: encodeStaticBundle(jsRaw, `"js-${hash}"`),
+    themeBoot: encodeStaticBundle(themeRaw, `"theme-${hash}"`),
   };
   return cachedPortalAssets;
 }
@@ -209,6 +215,9 @@ export function getPortalAsset(pathname) {
   }
   if (pathname === assets.jsPath) {
     return { kind: 'js', contentType: 'text/javascript; charset=utf-8', bundle: assets.js };
+  }
+  if (pathname === assets.themePath) {
+    return { kind: 'js', contentType: 'text/javascript; charset=utf-8', bundle: assets.themeBoot };
   }
   return null;
 }
@@ -245,7 +254,7 @@ export function renderLandingHtml(route = 'overview') {
   <meta name="description" content="LinguaPulse 端云英语精听与口音评估平台：分级精听听写、音素级发音评测与严谨 CEFR 能力档案。" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Cpath d='M20 40V24h6a5 5 0 0 1 0 10h-6m6 0l7 6' stroke='%23fff' stroke-width='4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <title>${title}</title>
-  <script>(function(){try{var t=localStorage.getItem('lp_theme');var d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.setAttribute('data-theme',t||(d?'dark':'light'));}catch(e){}})();</script>
+  <script src="${portalAssets.themePath}"></script>
   <link rel="stylesheet" href="${portalAssets.cssPath}" />
 </head>
 <body data-tab="${tab}">

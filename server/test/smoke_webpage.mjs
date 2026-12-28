@@ -105,13 +105,20 @@ try {
   assert.ok(!loginHtml.includes('id="authModal"'), 'login page has no auth modal');
 
   // CSS/JS ship as content-hashed external assets so every workspace reuses
-  // the same cached files; only the tiny theme bootstrap remains inline.
+  // the same cached files; no inline <script> or inline event handlers remain,
+  // which lets the page run under a strict `script-src 'self'` policy.
   const cssPath = html.match(/<link rel="stylesheet" href="(\/portal-assets\/app-[a-f0-9]+\.css)" \/>/)?.[1] || '';
   const scriptPath = html.match(/<script src="(\/portal-assets\/app-[a-f0-9]+\.js)" defer><\/script>/)?.[1] || '';
+  const themePath = html.match(/<script src="(\/portal-assets\/theme-[a-f0-9]+\.js)"><\/script>/)?.[1] || '';
   assert.ok(cssPath, 'hashed stylesheet link present');
   assert.ok(scriptPath, 'hashed script tag present');
+  assert.ok(themePath, 'hashed theme bootstrap script present');
   assert.ok(!html.includes('<style>'), 'inline stylesheet removed');
-  assert.equal(html.split('<script>').length - 1, 1, 'only the theme bootstrap inline script remains');
+  assert.ok(!html.includes('<script>'), 'no inline script tags remain');
+  assert.ok(
+    !/\son(?:click|input|change|submit|keydown)\s*=/i.test(html),
+    'no inline event handler attributes remain',
+  );
 
   const cssRes = await fetch(`${base}${cssPath}`, { headers: { 'Accept-Encoding': 'br, gzip' } });
   assert.equal(cssRes.status, 200);

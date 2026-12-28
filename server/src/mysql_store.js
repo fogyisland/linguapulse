@@ -6,6 +6,9 @@ import {
   tokenExpiryFromNow,
   isTokenExpired,
   newSessionToken,
+  hashSessionToken,
+  isHashedSessionToken,
+  sessionTokenMatches,
 } from './auth_guard.js';
 import {
   STORY_LEVELS,
@@ -738,15 +741,55 @@ export class MysqlStore {
 
   async findUserByToken(token) {
     if (!token) return null;
+    const hashed = hashSessionToken(token);
     const [rows] = await this.pool.query(
-      'SELECT * FROM users WHERE token = ? OR JSON_CONTAINS(tokens, JSON_QUOTE(?)) LIMIT 1',
-      [token, token],
+      `SELECT * FROM users
+       WHERE token = ? OR token = ?
+          OR JSON_CONTAINS(tokens, JSON_QUOTE(?))
+          OR JSON_CONTAINS(tokens, JSON_QUOTE(?))
+       LIMIT 1`,
+      [hashed, token, hashed, token],
     );
     if (!rows[0]) return null;
     const user = mapUserRow(rows[0]);
+    // Legacy plaintext sessions are replaced by their digest on first use.
+    await this._upgradeLegacyToken(user, token);
     if (isTokenExpired(user.tokenExpiresAt)) return null;
     if ((user.status || 'active') === 'disabled') return null;
     return user;
+  }
+
+  /**
+   * Rewrites any legacy plaintext session matching [token] to its digest.
+   * Only the presented token is upgraded; other legacy sessions keep working
+   * until they authenticate again.
+   */
+  async _upgradeLegacyToken(user, token) {
+    const hashed = hashSessionToken(token);
+    let changed = false;
+    let primary = user.token;
+    if (user.token && !isHashedSessionToken(user.token) && user.token === token) {
+      primary = hashed;
+      changed = true;
+    }
+    let tokens = Array.isArray(user.tokens) ? user.tokens : [];
+    if (tokens.some((entry) => sessionTokenMatches(entry, token) && entry !== hashed)) {
+      const next = [];
+      for (const entry of tokens) {
+        const replacement = sessionTokenMatches(entry, token) ? hashed : entry;
+        if (replacement !== entry) changed = true;
+        if (!next.includes(replacement)) next.push(replacement);
+      }
+      tokens = next;
+    }
+    if (!changed) return false;
+    await this.pool.query(
+      'UPDATE users SET token = ?, tokens = ? WHERE id = ?',
+      [primary, JSON.stringify(tokens), user.id],
+    );
+    user.token = primary;
+    user.tokens = tokens;
+    return true;
   }
 
   async findUserById(userId) {
@@ -761,7 +804,8 @@ export class MysqlStore {
     const cleanName = String(username || '').trim();
     const salt = crypto.randomBytes(16).toString('hex');
     const hash = crypto.scryptSync(password, salt, 64).toString('hex');
-    const token = newSessionToken();
+    const rawToken = newSessionToken();
+    const token = hashSessionToken(rawToken);
     const now = new Date().toISOString();
     const tokenExpiresAt = tokenExpiryFromNow();
     const user = {
@@ -796,7 +840,8 @@ export class MysqlStore {
         user.createdAt, user.lastLoginAt,
       ],
     );
-    return user;
+    // Return the raw token once; the row above stores only its digest.
+    return { ...user, token: rawToken };
   }
 
   publicUser(user) {
@@ -855,13 +900,14 @@ export class MysqlStore {
     }
     const salt = crypto.randomBytes(16).toString('hex');
     const hash = crypto.scryptSync(newPassword, salt, 64).toString('hex');
-    const token = newSessionToken();
+    const rawToken = newSessionToken();
+    const token = hashSessionToken(rawToken);
     const tokenExpiresAt = tokenExpiryFromNow();
     await this.pool.query(
       'UPDATE users SET password_salt = ?, password_hash = ?, token = ?, tokens = ?, token_expires_at = ? WHERE id = ?',
       [salt, hash, token, JSON.stringify([token]), tokenExpiresAt, userId],
     );
-    return { ok: true, token, expiresAt: tokenExpiresAt };
+    return { ok: true, token: rawToken, expiresAt: tokenExpiresAt };
   }
 
   async listUsers() {
@@ -1543,19 +1589,49 @@ export class MysqlStore {
   async rotateToken(userId) {
     const user = await this.findUserById(userId);
     if (!user) return null;
-    const newToken = newSessionToken();
+    const rawToken = newSessionToken();
+    const storedToken = hashSessionToken(rawToken);
     // Expired sessions are dropped instead of being revived by a new login.
     const list = !isTokenExpired(user.tokenExpiresAt) && Array.isArray(user.tokens)
       ? [...user.tokens]
       : [];
-    list.push(newToken);
+    list.push(storedToken);
     const nextTokens = list.slice(-5);
     const tokenExpiresAt = tokenExpiryFromNow();
     await this.pool.query(
       'UPDATE users SET token = ?, tokens = ?, token_expires_at = ? WHERE id = ?',
-      [newToken, JSON.stringify(nextTokens), tokenExpiresAt, userId],
+      [storedToken, JSON.stringify(nextTokens), tokenExpiresAt, userId],
     );
-    return newToken;
+    return rawToken;
+  }
+
+  /**
+   * Revokes one session token (sign-out). Removes it from the JSON token list
+   * and, when it is the primary column value, promotes another live session
+   * (or clears the column) so the logged-out token no longer authenticates.
+   *
+   * @param {string} userId
+   * @param {string} token
+   * @returns {Promise<boolean>}
+   */
+  async revokeToken(userId, token) {
+    if (!userId || !token) return false;
+    const user = await this.findUserById(userId);
+    if (!user) return false;
+    const currentTokens = Array.isArray(user.tokens) ? user.tokens : [];
+    const nextTokens = currentTokens.filter(
+      (entry) => !sessionTokenMatches(entry, token),
+    );
+    const hadPrimary = sessionTokenMatches(user.token, token);
+    if (nextTokens.length === currentTokens.length && !hadPrimary) return false;
+    const nextPrimary = hadPrimary
+      ? (nextTokens.length ? nextTokens[nextTokens.length - 1] : null)
+      : user.token;
+    await this.pool.query(
+      'UPDATE users SET token = ?, tokens = ? WHERE id = ?',
+      [nextPrimary, JSON.stringify(nextTokens), userId],
+    );
+    return true;
   }
 
   async addAttempts(userId, incomingAttempts) {

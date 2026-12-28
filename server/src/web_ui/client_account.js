@@ -508,9 +508,9 @@ function accountPagerHtml(pager, handlerName) {
     pager.page + ' / ' + pager.totalPages + ' 页</span>' +
     '<div class="row" style="gap:6px;">' +
       '<button type="button" class="btn-outline btn-sm" ' + (prevDisabled ? 'disabled ' : '') +
-        'onclick="' + handlerName + '(-1)">← 上一页</button>' +
+        'data-lp-click="' + handlerName + '" data-lp-args="[-1]">← 上一页</button>' +
       '<button type="button" class="btn-outline btn-sm" ' + (nextDisabled ? 'disabled ' : '') +
-        'onclick="' + handlerName + '(1)">下一页 →</button>' +
+        'data-lp-click="' + handlerName + '" data-lp-args="[1]">下一页 →</button>' +
     '</div>' +
   '</div>';
 }
@@ -624,7 +624,7 @@ function renderAccountSuggestions(data) {
       '</div>' +
       '<div class="acct-sug-title">' + esc(item.title || '') + '</div>' +
       '<div class="small muted acct-sug-reason">' + esc(item.reason || '') + '</div>' +
-      '<div><button type="button" class="btn-primary btn-sm" onclick="runAccountSuggestion(' + index + ')">' +
+      '<div><button type="button" class="btn-primary btn-sm" data-lp-click="runAccountSuggestion" data-lp-args="' + lpJsonArgs([index]) + '">' +
         esc(item.actionLabel || '去练习') + '</button></div>' +
     '</div>').join('');
 }
@@ -673,8 +673,8 @@ function renderAccountContents(data) {
           '<div class="small muted" style="margin-top:4px;">最近 ' + esc(item.latestScore ?? 0) + ' · 均分 ' + esc(item.averageScore ?? 0) + '</div></td>' +
         '<td class="small muted">' + esc(item.lastAt ? adminFormatDateTime(item.lastAt) : '—') + '</td>' +
         '<td><div class="row" style="gap:6px; flex-wrap:wrap;">' +
-          '<button type="button" class="btn-outline btn-sm" onclick="practiceAccountContent(' + index + ', \'dictation\')">听写</button>' +
-          '<button type="button" class="btn-ghost btn-sm" onclick="practiceAccountContent(' + index + ', \'speaking\')">跟读</button>' +
+          '<button type="button" class="btn-outline btn-sm" data-lp-click="practiceAccountContent" data-lp-args="' + lpJsonArgs([index, 'dictation']) + '">听写</button>' +
+          '<button type="button" class="btn-ghost btn-sm" data-lp-click="practiceAccountContent" data-lp-args="' + lpJsonArgs([index, 'speaking']) + '">跟读</button>' +
         '</div></td>' +
       '</tr>';
     }).join('') + '</tbody></table></div>';
@@ -695,7 +695,7 @@ function renderAccountStories(data) {
         '<div class="small muted">阅读 ' + (item.reads || 0) + ' 次 · 读完 ' + (item.finishes || 0) +
           ' 次 · ' + (item.lastAt ? esc(adminFormatDateTime(item.lastAt)) : '—') + '</div>' +
       '</div>' +
-      '<button type="button" class="btn-outline btn-sm" onclick="openAccountStory(\'' + adminJsArg(item.storyId) + '\')">去阅读</button>' +
+      '<button type="button" class="btn-outline btn-sm" data-lp-click="openAccountStory" data-lp-args="' + lpJsonArgs([item.storyId]) + '">去阅读</button>' +
     '</div>').join('') + '</div>';
 }
 
@@ -715,7 +715,7 @@ function renderAccountVocabulary(data) {
           ' · 正确率 ' + esc(item.accuracy ?? 0) + '% · ' +
           (item.lastAt ? esc(adminFormatDateTime(item.lastAt)) : '—') + '</div>' +
       '</div>' +
-      '<button type="button" class="btn-outline btn-sm" onclick="goAccountVocabulary()">去练习</button>' +
+      '<button type="button" class="btn-outline btn-sm" data-lp-click="goAccountVocabulary">去练习</button>' +
     '</div>').join('') + '</div>';
 }
 
@@ -965,7 +965,7 @@ function goAccountVocabulary() {
 function renderAvatarPicker(selected) {
   $id('avatarPicker').innerHTML = AVATAR_COLORS.map((c) =>
     '<button type="button" style="background:' + c + '" class="' + (c === selected ? 'selected' : '') + '" ' +
-    'onclick="selectAvatarColor(\'' + c + '\')" aria-label="选择头像颜色 ' + c + '"></button>').join('');
+    'data-lp-click="selectAvatarColor" data-lp-args="' + lpJsonArgs([c]) + '" aria-label="选择头像颜色 ' + c + '"></button>').join('');
 }
 
 function selectAvatarColor(color) {

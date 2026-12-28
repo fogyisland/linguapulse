@@ -175,7 +175,7 @@ async function loadDownloadPage(force) {
     grid.innerHTML = '<div class="card download-empty"><div class="empty-state" role="alert">' +
       '<div class="download-empty-title">客户端列表加载失败</div>' +
       '<div class="small muted">' + esc(err && err.message ? err.message : '请检查网络后重试') + '</div>' +
-      '<button type="button" class="btn-outline btn-sm" onclick="loadDownloadPage(true)">重试</button>' +
+      '<button type="button" class="btn-outline btn-sm" data-lp-click="loadDownloadPage" data-lp-args="[true]">重试</button>' +
     '</div></div>';
     if (notice) {
       notice.hidden = false;

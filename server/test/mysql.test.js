@@ -172,6 +172,13 @@ test('mysql: picture-book library seeds once, serves compatible payloads and per
       Authorization: `Bearer ${readerLogin.body.token}`,
     };
 
+    // Session tokens are persisted only as sha256 digests in MySQL.
+    const [[readerRow]] = await store.pool.query(
+      "SELECT token, tokens FROM users WHERE username = 'reader'",
+    );
+    assert.ok(readerRow.token.startsWith('sha256:'));
+    assert.ok(!String(readerRow.tokens).includes(readerLogin.body.token));
+
     // Listing keeps the legacy payload shape.
     const list = await jsonFetch(`${base}/api/resources/stories?level=A2&limit=5&offset=0`);
     assert.equal(list.status, 200);

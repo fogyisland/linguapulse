@@ -52,7 +52,7 @@ function renderWordListCard(list) {
       (list.targetWords ? '<span>课标口径 <strong>' + formatWordCount(list.targetWords) + '</strong></span>' : '') +
     '</div>' +
     '<div class="wordlist-card-actions">' +
-      '<button type="button" class="btn-primary btn-sm" onclick="openWordList(\'' + wordListAttr(list.id) + '\')">浏览词表</button>' +
+      '<button type="button" class="btn-primary btn-sm" data-lp-click="openWordList" data-lp-args="' + lpJsonArgs([list.id]) + '">浏览词表</button>' +
       '<span class="small muted">' + esc(repo) + (license ? ' · ' + esc(license) : '') + '</span>' +
     '</div>' +
   '</article>';
@@ -125,13 +125,13 @@ function renderWordListLetters(list) {
     return;
   }
   const chips = ['<button type="button" class="wordlist-letter' +
-    (wordListState.letter ? '' : ' is-active') + '" data-letter="" onclick="filterWordListLetter(\'\')">全部</button>'];
+    (wordListState.letter ? '' : ' is-active') + '" data-letter="" data-lp-click="filterWordListLetter" data-lp-args="[&quot;&quot;]">全部</button>'];
   for (const item of letters) {
     const letter = String(item && item.letter ? item.letter : '');
     if (!letter) continue;
     chips.push('<button type="button" class="wordlist-letter' +
       (wordListState.letter === letter ? ' is-active' : '') +
-      '" data-letter="' + esc(letter) + '" onclick="filterWordListLetter(\'' + attrJsArg(letter) + '\')">' +
+      '" data-letter="' + esc(letter) + '" data-lp-click="filterWordListLetter" data-lp-args="' + lpJsonArgs([letter]) + '">' +
       esc(letter.toUpperCase()) + '<span>' + formatWordCount(item.count) + '</span></button>');
   }
   container.innerHTML = chips.join('');
@@ -174,7 +174,7 @@ function renderWordListEntry(entry) {
         '<h4>' + esc(entry.word) + '</h4>' +
         wordListPhoneticHtml(entry) +
       '</div>' +
-      '<button type="button" class="btn-ghost btn-sm" title="朗读单词" onclick="speakWord(\'' + wordListAttr(entry.word) + '\')">' +
+      '<button type="button" class="btn-ghost btn-sm" title="朗读单词" data-lp-click="speakWord" data-lp-args="' + lpJsonArgs([entry.word]) + '">' +
         lpIcon('speaker', 14) + ' 发音</button>' +
     '</div>' +
     '<ul class="wordlist-senses">' + senses + '</ul>' +
@@ -254,7 +254,7 @@ async function loadWordListEntries() {
       container.innerHTML = '<div class="card wordlist-empty"><div class="empty-state" role="alert">' +
         '<div class="wordlist-empty-title">词条加载失败</div>' +
         '<div class="small muted">' + esc(err && err.message ? err.message : '请稍后重试') + '</div>' +
-        '<button type="button" class="btn-outline btn-sm" onclick="loadWordListEntries()">重试</button>' +
+        '<button type="button" class="btn-outline btn-sm" data-lp-click="loadWordListEntries">重试</button>' +
       '</div></div>';
     }
   } finally {

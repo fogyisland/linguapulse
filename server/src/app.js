@@ -47,6 +47,7 @@ import {
 import {
   validatePassword,
   isTokenExpired,
+  dummyPasswordCheck,
   LoginRateLimiter,
   LOGIN_MAX_FAILURES,
   LOGIN_IP_MAX_FAILURES,
@@ -118,6 +119,14 @@ export function createApp(initialStore, options = {}) {
     new LoginRateLimiter({
       maxFailures: registerIpMax,
       ipMaxFailures: registerIpMax,
+      windowMs: 15 * 60 * 1000,
+    });
+  const speakingIpMax = Number(process.env.SPEAKING_RATE_LIMIT_MAX || 60);
+  const speakingLimiter =
+    options.speakingLimiter ||
+    new LoginRateLimiter({
+      maxFailures: speakingIpMax,
+      ipMaxFailures: speakingIpMax,
       windowMs: 15 * 60 * 1000,
     });
   const storeRef = { current: initialStore };
@@ -548,6 +557,20 @@ export function createApp(initialStore, options = {}) {
       }
 
       if (req.method === 'POST' && pathName === '/api/assess/speaking') {
+        const speakingIpKey = `speak_ip:${getClientIp(req)}`;
+        const speakingLimit = speakingLimiter.check([
+          { key: speakingIpKey, max: speakingLimiter.ipMaxFailures || speakingIpMax },
+        ]);
+        if (!speakingLimit.allowed) {
+          res.setHeader('Retry-After', String(speakingLimit.retryAfterSeconds));
+          return sendJson(res, 429, {
+            error: `口语评测请求过于频繁，请 ${speakingLimit.retryAfterSeconds} 秒后再试`,
+            retryAfterSeconds: speakingLimit.retryAfterSeconds,
+          });
+        }
+        speakingLimiter.recordFailure([
+          { key: speakingIpKey, max: speakingLimiter.ipMaxFailures || speakingIpMax },
+        ]);
         const body = await readJsonBody(req);
         const referenceText = String(body.referenceText || '').trim();
         const spokenText = String(body.spokenText || '').trim();
@@ -736,7 +759,12 @@ export function createApp(initialStore, options = {}) {
           });
         }
         const user = await store.findUserByUsername(username);
-        if (!user || !store.verifyPassword(user, password)) {
+        // Unknown usernames still pay for one scrypt derivation so response
+        // timing does not reveal whether an account exists.
+        const passwordOk = user
+          ? store.verifyPassword(user, password)
+          : dummyPasswordCheck(password);
+        if (!user || !passwordOk) {
           loginLimiter.recordFailure(entries);
           await recordAuthLog(store, req, {
             userId: user?.id || null,
@@ -789,6 +817,24 @@ export function createApp(initialStore, options = {}) {
       const authUser = await authenticate(req, store);
       if (!authUser) {
         return sendJson(res, 401, { error: '未登录或登录令牌无效' });
+      }
+
+      // Explicit sign-out: revoke only the presented token so other devices
+      // stay signed in. A copied token stops working immediately.
+      if (req.method === 'POST' && pathName === '/api/auth/logout') {
+        const header = String(req.headers.authorization || '');
+        const presented = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+        if (presented && typeof store.revokeToken === 'function') {
+          await store.revokeToken(authUser.id, presented);
+        }
+        await recordAuthLog(store, req, {
+          userId: authUser.id,
+          username: authUser.username,
+          event: 'logout',
+          status: 'success',
+          detail: '退出登录，已吊销当前令牌',
+        });
+        return sendJson(res, 200, { ok: true });
       }
 
       if (req.method === 'POST' && pathName === '/api/sync/upload') {
@@ -2308,10 +2354,17 @@ export function startServer({
   init = null,
   loginLimiter = null,
   registerLimiter = null,
+  speakingLimiter = null,
   speechFetch = null,
 }) {
   const server = http.createServer(
-    createApp(store, { init, loginLimiter, registerLimiter, speechFetch }),
+    createApp(store, {
+      init,
+      loginLimiter,
+      registerLimiter,
+      speakingLimiter,
+      speechFetch,
+    }),
   );
   return new Promise((resolve) => {
     server.listen(port, host, () => resolve(server));
@@ -2323,8 +2376,9 @@ function sendHtmlBundle(req, res, bundle) {
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'SAMEORIGIN',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Strict-Transport-Security': 'max-age=31536000',
     'Content-Security-Policy':
-      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
     'Vary': 'Accept-Encoding',
     'ETag': bundle.etag,
     'Cache-Control': 'no-cache',
@@ -2372,6 +2426,7 @@ function sendPortalAsset(req, res, asset) {
   const headers = {
     'Content-Type': asset.contentType,
     'X-Content-Type-Options': 'nosniff',
+    'Strict-Transport-Security': 'max-age=31536000',
     'Vary': 'Accept-Encoding',
     'ETag': asset.bundle.etag,
     'Cache-Control': 'public, max-age=31536000, immutable',

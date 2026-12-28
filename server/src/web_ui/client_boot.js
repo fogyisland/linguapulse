@@ -6,6 +6,7 @@
    ========================================================================== */
 'use strict';
 
+installDelegatedActions();
 applyTheme();
 dicWave = new Wave($id('dicWave'), 56);
 spkWave = new Wave($id('spkWave'), 56);

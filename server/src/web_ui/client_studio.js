@@ -261,7 +261,7 @@ function accuracyOf(ops, expectedCount) {
 }
 
 function opsToChips(ops) {
-  const audioAttr = (word) => ' onclick="speakWord(\'' + attrJsArg(word) + '\')" title="点击听发音"';
+  const audioAttr = (word) => ' data-lp-click="speakWord" data-lp-args="' + lpJsonArgs([word]) + '" title="点击听发音"';
   return ops.map((o) => {
     if (o.t === 'match') return '<span class="chip chip-ok chip-audio"' + audioAttr(o.w) + '>' + esc(o.w) + '</span>';
     if (o.t === 'miss') return '<span class="chip chip-bad chip-audio"' + audioAttr(o.w) + ' title="漏听 · 点击听发音">' + esc(o.w) + '</span>';
@@ -536,7 +536,7 @@ function showPhonemes(idx) {
   const w = (a.words || [])[selectedWordIdx];
   if (!w) { panel.innerHTML = ''; return; }
   panel.innerHTML = '<div class="row between"><div><strong>' + esc(w.word) + '</strong> <span class="muted small">' + Math.round(w.accuracyScore) + ' 分</span></div>' +
-    '<button type="button" class="btn-outline btn-sm" onclick="speakWord(\'' + attrJsArg(w.word) + '\')">' + lpIcon('speaker', 14) + ' 听标准发音</button></div>' +
+    '<button type="button" class="btn-outline btn-sm" data-lp-click="speakWord" data-lp-args="' + lpJsonArgs([w.word]) + '">' + lpIcon('speaker', 14) + ' 听标准发音</button></div>' +
     '<div class="diff-wrap" style="margin-top:8px;">' +
     (w.phonemes || []).map((p) => '<span class="chip ' + scoreChip(p.accuracyScore) + '" style="font-family:ui-monospace,monospace;">' + esc(p.symbol) + ' ' + Math.round(p.accuracyScore) + '</span>').join('') +
     '</div>' +
@@ -550,7 +550,7 @@ function renderSpeakingReport(a) {
   const bars = [['准确度', a.accuracyScore], ['流利度', a.fluencyScore], ['完整度', a.completenessScore], ['韵律语调', a.prosodyScore]]
     .map(([lbl, v]) => barRow(lbl, v, 64)).join('');
   const chips = words.map((w, i) =>
-    '<span class="chip chip-click ' + scoreChip(w.accuracyScore) + ' word-chip" onclick="showPhonemes(' + i + ')" title="点击查看音素">' +
+    '<span class="chip chip-click ' + scoreChip(w.accuracyScore) + ' word-chip" data-lp-click="showPhonemes" data-lp-args="' + lpJsonArgs([i]) + '" title="点击查看音素">' +
     esc(w.word) + ' <span class="muted" style="font-weight:600;">' + Math.round(w.accuracyScore) + '</span></span>').join('');
   $id('spkReport').innerHTML =
     '<div class="row" style="gap:16px; align-items:center; margin-bottom:14px;">' +
@@ -649,9 +649,7 @@ function toggleDicScramble() {
         (w, idx) =>
           '<button type="button" class="scramble-chip" data-idx="' +
           idx +
-          '" onclick="appendScrambleWord(this, \'' +
-          attrJsArg(w) +
-          '\')">' +
+          '" data-lp-click="appendScrambleWord" data-lp-this data-lp-args="' + lpJsonArgs([w]) + '">' +
           esc(w) +
           '</button>',
       )
@@ -756,10 +754,8 @@ function renderWordbook() {
           '<div><strong>' + esc(item.word) + '</strong>' +
             '<span class="small muted"> · 错 ' + (item.mistakes || 1) + ' 次</span></div>' +
           '<div class="row au-gap-8">' +
-            '<button type="button" class="btn-ghost btn-sm" onclick="speakWordbookEntry(\'' +
-              attrJsArg(item.word) + '\')">朗读</button>' +
-            '<button type="button" class="btn-outline btn-sm" onclick="removeWordbookItem(\'' +
-              attrJsArg(item.word) + '\')">已掌握</button>' +
+            '<button type="button" class="btn-ghost btn-sm" data-lp-click="speakWordbookEntry" data-lp-args="' + lpJsonArgs([item.word]) + '">朗读</button>' +
+            '<button type="button" class="btn-outline btn-sm" data-lp-click="removeWordbookItem" data-lp-args="' + lpJsonArgs([item.word]) + '">已掌握</button>' +
           '</div>' +
         '</div>',
     )
