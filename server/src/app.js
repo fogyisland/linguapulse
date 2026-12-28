@@ -56,6 +56,16 @@ import {
   queryWordList,
   wordListCatalog,
 } from './word_lists.js';
+import {
+  MAX_DONATION_QR_BYTES,
+  aboutView,
+  deleteDonationQr,
+  donationDir,
+  donationQrStatus,
+  normalizeDonationPatch,
+  readDonationSettings,
+  saveDonationQr,
+} from './about.js';
 import { getLandingBundle, getPortalAsset, matchPortalRoute } from './web_page.js';
 import { getInitBundle } from './init_page.js';
 import { getContentManifest } from './resources/content_manifest.js';
@@ -294,6 +304,13 @@ export function createApp(initialStore, options = {}) {
         const entry = getWordListEntry(listId, word);
         if (!entry) return sendJson(res, 404, { error: '单词不存在' });
         return sendJson(res, 200, { entry });
+      }
+
+      // Public "about project" payload: how the system is built, who maintains
+      // it and the (optional) donation block.
+      if (req.method === 'GET' && pathName === '/api/about') {
+        const settings = await store.getSiteSettings();
+        return sendJson(res, 200, aboutView(settings || {}));
       }
 
       if (req.method === 'GET' && pathName === '/api/resources/overview') {
@@ -1030,9 +1047,13 @@ export function createApp(initialStore, options = {}) {
         if (pathName === '/api/admin/site') {
           if (req.method === 'GET') {
             const settings = await store.getSiteSettings();
+            const donation = readDonationSettings(settings);
             return sendJson(res, 200, {
               site: await resolvePublicSiteInfo(store, init),
               policy: await resolveSitePolicy(store),
+              donation,
+              donationQr: donationQrStatus(donation),
+              donationLimits: { maxQrBytes: MAX_DONATION_QR_BYTES },
               storageType: store.storageType || 'json',
               updatedAt: settings?.updatedAt || null,
             });
@@ -1114,6 +1135,99 @@ export function createApp(initialStore, options = {}) {
               policy: await resolveSitePolicy(store),
             });
           }
+        }
+
+        // ---------------- Admin: donation block (about page) ----------------
+        if (pathName === '/api/admin/donation') {
+          if (req.method === 'GET') {
+            const settings = (await store.getSiteSettings()) || {};
+            const donation = readDonationSettings(settings);
+            return sendJson(res, 200, {
+              donation,
+              qr: donationQrStatus(donation),
+              limits: { maxQrBytes: MAX_DONATION_QR_BYTES },
+              storageType: store.storageType || 'json',
+            });
+          }
+          if (req.method === 'PUT') {
+            const body = await readJsonBody(req);
+            const patch = body && typeof body === 'object' ? body.donation ?? body : {};
+            const normalized = normalizeDonationPatch(patch);
+            if (!normalized.ok) return sendJson(res, 400, { error: normalized.error });
+            const existing = (await store.getSiteSettings()) || {};
+            const current = readDonationSettings(existing);
+            const next = {
+              ...current,
+              ...normalized.donation,
+              updatedAt: new Date().toISOString(),
+            };
+            await store.saveSiteSettings({ donation: next });
+            await recordAdminAudit(
+              store,
+              authUser,
+              'donation.update',
+              'donation',
+              'donation',
+              Object.entries(normalized.donation)
+                .map(([key, value]) => `${key}=${value === '' ? 'cleared' : 'updated'}`)
+                .join('; '),
+            );
+            return sendJson(res, 200, { ok: true, donation: next });
+          }
+        }
+
+        // Upload the WeChat donation QR code (raw image body, ≤1 MB).
+        if (req.method === 'POST' && pathName === '/api/admin/donation/qr') {
+          let buffer;
+          try {
+            buffer = await readRawBody(req, MAX_DONATION_QR_BYTES);
+          } catch (error) {
+            const status = Number(error?.statusCode) || 400;
+            return sendJson(res, status, { error: error?.message || '收款码上传失败' });
+          }
+          const stored = saveDonationQr(buffer);
+          if (!stored.ok) return sendJson(res, 400, { error: stored.error });
+          const existing = (await store.getSiteSettings()) || {};
+          const current = readDonationSettings(existing);
+          const next = {
+            ...current,
+            qrUrl: stored.url,
+            qrUpdatedAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          };
+          await store.saveSiteSettings({ donation: next });
+          await recordAdminAudit(
+            store,
+            authUser,
+            'donation.qr_upload',
+            'donation',
+            'qr',
+            `${stored.fileName}, ${stored.bytes} bytes`,
+          );
+          return sendJson(res, 200, { ok: true, donation: next, qr: donationQrStatus(next) });
+        }
+
+        // Remove the stored donation QR code image.
+        if (req.method === 'DELETE' && pathName === '/api/admin/donation/qr') {
+          const removed = deleteDonationQr();
+          const existing = (await store.getSiteSettings()) || {};
+          const current = readDonationSettings(existing);
+          const next = {
+            ...current,
+            qrUrl: '',
+            qrUpdatedAt: '',
+            updatedAt: new Date().toISOString(),
+          };
+          await store.saveSiteSettings({ donation: next });
+          await recordAdminAudit(
+            store,
+            authUser,
+            'donation.qr_remove',
+            'donation',
+            'qr',
+            removed.removed ? 'removed' : 'noop',
+          );
+          return sendJson(res, 200, { ok: true, donation: next });
         }
 
         // ---------------- Admin: speech assessment runtime settings ----------------
@@ -2301,6 +2415,16 @@ function resolveAssetPath(pathName) {
     console.error('[assets] Invalid path encoding:', error?.message || error);
     return { invalid: true, resolved: '' };
   }
+  // The donation QR code lives in its own configurable directory (DONATION_DIR)
+  // but is still published under /assets/donation/.
+  if (relative.startsWith('donation/')) {
+    const donationRoot = donationDir();
+    const resolved = path.resolve(donationRoot, relative.slice('donation/'.length));
+    if (!resolved.startsWith(donationRoot + path.sep)) {
+      return { forbidden: true, resolved: '' };
+    }
+    return { resolved };
+  }
   const resolved = path.resolve(assetsRoot, relative);
   if (!resolved.startsWith(assetsRoot + path.sep) && resolved !== assetsRoot) {
     return { forbidden: true, resolved: '' };
@@ -3205,6 +3329,43 @@ function readJsonBody(req) {
       }
     });
     req.on('error', reject);
+  });
+}
+
+/**
+ * Reads a raw request body (binary upload) with a hard size cap.
+ *
+ * @param {import('node:http').IncomingMessage} req
+ * @param {number} maxBytes
+ * @returns {Promise<Buffer>}
+ */
+function readRawBody(req, maxBytes) {
+  const limit = Math.max(1, Number(maxBytes) || 1024 * 1024);
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    let settled = false;
+    req.on('data', (chunk) => {
+      if (settled) return;
+      size += chunk.length;
+      if (size > limit) {
+        settled = true;
+        reject(Object.assign(new Error(`文件超过 ${Math.floor(limit / 1024)} KB 上限`), { statusCode: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (settled) return;
+      settled = true;
+      resolve(Buffer.concat(chunks));
+    });
+    req.on('error', (error) => {
+      if (settled) return;
+      settled = true;
+      reject(Object.assign(new Error(error?.message || '读取请求体失败'), { statusCode: 400 }));
+    });
   });
 }
 

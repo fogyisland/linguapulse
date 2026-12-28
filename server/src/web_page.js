@@ -6,7 +6,7 @@ import zlib from 'node:zlib';
  * Renders the full-featured LinguaPulse English Learning Web Portal
  * served on one independent URL per workspace:
  *   / (overview)  /daily  /curriculum  /vocabulary  /wordlists  /stories
- *   /dictation /speaking /profile  /account  /download  /admin
+ *   /dictation /speaking /profile  /account  /download  /admin  /about
  *   /login (standalone sign-in / registration page)
  *
  * The overview is the default home page served at `/`; the legacy `/overview`
@@ -34,6 +34,7 @@ const PORTAL_TABS = [
   'account',
   'download',
   'admin',
+  'about',
 ];
 
 // Routes that are served by the portal shell but are not workspace tabs
@@ -54,6 +55,7 @@ const PORTAL_TITLES = {
   profile: '学习档案 · LinguaPulse',
   account: '个人中心 · LinguaPulse',
   download: '客户端下载 · LinguaPulse',
+  about: '关于项目 · LinguaPulse',
   admin: '管理后台 · LinguaPulse',
   login: '登录 · LinguaPulse',
 };
@@ -110,6 +112,7 @@ function loadAssets() {
     accountScript: read('client_account.js'),
     downloadScript: read('client_download.js'),
     wordListScript: read('client_word_lists.js'),
+    aboutScript: read('client_about.js'),
     adminCoreScript: read('client_admin_core.js'),
     adminOverviewScript: read('client_admin_overview.js'),
     adminUsersScript: read('client_admin_users.js'),
@@ -130,10 +133,11 @@ function loadAssets() {
  * CSS and the JS modules (which share top-level `const`/`let` bindings, so
  * they stay concatenated in one file) are emitted once under
  * `/portal-assets/app-<content-hash>.*`. The download catalogue lives in
- * `client_download.js` and the 初高中词表 workspace in `client_word_lists.js`;
- * the admin console is split across `client_admin_*.js` modules
- * (shell/helpers, overview, users, tracking, ops, content/site, releases,
- * speech, system) that are concatenated after `client_account.js`.
+ * `client_download.js`, the 初高中词表 workspace in `client_word_lists.js` and
+ * the about/donation page in `client_about.js`; the admin console is split
+ * across `client_admin_*.js` modules (shell/helpers, overview, users,
+ * tracking, ops, content/site, releases, speech, system) that are
+ * concatenated after `client_account.js`.
  * The hash changes whenever any source file changes, which lets browsers
  * cache the assets for a year while every workspace page (HTML) stays
  * `no-cache` with an ETag.
@@ -149,6 +153,7 @@ export function getPortalAssets() {
     assets.accountScript,
     assets.downloadScript,
     assets.wordListScript,
+    assets.aboutScript,
     assets.adminCoreScript,
     assets.adminOverviewScript,
     assets.adminUsersScript,
@@ -213,6 +218,13 @@ export function renderLandingHtml(route = 'overview') {
   const { body } = loadAssets();
   const portalAssets = getPortalAssets();
   const title = PORTAL_TITLES[tab] || PORTAL_TITLES.overview;
+  // Mark the requested workspace so it is visible on the very first paint
+  // (before the client bootstrap takes over). `applyTabView()` keeps the
+  // marker in sync, so no route list has to be maintained in the stylesheet.
+  const markedBody = body.replace(
+    `<section id="tab-${tab}" class="tab-panel"`,
+    `<section id="tab-${tab}" class="tab-panel is-route"`,
+  );
   return `<!DOCTYPE html>
 <html lang="zh-CN" data-route="${tab}">
 <head>
@@ -227,7 +239,7 @@ export function renderLandingHtml(route = 'overview') {
   <link rel="stylesheet" href="${portalAssets.cssPath}" />
 </head>
 <body data-tab="${tab}">
-${body}
+${markedBody}
 <script src="${portalAssets.jsPath}" defer></script>
 </body>
 </html>`;

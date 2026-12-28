@@ -4,7 +4,7 @@
    State, utilities, theme, toasts, API layer, curriculum, auth, profile.
    ========================================================================== */
 const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1'];
-const TAB_ORDER = ['overview', 'daily', 'curriculum', 'vocabulary', 'wordlists', 'stories', 'dictation', 'speaking', 'profile', 'account', 'download', 'admin'];
+const TAB_ORDER = ['overview', 'daily', 'curriculum', 'vocabulary', 'wordlists', 'stories', 'dictation', 'speaking', 'profile', 'account', 'download', 'about', 'admin'];
 // The curriculum library reveals lessons progressively: only the first batch
 // renders on entry, and a "继续展开" control unveils further batches so the page
 // never opens as one very long list.
@@ -353,6 +353,7 @@ const TAB_TITLES = {
   profile: '学习档案',
   account: '个人中心',
   download: '客户端下载',
+  about: '关于项目',
   admin: '管理后台',
   login: '登录',
 };
@@ -502,7 +503,13 @@ function applyTabView(name) {
   document.querySelectorAll('.brand[data-home]').forEach((home) => {
     if (name === 'overview') home.setAttribute('aria-current', 'page'); else home.removeAttribute('aria-current');
   });
-  document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + name));
+  document.querySelectorAll('.tab-panel').forEach((p) => {
+    const on = p.id === 'tab-' + name;
+    p.classList.toggle('active', on);
+    // `is-route` mirrors the server-rendered first paint marker so the visible
+    // panel never depends on a hard-coded route list in the stylesheet.
+    p.classList.toggle('is-route', on);
+  });
   document.querySelectorAll('.nav-tab, .bottom-tab').forEach((b) => {
     const on = b.dataset.tab === name;
     b.classList.toggle('active', on);
@@ -608,6 +615,7 @@ function switchTab(name, btnEl, options = {}) {
   }
   if (tab === 'account') loadAccount();
   if (tab === 'download' && typeof loadDownloadPage === 'function') loadDownloadPage();
+  if (tab === 'about' && typeof loadAboutPage === 'function') loadAboutPage();
   if (tab === 'admin') loadAdminConsole();
   if (tab === 'login') enterAuthPage({ fresh: previousTab !== 'login' });
 }

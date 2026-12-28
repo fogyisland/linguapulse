@@ -186,6 +186,9 @@ async function loadAdminSiteSection() {
     const data = await api('/api/admin/site', { signal: controller ? controller.signal : undefined });
     st.info = data.site || {};
     st.policy = data.policy || {};
+    st.donation = data.donation || st.donation || {};
+    st.donationQr = data.donationQr || st.donationQr || { available: false, url: '', bytes: 0 };
+    st.donationLimits = data.donationLimits || st.donationLimits || { maxQrBytes: 1048576 };
     st.storageType = data.storageType || 'json';
     st.updatedAt = data.updatedAt || null;
     renderAdminSiteSection();
@@ -256,6 +259,47 @@ function adminSitePolicyPanelHtml(st, policy, allowRegistration, maintenanceMode
   '</div>';
 }
 
+function adminDonationPanelHtml(st, donation, donationQr) {
+  const info = donation || {};
+  const qr = donationQr || {};
+  const limitKb = Math.floor((Number(st.donationLimits && st.donationLimits.maxQrBytes) || 1048576) / 1024);
+  const preview = qr.available && qr.url
+    ? '<img class="admin-donation-preview" src="' + esc(qr.url) + '" alt="当前收款码" />'
+    : '<div class="admin-donation-preview is-empty">未配置收款码</div>';
+  return '<div class="card admin-panel">' +
+    '<h3 class="admin-panel-title">关于页与捐赠设置</h3>' +
+    '<p class="small muted au-note">门户「关于项目」页面展示项目构造方式、作者与联系方式；这里的开关与文案决定是否向访客展示微信收款码。收款码图片保存在服务端 assets/donation 目录（单张不超过 ' + limitKb + ' KB，仅支持 PNG / JPEG / WebP），上传后立即生效。</p>' +
+    '<form class="admin-form" data-admin-submit="saveAdminDonation">' +
+      '<div class="admin-form-grid">' +
+        '<label class="row admin-policy-toggle" for="adminDonationEnabled">' +
+          '<input id="adminDonationEnabled" type="checkbox"' + (info.enabled ? ' checked' : '') + ' />' +
+          '<span>在关于页展示捐助入口</span></label>' +
+        '<label class="form-row" for="adminDonationWechatId"><span>微信号（可留空）</span>' +
+          '<input id="adminDonationWechatId" type="text" maxlength="60" placeholder="用于不便扫码时联系" value="' + esc(info.wechatId || '') + '" /></label>' +
+      '</div>' +
+      '<label class="form-row" for="adminDonationNote"><span>捐助说明（最多 300 字）</span>' +
+        '<textarea id="adminDonationNote" rows="3" maxlength="300">' + esc(info.note || '') + '</textarea></label>' +
+      '<div class="admin-donation-row">' +
+        '<div class="admin-donation-qr">' + preview +
+          '<span class="small muted">' + (qr.available ? '当前收款码（' + Math.max(1, Math.round((Number(qr.bytes) || 0) / 1024)) + ' KB）' : '尚未上传收款码') + '</span>' +
+        '</div>' +
+        '<div class="admin-donation-controls">' +
+          '<input id="adminDonationQrFile" type="file" accept="image/png,image/jpeg,image/webp" class="admin-file-input" aria-label="选择微信收款码图片" />' +
+          '<div class="row au-gap-8">' +
+            '<button type="button" class="btn-outline btn-sm" id="adminDonationQrUploadBtn" data-admin-action="uploadAdminDonationQr">上传收款码</button>' +
+            '<button type="button" class="btn-ghost btn-sm" id="adminDonationQrRemoveBtn" data-admin-action="removeAdminDonationQr"' + (qr.available ? '' : ' disabled') + '>移除收款码</button>' +
+          '</div>' +
+          '<div class="admin-progress" id="adminDonationProgress" hidden><div class="admin-progress-bar" id="adminDonationBar"></div></div>' +
+          '<span class="small muted" id="adminDonationUploadStatus"></span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="row au-end au-mt-10">' +
+        '<button type="submit" class="btn-primary btn-sm" id="adminDonationSaveBtn">保存关于页配置</button>' +
+      '</div>' +
+    '</form>' +
+  '</div>';
+}
+
 function renderAdminSiteSection() {
   const box = $id('adminContent');
   if (!box) return;
@@ -265,7 +309,126 @@ function renderAdminSiteSection() {
   const allowRegistration = policy.allowRegistration !== false;
   const maintenanceMode = Boolean(policy.maintenanceMode);
   box.innerHTML = adminSiteIdentityPanelHtml(st, site) +
-    adminSitePolicyPanelHtml(st, policy, allowRegistration, maintenanceMode);
+    adminSitePolicyPanelHtml(st, policy, allowRegistration, maintenanceMode) +
+    adminDonationPanelHtml(st, st.donation || {}, st.donationQr || {});
+}
+
+/** Saves the about-page donation settings. */
+async function saveAdminDonation() {
+  const enabled = $id('adminDonationEnabled') ? $id('adminDonationEnabled').checked : false;
+  const wechatId = ($id('adminDonationWechatId') ? $id('adminDonationWechatId').value : '').trim();
+  const note = ($id('adminDonationNote') ? $id('adminDonationNote').value : '').trim();
+  if (wechatId.length > 60) { toast('微信号最多 60 个字符', 'warn'); return; }
+  if (note.length > 300) { toast('捐助说明最多 300 个字符', 'warn'); return; }
+  const btn = $id('adminDonationSaveBtn');
+  setLoading(btn, true);
+  try {
+    const data = await api('/api/admin/donation', {
+      method: 'PUT',
+      body: { donation: { enabled, wechatId, note } },
+    });
+    adminState.site.donation = data.donation || adminState.site.donation;
+    toast('关于页配置已保存', 'ok');
+    await loadPublicSiteInfo();
+    renderAdminSiteSection();
+  } catch (err) {
+    toast('保存失败：' + err.message, 'err');
+  } finally {
+    setLoading(btn, false);
+  }
+}
+
+/** Uploads the WeChat donation QR code with progress feedback. */
+async function uploadAdminDonationQr() {
+  const fileEl = $id('adminDonationQrFile');
+  const file = fileEl && fileEl.files && fileEl.files[0] ? fileEl.files[0] : null;
+  if (!file) { toast('请先选择收款码图片', 'warn'); return; }
+  const limit = Number(adminState.site.donationLimits && adminState.site.donationLimits.maxQrBytes) || 1048576;
+  if (file.size <= 0) { toast('收款码文件不能为空', 'warn'); return; }
+  if (file.size > limit) {
+    toast('收款码不能超过 ' + Math.floor(limit / 1024) + ' KB', 'warn');
+    return;
+  }
+  const btn = $id('adminDonationQrUploadBtn');
+  const progress = $id('adminDonationProgress');
+  const bar = $id('adminDonationBar');
+  const status = $id('adminDonationUploadStatus');
+  setLoading(btn, true);
+  if (progress) progress.hidden = false;
+  if (bar) bar.style.width = '0%';
+  if (status) status.textContent = '正在上传收款码…';
+  try {
+    const data = await adminUploadDonationQrFile(file, function (percent) {
+      if (bar) bar.style.width = percent + '%';
+      if (status) status.textContent = '正在上传… ' + percent + '%';
+    });
+    adminState.site.donation = data.donation || adminState.site.donation;
+    adminState.site.donationQr = data.qr || adminState.site.donationQr;
+    if (bar) bar.style.width = '100%';
+    if (status) status.textContent = '上传完成';
+    toast('收款码已更新', 'ok');
+    renderAdminSiteSection();
+  } catch (err) {
+    toast('上传失败：' + (err && err.message ? err.message : '未知错误'), 'err');
+  } finally {
+    setLoading(btn, false);
+    if (progress && document.body.contains(progress)) progress.hidden = true;
+  }
+}
+
+/** Removes the stored donation QR code. */
+async function removeAdminDonationQr() {
+  const confirmed = await lpConfirm('确定要移除当前收款码吗？移除后关于页将不再展示捐助二维码。', { okText: '移除' });
+  if (!confirmed) return;
+  const btn = $id('adminDonationQrRemoveBtn');
+  setLoading(btn, true);
+  try {
+    const data = await api('/api/admin/donation/qr', { method: 'DELETE' });
+    adminState.site.donation = data.donation || adminState.site.donation;
+    adminState.site.donationQr = { available: false, url: '', bytes: 0 };
+    toast('收款码已移除', 'ok');
+    renderAdminSiteSection();
+  } catch (err) {
+    toast('移除失败：' + err.message, 'err');
+  } finally {
+    setLoading(btn, false);
+  }
+}
+
+/** Wraps the QR upload in XHR with progress, bearer auth and error parsing. */
+function adminUploadDonationQrFile(file, onProgress) {
+  return new Promise(function (resolve, reject) {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/admin/donation/qr', true);
+    xhr.setRequestHeader('Authorization', 'Bearer ' + state.token);
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    xhr.upload.onprogress = function (event) {
+      if (event.lengthComputable && typeof onProgress === 'function') {
+        onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+      }
+    };
+    xhr.onerror = function () { reject(new Error('网络错误或上传被中断')); };
+    xhr.onabort = function () { reject(new Error('上传已取消')); };
+    xhr.onload = function () {
+      let data = {};
+      try {
+        data = JSON.parse(xhr.responseText || '{}');
+      } catch (err) {
+        console.warn('Failed to parse donation QR response:', err);
+      }
+      if (xhr.status === 401) {
+        handleInvalidToken();
+        reject(new Error('登录令牌已失效，请重新登录'));
+        return;
+      }
+      if (xhr.status < 200 || xhr.status >= 300) {
+        reject(new Error(data && data.error ? data.error : '上传失败 (HTTP ' + xhr.status + ')'));
+        return;
+      }
+      resolve(data);
+    };
+    xhr.send(file);
+  });
 }
 
 async function saveAdminSite() {

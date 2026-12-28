@@ -76,7 +76,7 @@ console.log('currentRate references:', (html.match(/currentRate/g) || []).length
 // dropdown; the mobile bottom nav intentionally mirrors a subset.
 const tabOrder = script.match(/const TAB_ORDER = \[(.*?)\];/)?.[1] || '';
 const order = [...tabOrder.matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
-if (order.length !== 12) {
+if (order.length !== 13) {
   console.error('TAB_ORDER could not be parsed from the client bundle (got ' + order.length + ' entries)');
   process.exit(1);
 }
@@ -115,6 +115,10 @@ const hasDirectTrainingTabs = ['dictation', 'speaking'].every((tab) =>
 const hasDirectDownloadTab = /<a class="nav-tab"[^>]*data-tab="download"[^>]*href="\/download"/.test(navTabsHtml);
 // The 初高中词表 catalogue is a public top-level destination as well.
 const hasDirectWordListTab = /<a class="nav-tab"[^>]*data-tab="wordlists"[^>]*href="\/wordlists"/.test(navTabsHtml);
+// The about page (project structure, author, donation) is public too.
+const hasDirectAboutTab = /<a class="nav-tab"[^>]*data-tab="about"[^>]*href="\/about"/.test(navTabsHtml);
+const hasAboutMenuEntry = /data-tab="about"[^>]*href="\/about"/.test(userMenuHtml);
+const hasAboutFooterLink = /href="\/about"/.test(html.slice(html.indexOf('class="site-footer"')));
 const hasLegacyMorePopover = /navMore|nav-more/.test(html);
 console.log('TAB_ORDER:', tabOrder);
 console.log('top nav tabs:', topTabs.join(', '), '| missing:', missingTabs.length ? missingTabs.join(', ') : 'none');
@@ -122,7 +126,15 @@ console.log('account menu tabs:', menuTabs.join(', '), '| missing:', missingMenu
 console.log('personal tabs in top nav:', leakedTabs.length ? leakedTabs.join(', ') : 'none');
 console.log('default home tab in desktop nav strip:', strayHomeTabs.length ? strayHomeTabs.join(', ') : 'none');
 console.log('bottom nav tabs:', bottomTabs.join(', '));
-console.log('direct training tabs:', hasDirectTrainingTabs, '| direct download tab:', hasDirectDownloadTab, '| direct word list tab:', hasDirectWordListTab, '| legacy more popover:', hasLegacyMorePopover);
+console.log(
+  'direct training tabs:', hasDirectTrainingTabs,
+  '| direct download tab:', hasDirectDownloadTab,
+  '| direct word list tab:', hasDirectWordListTab,
+  '| direct about tab:', hasDirectAboutTab,
+  '| about menu entry:', hasAboutMenuEntry,
+  '| about footer link:', hasAboutFooterLink,
+  '| legacy more popover:', hasLegacyMorePopover,
+);
 if (
   missingTabs.length ||
   leakedTabs.length ||
@@ -133,6 +145,9 @@ if (
   !hasDirectTrainingTabs ||
   !hasDirectDownloadTab ||
   !hasDirectWordListTab ||
+  !hasDirectAboutTab ||
+  !hasAboutMenuEntry ||
+  !hasAboutFooterLink ||
   hasLegacyMorePopover
 ) {
   console.error(
@@ -145,6 +160,9 @@ if (
       ' hasDirectTrainingTabs=' + hasDirectTrainingTabs +
       ' hasDirectDownloadTab=' + hasDirectDownloadTab +
       ' hasDirectWordListTab=' + hasDirectWordListTab +
+      ' hasDirectAboutTab=' + hasDirectAboutTab +
+      ' hasAboutMenuEntry=' + hasAboutMenuEntry +
+      ' hasAboutFooterLink=' + hasAboutFooterLink +
       ' hasLegacyMorePopover=' + hasLegacyMorePopover,
   );
   process.exit(1);

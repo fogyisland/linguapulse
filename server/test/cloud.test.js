@@ -4351,3 +4351,116 @@ test('word lists: the portal serves the junior/senior catalogues with search, le
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('about page: public project metadata plus admin donation settings and QR upload', async () => {
+  const { dir, store } = createTempStore();
+  const donationDir = path.join(dir, 'donation');
+  const previousDonationDir = process.env.DONATION_DIR;
+  process.env.DONATION_DIR = donationDir;
+  const server = await startServer({ store, port: 0, host: '127.0.0.1' });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const reqJson = async (method, pathName, body, headers) => {
+    const res = await fetch(`${baseUrl}${pathName}`, {
+      method,
+      headers: body === undefined ? headers : { ...(headers || {}), 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const parsed = await res.json().catch(() => ({}));
+    return { status: res.status, body: parsed };
+  };
+  try {
+    const adminReg = await reqJson('POST', '/api/auth/register', {
+      username: 'aboutadmin',
+      password: 'AdminPass123',
+    });
+    assert.equal(adminReg.status, 201);
+    store.findUserByUsername('aboutadmin').role = 'admin';
+    store._save();
+    const adminLogin = await reqJson('POST', '/api/auth/login', {
+      username: 'aboutadmin',
+      password: 'AdminPass123',
+    });
+    assert.equal(adminLogin.status, 200);
+    const adminHeaders = { Authorization: `Bearer ${adminLogin.body.token}` };
+    const adminJsonHeaders = { 'Content-Type': 'application/json', Authorization: adminHeaders.Authorization };
+
+    // 1. The public payload documents the project, the author and the donation block.
+    const about = await reqJson('GET', '/api/about');
+    assert.equal(about.status, 200);
+    assert.equal(about.body.project.name, 'LinguaPulse');
+    assert.ok(about.body.project.architecture.length > 0, 'architecture is documented');
+    assert.ok(about.body.project.modules.length > 0, 'module map is documented');
+    assert.ok(about.body.project.quality.length > 0, 'quality gates are documented');
+    assert.equal(about.body.author.name, 'fogyisland');
+    assert.ok(about.body.author.email.includes('@'), 'author contact is exposed');
+    assert.equal(about.body.donation.enabled, false, 'donation stays hidden without a QR code');
+
+    // 2. Donation endpoints require an administrator.
+    assert.equal((await reqJson('GET', '/api/admin/donation')).status, 401);
+    const emptyDonation = await reqJson('GET', '/api/admin/donation', undefined, adminHeaders);
+    assert.equal(emptyDonation.status, 200);
+    assert.equal(emptyDonation.body.donation.enabled, true);
+    assert.equal(emptyDonation.body.qr.available, false);
+    assert.equal(emptyDonation.body.limits.maxQrBytes, 1048576);
+
+    // 3. The administrator can edit the donation copy.
+    const saved = await reqJson('PUT', '/api/admin/donation', {
+      donation: { enabled: true, wechatId: 'lingua-pulse', note: '感谢支持服务器与离线模型成本' },
+    }, adminJsonHeaders);
+    assert.equal(saved.status, 200);
+    assert.equal(saved.body.donation.wechatId, 'lingua-pulse');
+    const stored = (await store.getSiteSettings()).donation;
+    assert.equal(stored.wechatId, 'lingua-pulse');
+    assert.equal(stored.note, '感谢支持服务器与离线模型成本');
+
+    // 4. Uploading the QR code enables the donation block on the public page.
+    const pngBytes = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.alloc(64, 7),
+    ]);
+    const upload = await fetch(`${baseUrl}/api/admin/donation/qr`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', Authorization: adminHeaders.Authorization },
+      body: pngBytes,
+    });
+    assert.equal(upload.status, 200);
+    const uploadJson = await upload.json();
+    assert.equal(uploadJson.donation.qrUrl, '/assets/donation/wechat-qr.png');
+    assert.equal(uploadJson.qr.available, true);
+    assert.ok(fs.existsSync(path.join(donationDir, 'wechat-qr.png')), 'QR image is stored on disk');
+    const aboutAfter = await reqJson('GET', '/api/about');
+    assert.equal(aboutAfter.body.donation.enabled, true);
+    assert.equal(aboutAfter.body.donation.qrUrl, '/assets/donation/wechat-qr.png');
+    const asset = await fetch(`${baseUrl}/assets/donation/wechat-qr.png`);
+    assert.equal(asset.status, 200);
+    assert.equal(asset.headers.get('content-type'), 'image/png');
+
+    // 5. Invalid uploads are rejected and never overwrite the stored image.
+    const badUpload = await fetch(`${baseUrl}/api/admin/donation/qr`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', Authorization: adminHeaders.Authorization },
+      body: Buffer.from('not-an-image'),
+    });
+    assert.equal(badUpload.status, 400);
+    const afterBad = await reqJson('GET', '/api/admin/donation', undefined, adminHeaders);
+    assert.equal(afterBad.body.qr.available, true, 'the previous QR code survives a rejected upload');
+
+    // 6. Removing the QR code hides the donation block again.
+    const removed = await reqJson('DELETE', '/api/admin/donation/qr', undefined, adminHeaders);
+    assert.equal(removed.status, 200);
+    assert.equal(removed.body.donation.qrUrl, '');
+    assert.equal(fs.existsSync(path.join(donationDir, 'wechat-qr.png')), false, 'QR image is removed from disk');
+    const aboutFinal = await reqJson('GET', '/api/about');
+    assert.equal(aboutFinal.body.donation.enabled, false);
+
+    // 7. The donation changes are recorded in the admin audit log.
+    const audit = await reqJson('GET', '/api/admin/audit?action=donation.update', undefined, adminHeaders);
+    assert.equal(audit.status, 200);
+    assert.ok(audit.body.total >= 1, 'donation updates are audited');
+  } finally {
+    if (previousDonationDir === undefined) delete process.env.DONATION_DIR;
+    else process.env.DONATION_DIR = previousDonationDir;
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -37,6 +37,7 @@ server/                       Node.js 云端平台
     speech_assessment.js       分层口语评测（本地评分 / Azure 短音频 REST + 本地回退）
     client_releases.js         客户端安装包上传/校验/下载（siteSettings.releases + releases/）
     word_lists.js              初高中词表读取/检索（data/wordlists/*.json）
+    about.js                   关于项目元信息 + 微信捐赠配置与收款码存储
     tts_proxy.js               /v1/audio/speech 鉴权 + 限流 + 缓存 + Piper 降级
     edge_tts.js                内置 Edge TTS WebSocket 协议客户端
     edge_tts_drm.js            Sec-MS-GEC v2 令牌生成
@@ -274,6 +275,9 @@ cd server && npm start
 | GET | `/api/wordlists` | 公开词表目录：初中 / 高中两套词表的标题、词条数、首字母索引与来源许可 |
 | GET | `/api/wordlists/:id/entries` | 词表词条分页查询：`q`（英文或中文释义）、`letter`（首字母）、`page`、`pageSize` |
 | GET | `/api/wordlists/:id/entries/:word` | 单个词条详情（音标、词性释义、常用搭配、例句） |
+| GET | `/api/about` | 「关于项目」公开数据：项目构造方式、作者与联系方式、捐赠区块 |
+| GET / PUT | `/api/admin/donation` | 关于页捐赠配置（开关/微信号/说明/收款码地址）（需管理员） |
+| POST / DELETE | `/api/admin/donation/qr` | 上传 / 移除微信收款码图片（原始二进制，≤1 MB，仅 PNG/JPEG/WebP，需管理员） |
 | POST | `/api/learning/events` | 上报学习行为事件（绘本阅读/读完/词汇练习，需登录，幂等） |
 | GET | `/api/users/me/records` | 个人详细学习档案：内容聚合、趋势、技能维度、成就、建议与时间线 |
 | GET | `/api/admin/tracking` · `/api/admin/tracking/export` | 管理员跨用户学习追踪分析与 CSV 导出 |
@@ -311,6 +315,13 @@ cd server && npm start
 - **服务端实现**：`server/src/word_lists.js` 惰性加载并缓存目录，校验 id/文件名合法性，缺失或损坏的文件通过响应中的 `available` / `warnings` 显式暴露（不静默忽略）；检索优先级为「词首匹配 → 词中匹配 → 中文释义匹配」，结果按优先级 + 字母序排序，分页大小上限 100。未知词表或单词返回 404。
 - **接口**：`GET /api/wordlists`（目录）、`GET /api/wordlists/:id/entries?q=&letter=&page=&pageSize=`（分页词条）、`GET /api/wordlists/:id/entries/:word`（词条详情）。
 - **后续可扩展**：词表可继续叠加其他教材版本（如外研社/人教版分册）或中考/高考考纲词，扩展方式是在导入脚本中合并多份上游文件后重新生成 JSON；也可在管理后台增加词表上下架、词表导入与「加入个人句库 / 每日一练」的联动。
+
+## 关于项目页与微信捐赠（2026-12-28）
+
+- **新增「关于」菜单与页面 `/about`**：顶部导航、用户下拉菜单与页脚都提供入口（公开，无需登录）。页面由 `GET /api/about` 驱动，内容分七块：**项目简介**（名称、定位、版本、源码仓库）、**设计原则**（云端唯一权威 / 零成本优先 / 离线可用 / 质量门禁）、**项目构造方式**（Flutter 多端客户端 + Node 云端服务 + Web 门户 + 内容与数据四层架构、上下行数据流、目录与关键模块表、技术栈）、**质量门禁**（flutter analyze / flutter test / npm test / MySQL 套件 / 门户冒烟）、**作者与联系**（作者 `fogyisland`、邮箱 `10853913@qq.com`、GitHub 仓库与站点链接）、**第三方与许可**（词表 BSD-3-Clause、sherpa-onnx/Moonshine MIT、ECDICT MIT、Edge-TTS/Piper 等）、**支持项目**（微信二维码 + 说明）。
+- **微信捐赠**：`siteSettings.donation` 保存 `enabled`（是否展示入口）、`wechatId`、`note`、`qrUrl` 与 `qrUpdatedAt`（JSON 与 MySQL 共用同一契约）。管理员在「管理后台 → 站点配置 → 关于页与捐赠设置」中开关入口、填写微信号与说明、用 XHR 上传收款码（带进度条，支持 PNG / JPEG / WebP，单张 ≤ 1 MB，按魔数校验格式），也可一键移除。收款码图片存放在 `server/assets/donation/`（可用 `DONATION_DIR` 覆盖），通过 `GET /assets/donation/wechat-qr.<ext>` 对外提供，浏览器永远看不到磁盘路径。
+- **安全与容错**：没有收款码时关于页显示「当前未开放捐助通道」，不会渲染空图；上传失败（非图片、超限）返回 400 且**保留原有收款码**；删除收款码后自动隐藏捐赠入口。配置写入 `siteSettings.donation` 时只记录字段名与 `updated`/`cleared` 状态，审计动作为 `donation.update` / `donation.qr_upload` / `donation.qr_remove`，不记录图片内容。
+- **首屏路由修复（重要）**：此前 `styles.css` 用硬编码路由白名单决定首屏可见面板，新增的 `wordlists` 路由未登记，导致**词表页服务端首屏渲染为空**。现已改为通用机制：服务端在 `renderLandingHtml()` 给目标面板加 `is-route` 标记，客户端 `applyTabView()` 同步该标记，CSS 只需 `html[data-route] .tab-panel.is-route { display: block; }`；`smoke_webpage.mjs` 增加 13 条路由的首屏断言，以后新增工作区不会再漏登记。
 
 ## Azure 语音评测运行时配置（2026-12-28）
 
@@ -358,5 +369,5 @@ cd server && npm start
 - **听写输入禁用自动纠错 / 联想 / 拼写检查**：否则系统键盘会直接提示出正确单词。
 - **训练结果即进度**：听写与评测共用「输入 → 输出」同一句话，形成闭环。
 - **留存机制**：连击倍率、每日微任务、神秘宝箱、7 天足迹热力条、复习队列，均由云端结算后下发。
-- **Web 门户设计系统（V4「Calm Ink」）**：云端门户采用中性浅/深画布 + 单一钴蓝强调色、白卡细边框与小圆角的编辑级排版；导航图标与按钮图标统一为内联线性 SVG（`lpIcon`，无外部字体/图标库），启动屏为深墨蓝底 LP 徽标 + 细进度线；支持暗色主题、`prefers-reduced-motion`、≤720px 移动端底部导航与桌面独立 URL 路由（`/` 为默认总览首页，`/overview` 302 → `/`，`/download` 客户端下载、`/wordlists` 初高中词表与管理后台等共 12 个入口）。
+- **Web 门户设计系统（V4「Calm Ink」）**：云端门户采用中性浅/深画布 + 单一钴蓝强调色、白卡细边框与小圆角的编辑级排版；导航图标与按钮图标统一为内联线性 SVG（`lpIcon`，无外部字体/图标库），启动屏为深墨蓝底 LP 徽标 + 细进度线；支持暗色主题、`prefers-reduced-motion`、≤720px 移动端底部导航与桌面独立 URL 路由（`/` 为默认总览首页，`/overview` 302 → `/`，`/download` 客户端下载、`/wordlists` 初高中词表、`/about` 关于项目与管理后台等共 13 个入口）。
 - **总览商务风 / 今日一练 / 学习排行榜**：`/daily` 由云端按日期 + 用户偏移自动生成今日精选（`GET /api/daily-practice`，无需手动同步，失败显示重试并 `console.warn`）；默认总览页顶部为商务工作台简报（CEFR 等级 / 累计 XP / 连续打卡 / 已掌握句数 KPI）、商务专精赛道（B2–C1 三阶段示例与入口）及学习排行榜；`GET /api/leaderboard?limit=10&metric=xp|streak` 汇总各启用账号云端尝试日志与进度，返回公开学习字段（显示名、用户名、头像色、目标/CEFR 等级、XP、连续打卡、掌握句数、训练次数、均分/最佳分）与 `rank`，不暴露邮箱/令牌并排除禁用账号；登录调用额外返回 `me` 排名，前端支持 XP 榜 / 连续打卡榜切换、当前用户高亮与失败重试。

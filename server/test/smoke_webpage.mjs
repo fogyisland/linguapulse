@@ -31,6 +31,8 @@ try {
   assert.ok(html.includes('id="tab-wordlists"'), 'word list workspace present');
   assert.ok(html.includes('id="wordListCatalog"'), 'word list catalogue container present');
   assert.ok(html.includes('id="wordListBrowser"'), 'word list browser container present');
+  assert.ok(html.includes('id="tab-about"'), 'about workspace present');
+  assert.ok(html.includes('id="aboutBody"'), 'about body container present');
   assert.ok(html.includes('id="adminTab-releases"'), 'admin releases section tab present');
   assert.ok(html.includes('id="adminTab-speech"'), 'admin speech section tab present');
   assert.ok(!html.includes('id="authModal"'), 'legacy auth modal removed');
@@ -59,6 +61,34 @@ try {
   const juniorJson = await juniorEntries.json();
   assert.equal(juniorJson.items.length, 3, 'entries honour the requested page size');
   assert.ok(juniorJson.total > 1000, 'junior word list carries the full vocabulary');
+
+  const aboutPage = await fetch(`${base}/about`);
+  assert.equal(aboutPage.status, 200, 'standalone /about route reachable');
+  const aboutHtml = await aboutPage.text();
+  assert.ok(aboutHtml.includes('data-route="about"'), 'about route attribute');
+  assert.ok(aboutHtml.includes('id="tab-about"'), 'about page contains the workspace panel');
+  assert.ok(aboutHtml.includes('id="aboutBody"'), 'about page contains the content container');
+  assert.ok(aboutHtml.includes('data-tab="about"'), 'about page highlights nav entry');
+  const aboutApi = await fetch(`${base}/api/about`);
+  assert.equal(aboutApi.status, 200, 'about API reachable');
+  const aboutJson = await aboutApi.json();
+  assert.ok(aboutJson.project && aboutJson.project.name, 'about payload carries the project metadata');
+  assert.ok(Array.isArray(aboutJson.project.architecture) && aboutJson.project.architecture.length > 0, 'about payload documents the architecture');
+  assert.ok(aboutJson.author && aboutJson.author.email, 'about payload carries the author contact');
+  assert.ok(aboutJson.donation && typeof aboutJson.donation.enabled === 'boolean', 'about payload carries the donation block');
+
+  // Every workspace route must mark its own panel on the server-rendered first
+  // paint; otherwise the client bootstrap hides the panel and the page renders
+  // empty (this previously broke the newly added word list route).
+  for (const route of ['overview', 'daily', 'curriculum', 'vocabulary', 'wordlists', 'stories', 'dictation', 'speaking', 'profile', 'account', 'download', 'about', 'admin']) {
+    const routeRes = await fetch(`${base}/${route === 'overview' ? '' : route}`);
+    assert.equal(routeRes.status, 200, `route /${route} is reachable`);
+    const routeHtml = await routeRes.text();
+    assert.ok(
+      routeHtml.includes(`id="tab-${route}" class="tab-panel is-route"`),
+      `route /${route} marks its panel as the first-paint panel`,
+    );
+  }
 
   const loginPage = await fetch(`${base}/login`);
   assert.equal(loginPage.status, 200, 'standalone /login route reachable');
@@ -115,6 +145,8 @@ try {
   assert.ok(script.includes('function loadDownloadPage'), 'client download workspace script present');
   assert.ok(script.includes('function loadWordListCatalog'), 'word list workspace script present');
   assert.ok(script.includes('function openWordList'), 'word list browser entry present');
+  assert.ok(script.includes('function loadAboutPage'), 'about workspace script present');
+  assert.ok(script.includes('function renderAboutPage'), 'about page renderer present');
   assert.ok(script.includes('function loadAdminReleasesSection'), 'admin releases script present');
   assert.ok(script.includes('function loadAdminSpeechSection'), 'admin speech script present');
 

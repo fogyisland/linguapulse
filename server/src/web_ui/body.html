@@ -47,6 +47,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
         <span>下载</span>
       </a>
+      <a class="nav-tab" data-tab="about" href="/about" onclick="return handleTabLink(event, 'about')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
+        <span>关于</span>
+      </a>
       <a class="nav-tab" data-tab="admin" id="adminNavTab" href="/admin" style="display:none;" onclick="return handleTabLink(event, 'admin')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
         <span>后台</span>
@@ -84,6 +88,12 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
             </span>
             <span class="user-menu-text"><strong>管理后台</strong><small>用户、内容、追踪与系统管理</small></span>
+          </a>
+          <a class="user-menu-item" data-tab="about" href="/about" role="menuitem" onclick="return handleUserMenuLink(event, 'about')">
+            <span class="user-menu-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
+            </span>
+            <span class="user-menu-text"><strong>关于项目</strong><small>架构、作者与支持</small></span>
           </a>
           <div class="user-menu-sep" role="separator"></div>
           <button type="button" class="user-menu-item is-danger" id="userMenuLogout" role="menuitem" onclick="logoutFromMenu()">
@@ -795,6 +805,16 @@ AI 工具接入（MCP）
     </div>
   </section>
 
+  <!-- ===================== TAB: ABOUT (关于项目) ===================== -->
+  <section id="tab-about" class="tab-panel">
+    <div class="about-shell">
+      <div class="about-body" id="aboutBody">
+        <div class="skeleton about-skeleton"></div>
+        <div class="skeleton about-skeleton"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- ===================== TAB: ADMIN (后台管理) ===================== -->
   <section id="tab-admin" class="tab-panel">
     <div class="admin-shell">
@@ -1236,6 +1256,7 @@ AI 工具接入（MCP）
       <a href="/dictation" onclick="return handleTabLink(event, 'dictation')">精听</a>
       <a href="/speaking" onclick="return handleTabLink(event, 'speaking')">评测</a>
       <a href="/download" onclick="return handleTabLink(event, 'download')">客户端下载</a>
+      <a href="/about" onclick="return handleTabLink(event, 'about')">关于项目</a>
       <a href="/profile" onclick="return handleTabLink(event, 'profile')">档案</a>
     </nav>
     <div class="footer-meta">
