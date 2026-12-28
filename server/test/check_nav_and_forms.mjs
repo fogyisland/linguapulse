@@ -76,7 +76,7 @@ console.log('currentRate references:', (html.match(/currentRate/g) || []).length
 // dropdown; the mobile bottom nav intentionally mirrors a subset.
 const tabOrder = script.match(/const TAB_ORDER = \[(.*?)\];/)?.[1] || '';
 const order = [...tabOrder.matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
-if (order.length !== 13) {
+if (order.length !== 14) {
   console.error('TAB_ORDER could not be parsed from the client bundle (got ' + order.length + ' entries)');
   process.exit(1);
 }
