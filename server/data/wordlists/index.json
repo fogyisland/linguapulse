@@ -1,0 +1,258 @@
+{
+ "version": 1,
+ "generatedAt": "2026-12-27T16:54:43.147Z",
+ "lists": [
+  {
+   "id": "junior-3000",
+   "title": "初中英语 3000 词",
+   "subtitle": "初中阶段核心词汇，按字母顺序浏览，可直接检索单词与中文释义",
+   "stage": "junior",
+   "stageLabel": "初中",
+   "targetWords": 3000,
+   "total": 1991,
+   "letters": [
+    {
+     "letter": "a",
+     "count": 125
+    },
+    {
+     "letter": "b",
+     "count": 115
+    },
+    {
+     "letter": "c",
+     "count": 174
+    },
+    {
+     "letter": "d",
+     "count": 90
+    },
+    {
+     "letter": "e",
+     "count": 83
+    },
+    {
+     "letter": "f",
+     "count": 105
+    },
+    {
+     "letter": "g",
+     "count": 43
+    },
+    {
+     "letter": "h",
+     "count": 81
+    },
+    {
+     "letter": "i",
+     "count": 52
+    },
+    {
+     "letter": "j",
+     "count": 18
+    },
+    {
+     "letter": "k",
+     "count": 20
+    },
+    {
+     "letter": "l",
+     "count": 70
+    },
+    {
+     "letter": "m",
+     "count": 102
+    },
+    {
+     "letter": "n",
+     "count": 49
+    },
+    {
+     "letter": "o",
+     "count": 48
+    },
+    {
+     "letter": "p",
+     "count": 154
+    },
+    {
+     "letter": "q",
+     "count": 8
+    },
+    {
+     "letter": "r",
+     "count": 88
+    },
+    {
+     "letter": "s",
+     "count": 263
+    },
+    {
+     "letter": "t",
+     "count": 145
+    },
+    {
+     "letter": "u",
+     "count": 31
+    },
+    {
+     "letter": "v",
+     "count": 18
+    },
+    {
+     "letter": "w",
+     "count": 87
+    },
+    {
+     "letter": "x",
+     "count": 1
+    },
+    {
+     "letter": "y",
+     "count": 17
+    },
+    {
+     "letter": "z",
+     "count": 4
+    }
+   ],
+   "file": "junior.json",
+   "sha256": "f1ffb291772ca8c9ce13d7dac9114d7ac6b73a7a6fbc04616aa28ec75731523a",
+   "source": {
+    "repo": "KyleBing/english-vocabulary",
+    "commit": "731240a848dca14e2cf17510f384312b788863c1",
+    "path": "full_line_jsonl/sentence/正序/初中.jsonl",
+    "url": "https://raw.githubusercontent.com/KyleBing/english-vocabulary/731240a848dca14e2cf17510f384312b788863c1/full_line_jsonl/sentence/%E6%AD%A3%E5%BA%8F/%E5%88%9D%E4%B8%AD.jsonl",
+    "license": "BSD-3-Clause",
+    "importedAt": "2026-12-27T16:54:43.024Z",
+    "origin": "local:D:\\Temp\\opencode\\wl_src\\junior.jsonl",
+    "upstreamLines": 3223,
+    "mergedRecords": 1232
+   }
+  },
+  {
+   "id": "senior-5000",
+   "title": "高中英语 5000 词",
+   "subtitle": "高中阶段核心词汇，覆盖必修与选修阶段高频考纲词",
+   "stage": "senior",
+   "stageLabel": "高中",
+   "targetWords": 5000,
+   "total": 3753,
+   "letters": [
+    {
+     "letter": "a",
+     "count": 310
+    },
+    {
+     "letter": "b",
+     "count": 243
+    },
+    {
+     "letter": "c",
+     "count": 358
+    },
+    {
+     "letter": "d",
+     "count": 200
+    },
+    {
+     "letter": "e",
+     "count": 149
+    },
+    {
+     "letter": "f",
+     "count": 185
+    },
+    {
+     "letter": "g",
+     "count": 104
+    },
+    {
+     "letter": "h",
+     "count": 137
+    },
+    {
+     "letter": "i",
+     "count": 93
+    },
+    {
+     "letter": "j",
+     "count": 31
+    },
+    {
+     "letter": "k",
+     "count": 25
+    },
+    {
+     "letter": "l",
+     "count": 112
+    },
+    {
+     "letter": "m",
+     "count": 171
+    },
+    {
+     "letter": "n",
+     "count": 81
+    },
+    {
+     "letter": "o",
+     "count": 89
+    },
+    {
+     "letter": "p",
+     "count": 284
+    },
+    {
+     "letter": "q",
+     "count": 16
+    },
+    {
+     "letter": "r",
+     "count": 185
+    },
+    {
+     "letter": "s",
+     "count": 461
+    },
+    {
+     "letter": "t",
+     "count": 227
+    },
+    {
+     "letter": "u",
+     "count": 69
+    },
+    {
+     "letter": "v",
+     "count": 52
+    },
+    {
+     "letter": "w",
+     "count": 147
+    },
+    {
+     "letter": "y",
+     "count": 17
+    },
+    {
+     "letter": "z",
+     "count": 7
+    }
+   ],
+   "file": "senior.json",
+   "sha256": "b245491ac071b8c7658d3431a3657e1c0a42dccb0efb14f8b6d6d7a75cccf4bb",
+   "source": {
+    "repo": "KyleBing/english-vocabulary",
+    "commit": "731240a848dca14e2cf17510f384312b788863c1",
+    "path": "full_line_jsonl/sentence/正序/高中.jsonl",
+    "url": "https://raw.githubusercontent.com/KyleBing/english-vocabulary/731240a848dca14e2cf17510f384312b788863c1/full_line_jsonl/sentence/%E6%AD%A3%E5%BA%8F/%E9%AB%98%E4%B8%AD.jsonl",
+    "license": "BSD-3-Clause",
+    "importedAt": "2026-12-27T16:54:43.116Z",
+    "origin": "local:D:\\Temp\\opencode\\wl_src\\senior.jsonl",
+    "upstreamLines": 6008,
+    "mergedRecords": 2255
+   }
+  }
+ ]
+}

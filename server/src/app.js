@@ -1,0 +1,3218 @@
+import http from 'node:http';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import { BUILTIN_LESSONS } from './curriculum.js';
+import { evaluateUserProficiency } from './evaluator.js';
+import { deriveProgress } from './progress_engine.js';
+import { assessSpeakingTranscript } from './speaking_scorer.js';
+import {
+  assessSpeech,
+  checkSpeechRateLimit,
+  getSpeechCapabilities,
+  getSpeechConfig,
+  parseSpeechRequest,
+} from './speech_assessment.js';
+import { handleTtsSpeech } from './tts_proxy.js';
+import { listAsrModels } from './asr_models.js';
+import {
+  buildSpeechEnv,
+  normalizeSpeechSettingsPatch,
+  speechSettingsView,
+} from './speech_settings.js';
+import {
+  MAX_RELEASE_BYTES,
+  RELEASE_PLATFORM_HINTS,
+  RELEASE_PLATFORM_LABELS,
+  RELEASE_PLATFORMS,
+  adminReleaseView,
+  commitReleaseFile,
+  createReleaseId,
+  findStoredRelease,
+  listStoredReleases,
+  normalizeReleaseMeta,
+  publicReleaseView,
+  receiveReleaseUpload,
+  releaseContentType,
+  releaseStorageDir,
+  removeStoredReleaseFile,
+  resolveStoredReleasePath,
+  saveStoredReleases,
+  sortReleases,
+} from './client_releases.js';
+import {
+  validatePassword,
+  isTokenExpired,
+  LoginRateLimiter,
+  LOGIN_MAX_FAILURES,
+  LOGIN_IP_MAX_FAILURES,
+} from './auth_guard.js';
+import {
+  getWordListEntry,
+  queryWordList,
+  wordListCatalog,
+} from './word_lists.js';
+import { getLandingBundle, getPortalAsset, matchPortalRoute } from './web_page.js';
+import { getInitBundle } from './init_page.js';
+import { getContentManifest } from './resources/content_manifest.js';
+import {
+  queryVocabulary,
+  vocabularySummary,
+} from './resources/vocabulary.js';
+import { levelGuide } from './resources/levels.js';
+import {
+  normalizeAdminUserPatch,
+  normalizeSiteInfoPatch,
+  normalizeSitePolicyPatch,
+  normalizeAnnouncementPatch,
+  parseAdminPageParams,
+  DEFAULT_SITE_POLICY,
+} from './admin_helpers.js';
+import {
+  buildUserRecords,
+  buildAdminTracking,
+  normalizeLearningEventBatch,
+  normalizeTrackingDays,
+  trackingRangeSinceIso,
+} from './tracking_helpers.js';
+import { handleMcpHttp } from './mcp.js';
+/**
+ * Creates the HTTP request handler for LinguaPulse Cloud Platform.
+ */
+export function createApp(initialStore, options = {}) {
+  const init = options.init || null;
+  const loginLimiter = options.loginLimiter || new LoginRateLimiter();
+  const storeRef = { current: initialStore };
+  if (init) {
+    init.activateStore = async (activeStore) => {
+      storeRef.current = activeStore;
+    };
+  }
+
+  return async (req, res) => {
+    setCorsHeaders(req, res);
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    const url = new URL(req.url || '/', 'http://localhost');
+    const pathName = url.pathname;
+    const store = storeRef.current;
+
+    try {
+      if (pathName === '/init' || pathName === '/init/') {
+        return serveInitPage(req, res, init);
+      }
+
+      if (pathName.startsWith('/api/init/')) {
+        return await handleInitApi(req, res, pathName, init);
+      }
+
+      // Content-hashed portal assets (CSS + client JS). Served before the init
+      // gate so an already-loaded portal page keeps working even if the site
+      // later reports an unfinished initialization.
+      if (req.method === 'GET' && pathName.startsWith('/portal-assets/')) {
+        const asset = getPortalAsset(pathName);
+        if (!asset) return sendJson(res, 404, { error: 'Asset not found' });
+        return sendPortalAsset(req, res, asset);
+      }
+
+      // MCP (Model Context Protocol) endpoint for AI tools. Authentication
+      // uses the same Bearer token as the portal; tool calls require it.
+      if (pathName === '/mcp' || pathName === '/mcp/') {
+        if (init && !init.isCompleted()) {
+          return sendJson(res, 503, {
+            error: '站点尚未完成初始化',
+            initUrl: '/init',
+            redirect: '/init',
+          });
+        }
+        return await handleMcpHttp(req, res, { store, authenticate, url });
+      }
+
+      if (init && !init.isCompleted()) {
+        if (req.method === 'GET' && matchPortalRoute(pathName)) {
+          res.writeHead(302, { Location: '/init', 'Cache-Control': 'no-store' });
+          res.end();
+          return;
+        }
+        if (pathName.startsWith('/api/')) {
+          return sendJson(res, 503, {
+            error: '站点尚未完成初始化',
+            initUrl: '/init',
+            redirect: '/init',
+          });
+        }
+      }
+
+      // Every portal workspace has its own URL (/daily, /curriculum, …), and
+      // the overview workspace is simply the default page at `/`. `/overview`,
+      // `/index.html` and trailing slashes redirect to the canonical URL while
+      // preserving the query string.
+      if (req.method === 'GET') {
+        const portalTab = matchPortalRoute(pathName);
+        if (portalTab) {
+          const canonical = portalTab === 'overview' ? '/' : '/' + portalTab;
+          if (pathName !== canonical) {
+            res.writeHead(302, {
+              Location: canonical + url.search,
+              'Cache-Control': 'no-store',
+            });
+            res.end();
+            return;
+          }
+          return sendHtmlBundle(req, res, getLandingBundle(portalTab));
+        }
+      }
+
+      if (req.method === 'GET' && pathName === '/health') {
+        return sendJson(res, 200, {
+          ok: true,
+          service: 'lingua-pulse-cloud',
+          version: '1.0.0',
+          timestamp: new Date().toISOString(),
+        });
+      }
+
+      // Edge-TTS cloud proxy (OpenAI-compatible). The App calls this route
+      // only when Edge TTS is enabled in its local settings; the server
+      // forwards to the self-hosted openai-edge-tts upstream.
+      if (pathName === '/v1/audio/speech') {
+        return handleTtsSpeech(req, res, { store, url });
+      }
+
+      if (req.method === 'GET' && pathName === '/v1/models') {
+        return sendJson(res, 200, {
+          object: 'list',
+          data: [
+            { id: 'tts-1', object: 'model', owned_by: 'lingua-pulse-edge-tts' },
+          ],
+        });
+      }
+
+      // Static assets (generated picture-book illustrations, audio, etc.)
+      if (req.method === 'GET' && pathName.startsWith('/assets/')) {
+        return serveAsset(req, res, pathName);
+      }
+
+      // Public site identity edited by the installer or the admin console.
+      if (req.method === 'GET' && pathName === '/api/site-info') {
+        return sendJson(res, 200, {
+          site: await resolvePublicSiteInfo(store, init),
+          policy: await resolveSitePolicy(store),
+        });
+      }
+
+      // Public announcements (published only, pinned first).
+      if (req.method === 'GET' && pathName === '/api/announcements') {
+        const limit = Math.min(
+          50,
+          Math.max(1, Number(url.searchParams.get('limit')) || 10),
+        );
+        const result = await store.listAnnouncements({
+          publishedOnly: true,
+          limit,
+          offset: 0,
+        });
+        return sendJson(res, 200, {
+          items: result.items,
+          total: result.total,
+          generatedAt: new Date().toISOString(),
+        });
+      }
+
+      // Public download catalogue: only published client releases are listed,
+      // and download URLs resolve by id (binary storage paths stay private).
+      if (req.method === 'GET' && pathName === '/api/releases') {
+        const all = await listStoredReleases(store);
+        const items = sortReleases(all.filter((item) => item.published)).map(
+          publicReleaseView,
+        );
+        return sendJson(res, 200, {
+          items,
+          total: items.length,
+          platforms: RELEASE_PLATFORMS.map((id) => ({
+            id,
+            label: RELEASE_PLATFORM_LABELS[id],
+            hint: RELEASE_PLATFORM_HINTS[id],
+          })),
+          generatedAt: new Date().toISOString(),
+        });
+      }
+
+      const publicReleaseDownloadMatch = pathName.match(
+        /^\/api\/releases\/([^/]+)\/download$/,
+      );
+      if (req.method === 'GET' && publicReleaseDownloadMatch) {
+        const releaseId = decodePathSegment(publicReleaseDownloadMatch[1]);
+        const release = await findStoredRelease(store, releaseId);
+        if (!release || !release.published) {
+          return sendJson(res, 404, { error: '安装包不存在或尚未发布' });
+        }
+        return serveReleaseDownload(req, res, release);
+      }
+
+      // Public word-list catalogue (初中英语 3000 词 / 高中英语 5000 词).
+      // The catalogue only exposes curated metadata; entries are served by id.
+      if (req.method === 'GET' && pathName === '/api/wordlists') {
+        const catalog = wordListCatalog();
+        if (!catalog.available) {
+          console.warn('[wordlists] 词表数据不可用:', catalog.warnings.join(' | '));
+        }
+        return sendJson(res, 200, {
+          available: catalog.available,
+          warnings: catalog.warnings,
+          items: catalog.lists,
+          total: catalog.lists.length,
+          generatedAt: new Date().toISOString(),
+        });
+      }
+
+      const wordListEntriesMatch = pathName.match(/^\/api\/wordlists\/([^/]+)\/entries$/);
+      if (req.method === 'GET' && wordListEntriesMatch) {
+        const listId = decodePathSegment(wordListEntriesMatch[1]);
+        const result = queryWordList(listId, {
+          q: url.searchParams.get('q') || '',
+          letter: url.searchParams.get('letter') || '',
+          page: Number(url.searchParams.get('page')) || 1,
+          pageSize: Number(url.searchParams.get('pageSize')) || 40,
+        });
+        if (!result) return sendJson(res, 404, { error: '词表不存在' });
+        return sendJson(res, 200, result);
+      }
+
+      const wordListEntryMatch = pathName.match(/^\/api\/wordlists\/([^/]+)\/entries\/([^/]+)$/);
+      if (req.method === 'GET' && wordListEntryMatch) {
+        const listId = decodePathSegment(wordListEntryMatch[1]);
+        const word = decodePathSegment(wordListEntryMatch[2]);
+        const entry = getWordListEntry(listId, word);
+        if (!entry) return sendJson(res, 404, { error: '单词不存在' });
+        return sendJson(res, 200, { entry });
+      }
+
+      if (req.method === 'GET' && pathName === '/api/resources/overview') {
+        const content = getContentManifest();
+        return sendJson(res, 200, {
+          curriculum: BUILTIN_LESSONS.length,
+          vocabulary: vocabularySummary(),
+          stories: await store.getStorySummary(),
+          contentVersion: content.version,
+          content,
+          generatedAt: new Date().toISOString(),
+        });
+      }
+
+      if (req.method === 'GET' && pathName === '/api/resources/vocabulary') {
+        const result = queryVocabulary({
+          level: url.searchParams.get('level') || '',
+          track: url.searchParams.get('track') || '',
+          q: url.searchParams.get('q') || '',
+          limit: Number(url.searchParams.get('limit')) || 40,
+          offset: Number(url.searchParams.get('offset')) || 0,
+        });
+        return sendJson(res, 200, result);
+      }
+
+      if (req.method === 'GET' && pathName === '/api/resources/stories') {
+        const result = await store.queryStories({
+          level: url.searchParams.get('level') || '',
+          topic: url.searchParams.get('topic') || '',
+          q: url.searchParams.get('q') || '',
+          limit: Number(url.searchParams.get('limit')) || 20,
+          offset: Number(url.searchParams.get('offset')) || 0,
+        });
+        return sendJson(res, 200, result);
+      }
+
+      const storyMatch = pathName.match(/^\/api\/resources\/stories\/([^/]+)$/);
+      if (req.method === 'GET' && storyMatch) {
+        const story = await store.getStory(decodePathSegment(storyMatch[1]));
+        if (!story) return sendJson(res, 404, { error: 'Story not found' });
+        return sendJson(res, 200, { story });
+      }
+
+      // Public learning leaderboard: ranks active learners by the progress
+      // derived from their cloud attempt log. Guests may view the board; a
+      // signed-in caller additionally receives their own entry as `me`.
+      if (req.method === 'GET' && pathName === '/api/leaderboard') {
+        const limit = positiveIntParam(url, 'limit', 10, 1, 50);
+        const metric = url.searchParams.get('metric') === 'streak' ? 'streak' : 'xp';
+        const boardUser = await authenticate(req, store);
+        const users = await store.listUsers();
+        const ranked = [];
+        for (const user of users) {
+          if (!user || (user.status || 'active') === 'disabled') continue;
+          const attempts = await store.getUserAttempts(user.id);
+          const progress = await store.getProgress(user.id);
+          ranked.push(buildLeaderboardEntry(user, attempts, progress));
+        }
+        ranked.sort((left, right) => compareLeaderboardEntries(left, right, metric));
+        ranked.forEach((entry, index) => {
+          entry.rank = index + 1;
+        });
+        const meId = boardUser ? boardUser.id : '';
+        const mine = meId ? ranked.find((entry) => entry.id === meId) || null : null;
+        const items = ranked.slice(0, limit).map((entry) => ({
+          ...entry,
+          isMe: entry.id === meId,
+        }));
+        return sendJson(res, 200, {
+          items,
+          me: mine ? { ...mine, isMe: true } : null,
+          total: ranked.length,
+          limit,
+          metric,
+          generatedAt: new Date().toISOString(),
+        });
+      }
+
+      if (req.method === 'GET' && pathName === '/api/daily-practice') {
+        const authUser = await authenticate(req, store);
+        const dateKey =
+          (url.searchParams.get('date') || '').trim() ||
+          new Date().toISOString().slice(0, 10);
+        const count = Math.min(
+          10,
+          Math.max(1, Number(url.searchParams.get('count')) || 3),
+        );
+        const custom = authUser ? await store.getCustomLessons(authUser.id) : [];
+        const pool = [...BUILTIN_LESSONS, ...custom];
+        // The cloud generates the daily pack for each learner automatically:
+        // the user id offsets the rotation so every account gets its own set,
+        // while the same account keeps the same pack all day across devices.
+        const picked = pickDailyLessons(pool, dateKey, count, authUser ? authUser.id : '');
+
+        const attempts = authUser ? await store.getUserAttempts(authUser.id) : [];
+        const items = picked.map((lesson) => {
+          const todayAttempts = attempts.filter(
+            (a) =>
+              a.sentenceId === lesson.id &&
+              dayKeyOfAttempt(a) === dateKey,
+          );
+          const dictation = bestScore(todayAttempts, 'dictation');
+          const speaking = bestScore(todayAttempts, 'pronunciation');
+          const best = Math.max(dictation, speaking);
+          return {
+            sentenceId: lesson.id,
+            text: lesson.text,
+            translation: lesson.translation,
+            ipa: lesson.ipa || '',
+            difficulty: lesson.difficulty,
+            category: lesson.category,
+            cues: lesson.cues || [],
+            dictationScore: dictation,
+            speakingScore: speaking,
+            attemptsToday: todayAttempts.length,
+            completed: best >= 80,
+          };
+        });
+
+        return sendJson(res, 200, {
+          date: dateKey,
+          count: items.length,
+          completedCount: items.filter((i) => i.completed).length,
+          items,
+          syncedAt: new Date().toISOString(),
+        });
+      }
+
+      if (req.method === 'GET' && pathName === '/api/lessons') {
+        const authUser = await authenticate(req, store);
+        const diffFilter = (url.searchParams.get('difficulty') || '')
+          .trim()
+          .toUpperCase();
+        const custom = authUser ? await store.getCustomLessons(authUser.id) : [];
+        const all = [...BUILTIN_LESSONS, ...custom];
+        const filtered = diffFilter
+          ? all.filter((l) => l.difficulty === diffFilter)
+          : all;
+        return sendJson(res, 200, {
+          lessons: filtered,
+          total: filtered.length,
+          levels: levelGuide(),
+        });
+      }
+
+      if (req.method === 'POST' && pathName === '/api/assess/speaking') {
+        const body = await readJsonBody(req);
+        const referenceText = String(body.referenceText || '').trim();
+        const spokenText = String(body.spokenText || '').trim();
+        if (!referenceText) {
+          return sendJson(res, 400, { error: 'referenceText 不能为空' });
+        }
+        const assessment = assessSpeakingTranscript({
+          referenceText,
+          spokenText,
+          durationMs: Number(body.durationMs ?? 2400),
+        });
+
+        const authUser = await authenticate(req, store);
+        let level = null;
+        if (authUser) {
+          await store.addAttempts(authUser.id, [
+            {
+              clientAttemptId:
+                body.clientAttemptId || `web_spk_${crypto.randomUUID()}`,
+              sentenceId: String(body.sentenceId || 'custom'),
+              mode: 'pronunciation',
+              difficulty: String(body.difficulty || 'B1').toUpperCase(),
+              overallScore: assessment.overallScore,
+              accuracyScore: assessment.accuracyScore,
+              fluencyScore: assessment.fluencyScore,
+              completenessScore: assessment.completenessScore,
+              prosodyScore: assessment.prosodyScore,
+              weakPhonemes: assessment.weakPhonemes,
+              recognizedText: spokenText,
+              referenceText,
+              localDate: body.localDate,
+              createdAt: new Date().toISOString(),
+            },
+          ]);
+          invalidateTrackingSnapshotCache(store);
+          level = evaluateUserProficiency(await store.getUserAttempts(authUser.id));
+        }
+
+        return sendJson(res, 200, {
+          assessment,
+          level,
+        });
+      }
+
+      // Tiered speech assessment: free accounts stay on local transcript
+      // scoring; paid accounts can use the server-side cloud provider.
+      // Downloadable offline ASR model catalog for the mobile app.
+      if (req.method === 'GET' && pathName === '/api/speech/models') {
+        return sendJson(res, 200, {
+          models: listAsrModels(),
+          generatedAt: new Date().toISOString(),
+        });
+      }
+
+      if (req.method === 'GET' && pathName === '/api/assess/speech/capabilities') {
+        const caller = await authenticate(req, store);
+        const settings = (await store.getSiteSettings()) || {};
+        const speechEnv = buildSpeechEnv(settings.speech);
+        return sendJson(
+          res,
+          200,
+          getSpeechCapabilities({
+            plan: caller?.plan || 'free',
+            env: speechEnv,
+          }),
+        );
+      }
+
+      if (req.method === 'POST' && pathName === '/api/assess/speech') {
+        return await handleSpeechAssessment(req, res, {
+          store,
+          speechFetch: options.speechFetch || null,
+        });
+      }
+
+      if (req.method === 'POST' && pathName === '/api/auth/register') {
+        const body = await readJsonBody(req);
+        const username = String(body.username || '').trim();
+        const password = String(body.password || '');
+        const policy = await resolveSitePolicy(store);
+        if (!policy.allowRegistration) {
+          await recordAuthLog(store, req, {
+            username,
+            event: 'register',
+            status: 'blocked',
+            detail: '站点已关闭新用户注册',
+          });
+          return sendJson(res, 403, {
+            error: '当前站点已关闭新用户注册，请联系管理员',
+          });
+        }
+        const passwordPolicy = validatePassword(password);
+        if (username.length < 2) {
+          await recordAuthLog(store, req, {
+            username,
+            event: 'register',
+            status: 'failed',
+            detail: '用户名至少 2 位',
+          });
+          return sendJson(res, 400, { error: '用户名至少 2 位' });
+        }
+        if (!passwordPolicy.ok) {
+          await recordAuthLog(store, req, {
+            username,
+            event: 'register',
+            status: 'failed',
+            detail: passwordPolicy.error,
+          });
+          return sendJson(res, 400, { error: passwordPolicy.error });
+        }
+        if (await store.findUserByUsername(username)) {
+          await recordAuthLog(store, req, {
+            username,
+            event: 'register',
+            status: 'failed',
+            detail: '该用户名已注册',
+          });
+          return sendJson(res, 409, { error: '该用户名已注册' });
+        }
+
+        const user = await store.createUser({
+          username,
+          password,
+          displayName: body.displayName,
+          email: body.email,
+        });
+        await recordAuthLog(store, req, {
+          userId: user.id,
+          username,
+          event: 'register',
+          status: 'success',
+          detail: '注册成功',
+        });
+        invalidateTrackingSnapshotCache(store);
+        const level = evaluateUserProficiency([]);
+        return sendJson(res, 201, {
+          token: user.token,
+          expiresAt: user.tokenExpiresAt || null,
+          user: store.publicUser(user),
+          level,
+        });
+      }
+
+      if (req.method === 'POST' && pathName === '/api/auth/login') {
+        const body = await readJsonBody(req);
+        const username = String(body.username || '').trim();
+        const password = String(body.password || '');
+        const userKey = `user:${username.toLowerCase()}`;
+        const ipKey = `ip:${getClientIp(req)}`;
+        const entries = [
+          { key: userKey, max: loginLimiter.maxFailures || LOGIN_MAX_FAILURES },
+          { key: ipKey, max: loginLimiter.ipMaxFailures || LOGIN_IP_MAX_FAILURES },
+        ];
+        const limit = loginLimiter.check(entries);
+        if (!limit.allowed) {
+          res.setHeader('Retry-After', String(limit.retryAfterSeconds));
+          await recordAuthLog(store, req, {
+            username,
+            event: 'login',
+            status: 'blocked',
+            detail: `登录尝试过于频繁（${limit.retryAfterSeconds}s）`,
+          });
+          return sendJson(res, 429, {
+            error: `登录尝试过于频繁，请 ${limit.retryAfterSeconds} 秒后再试`,
+            retryAfterSeconds: limit.retryAfterSeconds,
+          });
+        }
+        const user = await store.findUserByUsername(username);
+        if (!user || !store.verifyPassword(user, password)) {
+          loginLimiter.recordFailure(entries);
+          await recordAuthLog(store, req, {
+            userId: user?.id || null,
+            username,
+            event: 'login',
+            status: 'failed',
+            detail: '用户名或密码错误',
+          });
+          return sendJson(res, 401, { error: '用户名或密码错误' });
+        }
+        if ((user.status || 'active') === 'disabled') {
+          await recordAuthLog(store, req, {
+            userId: user.id,
+            username: user.username,
+            event: 'login',
+            status: 'blocked',
+            detail: '账号已被管理员禁用',
+          });
+          return sendJson(res, 403, { error: '账号已被管理员禁用，请联系管理员' });
+        }
+
+        loginLimiter.reset(userKey);
+        const token = await store.rotateToken(user.id);
+        await store.updateLastLogin(user.id);
+        await recordAuthLog(store, req, {
+          userId: user.id,
+          username: user.username,
+          event: 'login',
+          status: 'success',
+          detail: '登录成功',
+        });
+        const refreshed = (await store.findUserById(user.id)) || user;
+        const attempts = await store.getUserAttempts(user.id);
+        const level = evaluateUserProficiency(attempts);
+        return sendJson(res, 200, {
+          token,
+          expiresAt: refreshed.tokenExpiresAt || null,
+          user: store.publicUser(user),
+          level,
+          progress: await store.getProgress(user.id),
+        });
+      }
+
+      // Unknown non-API paths are plain 404s instead of auth errors.
+      if (!pathName.startsWith('/api/')) {
+        return sendJson(res, 404, { error: 'Not found' });
+      }
+
+      // Authenticated routes
+      const authUser = await authenticate(req, store);
+      if (!authUser) {
+        return sendJson(res, 401, { error: '未登录或登录令牌无效' });
+      }
+
+      if (req.method === 'POST' && pathName === '/api/sync/upload') {
+        const body = await readJsonBody(req);
+        const attempts = Array.isArray(body.attempts) ? body.attempts : [];
+        const accepted = await store.addAttempts(authUser.id, attempts);
+        if (accepted > 0) invalidateTrackingSnapshotCache(store);
+        if (body.settings) {
+          await store.upsertSettings(authUser.id, body.settings, body.settings.updatedAt);
+        }
+        // The cloud re-derives the authoritative progress from the full
+        // attempt log; clients only report non-derivable counters.
+        const progress = await store.saveProgress(
+          authUser.id,
+          deriveProgress(await store.getUserAttempts(authUser.id), {
+            economic: body.progress || {},
+          }),
+        );
+        const allAttempts = await store.getUserAttempts(authUser.id);
+        const level = evaluateUserProficiency(allAttempts);
+        return sendJson(res, 200, {
+          accepted,
+          totalAttempts: allAttempts.length,
+          level,
+          progress,
+          settings: await store.getSettings(authUser.id),
+          syncedAt: new Date().toISOString(),
+        });
+      }
+
+      if (req.method === 'POST' && pathName === '/api/learning/events') {
+        const body = await readJsonBody(req);
+        const rawEvents = Array.isArray(body)
+          ? body
+          : Array.isArray(body?.events)
+            ? body.events
+            : body?.event
+              ? [body.event]
+              : [body];
+        const normalized = normalizeLearningEventBatch(rawEvents);
+        if (!normalized.ok) {
+          return sendJson(res, 400, { error: normalized.error });
+        }
+        const accepted = await store.addLearningEvents(authUser.id, normalized.events);
+        if (accepted > 0) invalidateTrackingSnapshotCache(store);
+        const events = await store.getLearningEvents(authUser.id);
+        return sendJson(res, 200, {
+          ok: true,
+          accepted,
+          received: normalized.events.length,
+          skipped: normalized.skipped,
+          totalEvents: events.length,
+        });
+      }
+
+      if (req.method === 'GET' && pathName === '/api/users/me/profile') {
+        const attempts = await store.getUserAttempts(authUser.id);
+        const lastAttempt = attempts.length
+          ? attempts[attempts.length - 1]
+          : null;
+        return sendJson(res, 200, {
+          user: store.publicUser(authUser),
+          level: evaluateUserProficiency(attempts),
+          progress: await store.getProgress(authUser.id),
+          settings: await store.getSettings(authUser.id),
+          stats: {
+            totalAttempts: attempts.length,
+            customLessons: (await store.getCustomLessons(authUser.id)).length,
+            lastActiveAt: lastAttempt?.createdAt || null,
+            activeDays: new Set(attempts.map(dayKeyOfAttempt).filter(Boolean)).size,
+          },
+        });
+      }
+
+      if (req.method === 'PUT' && pathName === '/api/users/me/profile') {
+        const body = await readJsonBody(req);
+        const updated = await store.updateProfile(authUser.id, body);
+        if (updated) invalidateTrackingSnapshotCache(store);
+        return sendJson(res, 200, { user: updated });
+      }
+
+      if (req.method === 'POST' && pathName === '/api/users/me/password') {
+        const body = await readJsonBody(req);
+        const result = await store.changePassword(
+          authUser.id,
+          String(body.currentPassword || ''),
+          String(body.newPassword || ''),
+        );
+        if (!result.ok) return sendJson(res, 400, { error: result.error });
+        return sendJson(res, 200, {
+          ok: true,
+          token: result.token,
+          expiresAt: result.expiresAt || null,
+          message: '密码已更新，请使用新令牌继续访问。',
+        });
+      }
+
+      // ---------------- Admin console ----------------
+      if (pathName === '/api/admin' || pathName.startsWith('/api/admin/')) {
+        if (authUser.role !== 'admin') {
+          return sendJson(res, 403, { error: '需要管理员权限' });
+        }
+        // Any admin write (status change, delete, content edit …) can alter the
+        // tracking snapshot; drop it before the mutation runs.
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          invalidateTrackingSnapshotCache(store);
+        }
+
+        // Users: unfiltered legacy call returns every user (capped at one
+        // admin page); filtered calls also return `users` (current page) for
+        // backwards compatibility.
+        if (req.method === 'GET' && pathName === '/api/admin/users') {
+          const hasQuery = ['q', 'role', 'status', 'plan', 'limit', 'offset'].some((key) =>
+            url.searchParams.has(key),
+          );
+          if (!hasQuery) {
+            const legacy = await store.queryAdminUsers({ limit: 100, offset: 0 });
+            return sendJson(res, 200, {
+              users: legacy.items,
+              total: legacy.total,
+              limit: legacy.limit,
+              truncated: legacy.total > legacy.items.length,
+            });
+          }
+          const { limit, offset } = parseAdminPageParams(url, {
+            defaultLimit: 20,
+            maxLimit: 100,
+          });
+          const result = await store.queryAdminUsers({
+            q: url.searchParams.get('q') || '',
+            role: url.searchParams.get('role') || '',
+            status: url.searchParams.get('status') || '',
+            plan: url.searchParams.get('plan') || '',
+            sort: adminUserSortParam(url),
+            limit,
+            offset,
+          });
+          return sendJson(res, 200, { ...result, users: result.items });
+        }
+
+        // Bulk user actions (enable / disable / delete selected users).
+        if (req.method === 'POST' && pathName === '/api/admin/users/bulk') {
+          const body = await readJsonBody(req);
+          const action = String(body.action || '').trim().toLowerCase();
+          if (!['enable', 'disable', 'delete'].includes(action)) {
+            return sendJson(res, 400, { error: '批量操作类型无效' });
+          }
+          const ids = normalizeBulkUserIds(body.ids);
+          if (ids.length === 0) {
+            return sendJson(res, 400, { error: '请选择至少一个用户' });
+          }
+          const outcome = await runBulkUserAction(store, authUser, action, ids);
+          const verb = action === 'enable' ? '启用' : action === 'disable' ? '禁用' : '删除';
+          if (outcome.changed > 0) {
+            await recordAdminAudit(
+              store,
+              authUser,
+              action === 'delete' ? 'user.bulk_delete' : 'user.bulk_update',
+              'user',
+              'bulk',
+              `批量${verb} ${outcome.changed} 个用户` +
+                (outcome.affectedNames.length ? '：' + outcome.affectedNames.join('、') : ''),
+            );
+          }
+          return sendJson(res, 200, {
+            ok: true,
+            action,
+            requested: ids.length,
+            changed: outcome.changed,
+            skipped: outcome.skipped,
+            message:
+              `已${verb} ${outcome.changed} 个用户` +
+              (outcome.skipped.length ? `，跳过 ${outcome.skipped.length} 个` : ''),
+          });
+        }
+
+        // CSV export of users matching the current filters.
+        if (req.method === 'GET' && pathName === '/api/admin/users/export') {
+          const filters = {
+            q: url.searchParams.get('q') || '',
+            role: url.searchParams.get('role') || '',
+            status: url.searchParams.get('status') || '',
+            plan: url.searchParams.get('plan') || '',
+          };
+          const items = await store.listAdminUsers(filters);
+          const total = typeof store.countAdminUsers === 'function'
+            ? await store.countAdminUsers(filters)
+            : items.length;
+          const truncated = total > items.length;
+          await recordAdminAudit(
+            store,
+            authUser,
+            'user.export',
+            'user',
+            'csv',
+            `导出用户 CSV ${items.length} 条` + (truncated ? `（共 ${total} 条，已截断）` : ''),
+          );
+          const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+          return sendCsv(
+            res,
+            `linguapulse-users-${stamp}.csv`,
+            [
+              'ID',
+              '用户名',
+              '昵称',
+              '邮箱',
+              '角色',
+              '状态',
+              '套餐',
+              '目标等级',
+              '每日XP目标',
+              '注册时间',
+              '最近登录',
+              '训练次数',
+              '自建句库',
+              '最近活跃',
+            ],
+            items.map((user) => [
+              user.id,
+              user.username,
+              user.displayName,
+              user.email,
+              user.role || 'user',
+              user.status || 'active',
+              user.plan || 'free',
+              user.targetLevel || '',
+              user.dailyGoalXp ?? '',
+              user.createdAt || '',
+              user.lastLoginAt || '',
+              user.attempts ?? 0,
+              user.customLessons ?? 0,
+              user.lastActiveAt || '',
+            ]),
+            { truncated, total },
+          );
+        }
+
+        const adminResetPasswordMatch = pathName.match(
+          /^\/api\/admin\/users\/([^/]+)\/reset-password$/,
+        );
+        if (adminResetPasswordMatch && req.method === 'POST') {
+          const targetId = decodePathSegment(adminResetPasswordMatch[1]);
+          const target = await store.findUserById(targetId);
+          if (!target) {
+            return sendJson(res, 404, { error: '用户不存在' });
+          }
+          const body = await readJsonBody(req);
+          const result = await store.resetUserPasswordByAdmin(
+            targetId,
+            String(body.newPassword || ''),
+          );
+          if (!result.ok) {
+            return sendJson(res, 400, { error: result.error });
+          }
+          await recordAdminAudit(
+            store,
+            authUser,
+            'user.reset_password',
+            'user',
+            targetId,
+            `@${target.username}`,
+          );
+          return sendJson(res, 200, {
+            ok: true,
+            message: '密码已重置，该用户的登录状态已全部失效。',
+          });
+        }
+
+        const adminUserMatch = pathName.match(/^\/api\/admin\/users\/([^/]+)$/);
+        if (adminUserMatch && req.method === 'GET') {
+          const targetId = decodePathSegment(adminUserMatch[1]);
+          const detail = await buildAdminUserDetail(store, targetId);
+          if (!detail) {
+            return sendJson(res, 404, { error: '用户不存在' });
+          }
+          return sendJson(res, 200, detail);
+        }
+        if (adminUserMatch && req.method === 'PUT') {
+          const targetId = decodePathSegment(adminUserMatch[1]);
+          const target = await store.findUserById(targetId);
+          if (!target) {
+            return sendJson(res, 404, { error: '用户不存在' });
+          }
+          const body = await readJsonBody(req);
+          const normalized = normalizeAdminUserPatch(body);
+          if (!normalized.ok) {
+            return sendJson(res, 400, { error: normalized.error });
+          }
+          const patch = normalized.patch;
+          const targetRole = target.role || 'user';
+          const targetStatus = target.status || 'active';
+          const nextRole = patch.role !== undefined ? patch.role : targetRole;
+          const nextStatus =
+            patch.status !== undefined ? patch.status : targetStatus;
+          if (targetId === authUser.id) {
+            if (nextStatus === 'disabled') {
+              return sendJson(res, 400, {
+                error: '不能禁用当前登录的管理员账号',
+              });
+            }
+            if (nextRole !== 'admin') {
+              return sendJson(res, 400, {
+                error: '不能降级当前登录的管理员账号',
+              });
+            }
+          }
+          const isLosingActiveAdmin =
+            targetRole === 'admin' &&
+            targetStatus === 'active' &&
+            (nextRole !== 'admin' || nextStatus === 'disabled');
+          if (isLosingActiveAdmin) {
+            const activeAdmins = await countActiveAdmins(store);
+            if (activeAdmins <= 1) {
+              return sendJson(res, 400, {
+                error: '不能移除最后一个启用的管理员账号',
+              });
+            }
+          }
+          const updated = await store.adminUpdateUser(targetId, patch);
+          await recordAdminAudit(
+            store,
+            authUser,
+            'user.update',
+            'user',
+            targetId,
+            describeUserPatch(patch),
+          );
+          return sendJson(res, 200, { user: updated });
+        }
+        if (adminUserMatch && req.method === 'DELETE') {
+          const targetId = decodePathSegment(adminUserMatch[1]);
+          if (targetId === authUser.id) {
+            return sendJson(res, 400, {
+              error: '不能删除当前登录的管理员账号',
+            });
+          }
+          const target = await store.findUserById(targetId);
+          if (!target) {
+            return sendJson(res, 404, { error: '用户不存在' });
+          }
+          if (
+            (target.role || 'user') === 'admin' &&
+            (target.status || 'active') === 'active'
+          ) {
+            const activeAdmins = await countActiveAdmins(store);
+            if (activeAdmins <= 1) {
+              return sendJson(res, 400, {
+                error: '不能删除最后一个启用的管理员账号',
+              });
+            }
+          }
+          const removed = await store.deleteUser(targetId);
+          if (removed) {
+            await recordAdminAudit(
+              store,
+              authUser,
+              'user.delete',
+              'user',
+              targetId,
+              `@${target.username}`,
+            );
+          }
+          return sendJson(res, removed ? 200 : 404, { ok: removed });
+        }
+
+        // ---------------- Admin: site configuration ----------------
+        if (pathName === '/api/admin/site') {
+          if (req.method === 'GET') {
+            const settings = await store.getSiteSettings();
+            return sendJson(res, 200, {
+              site: await resolvePublicSiteInfo(store, init),
+              policy: await resolveSitePolicy(store),
+              storageType: store.storageType || 'json',
+              updatedAt: settings?.updatedAt || null,
+            });
+          }
+          if (req.method === 'PUT') {
+            const body = await readJsonBody(req);
+            const bodyObj = body && typeof body === 'object' ? body : {};
+            const hasPolicy = bodyObj.policy !== undefined;
+            const rawSite = bodyObj.site !== undefined
+              ? bodyObj.site
+              : (hasPolicy ? null : bodyObj);
+            let sitePatch = null;
+            let policyPatch = null;
+            if (
+              rawSite &&
+              typeof rawSite === 'object' &&
+              Object.keys(rawSite).length > 0
+            ) {
+              const normalizedSite = normalizeSiteInfoPatch(rawSite);
+              if (!normalizedSite.ok) {
+                return sendJson(res, 400, { error: normalizedSite.error });
+              }
+              sitePatch = normalizedSite.site;
+            }
+            if (hasPolicy) {
+              const normalizedPolicy = normalizeSitePolicyPatch(bodyObj.policy);
+              if (!normalizedPolicy.ok) {
+                return sendJson(res, 400, { error: normalizedPolicy.error });
+              }
+              policyPatch = normalizedPolicy.policy;
+            }
+            if (!sitePatch && !policyPatch) {
+              return sendJson(res, 400, { error: '没有可更新的站点配置' });
+            }
+            if (sitePatch) {
+              const existing = (await store.getSiteSettings()) || {};
+              const currentSite =
+                existing.site && typeof existing.site === 'object'
+                  ? existing.site
+                  : {};
+              await store.saveSiteSettings({
+                site: { ...currentSite, ...sitePatch },
+              });
+              if (init && typeof init.updateSiteInfo === 'function') {
+                try {
+                  init.updateSiteInfo(sitePatch);
+                } catch (error) {
+                  console.error(
+                    '[admin] Failed to persist site info in init state:',
+                    error?.message || error,
+                  );
+                }
+              }
+              await recordAdminAudit(
+                store,
+                authUser,
+                'site.update',
+                'site',
+                'site',
+                Object.keys(sitePatch).join(', '),
+              );
+            }
+            if (policyPatch) {
+              await store.saveSitePolicy(policyPatch);
+              await recordAdminAudit(
+                store,
+                authUser,
+                'site.policy_update',
+                'site',
+                'policy',
+                Object.entries(policyPatch)
+                  .map(([key, value]) => `${key}=${value}`)
+                  .join('; '),
+              );
+            }
+            return sendJson(res, 200, {
+              ok: true,
+              site: await resolvePublicSiteInfo(store, init),
+              policy: await resolveSitePolicy(store),
+            });
+          }
+        }
+
+        // ---------------- Admin: speech assessment runtime settings ----------------
+        if (pathName === '/api/admin/speech') {
+          if (req.method === 'GET') {
+            const settings = (await store.getSiteSettings()) || {};
+            return sendJson(res, 200, {
+              speech: speechSettingsView(settings.speech),
+              storageType: store.storageType || 'json',
+            });
+          }
+          if (req.method === 'PUT') {
+            const body = await readJsonBody(req);
+            const rawPatch =
+              body && typeof body === 'object' && body.speech !== undefined
+                ? body.speech
+                : body;
+            const normalized = normalizeSpeechSettingsPatch(rawPatch);
+            if (!normalized.ok) {
+              return sendJson(res, 400, { error: normalized.error });
+            }
+            const settings = (await store.getSiteSettings()) || {};
+            const existing =
+              settings.speech &&
+              typeof settings.speech === 'object' &&
+              !Array.isArray(settings.speech)
+                ? { ...settings.speech }
+                : {};
+            const patch = normalized.patch;
+            const changedFields = [];
+            for (const field of [
+              'provider',
+              'region',
+              'endpoint',
+              'prosody',
+              'timeoutMs',
+              'maxAudioBytes',
+              'maxDurationMs',
+            ]) {
+              if (Object.prototype.hasOwnProperty.call(patch, field)) {
+                existing[field] = patch[field];
+                changedFields.push(field);
+              }
+            }
+            if (patch.clearKey) {
+              delete existing.key;
+              changedFields.push('clearKey');
+            } else if (Object.prototype.hasOwnProperty.call(patch, 'key')) {
+              existing.key = patch.key;
+              changedFields.push('key');
+            }
+            if (changedFields.length === 0) {
+              return sendJson(res, 400, { error: '没有可更新的语音配置字段' });
+            }
+            existing.updatedAt = new Date().toISOString();
+            await store.saveSiteSettings({ speech: existing });
+            const auditDetail = changedFields
+              .map((field) => {
+                if (field === 'key') return 'key=updated';
+                if (field === 'clearKey') return 'key=cleared';
+                return field;
+              })
+              .join(', ');
+            await recordAdminAudit(
+              store,
+              authUser,
+              'speech.update',
+              'speech',
+              'speech',
+              auditDetail,
+            );
+            return sendJson(res, 200, {
+              ok: true,
+              speech: speechSettingsView(existing),
+            });
+          }
+        }
+
+        // ---------------- Admin: client releases ----------------
+        if (req.method === 'GET' && pathName === '/api/admin/releases') {
+          const items = sortReleases(await listStoredReleases(store)).map(
+            adminReleaseView,
+          );
+          return sendJson(res, 200, {
+            items,
+            total: items.length,
+            platforms: RELEASE_PLATFORMS.map((id) => ({
+              id,
+              label: RELEASE_PLATFORM_LABELS[id],
+              hint: RELEASE_PLATFORM_HINTS[id],
+            })),
+            limits: { maxBytes: MAX_RELEASE_BYTES },
+            storageType: store.storageType || 'json',
+          });
+        }
+
+        if (req.method === 'POST' && pathName === '/api/admin/releases/upload') {
+          const meta = normalizeReleaseMeta({
+            platform: url.searchParams.get('platform') ?? '',
+            version: url.searchParams.get('version') ?? '',
+            title: url.searchParams.get('title') ?? '',
+            filename: url.searchParams.get('filename') ?? '',
+            notes: url.searchParams.get('notes') ?? '',
+            published: url.searchParams.get('published') ?? undefined,
+            sortOrder: url.searchParams.get('sortOrder') ?? undefined,
+          });
+          if (!meta.ok) {
+            return sendJson(res, 400, { error: meta.error });
+          }
+          const id = createReleaseId();
+          const dir = releaseStorageDir(process.env);
+          const tempPath = path.resolve(dir, `.upload-${id}.tmp`);
+          let upload;
+          try {
+            upload = await receiveReleaseUpload(req, tempPath, {
+              maxBytes: MAX_RELEASE_BYTES,
+            });
+          } catch (error) {
+            const statusCode = Number(error?.statusCode) || 500;
+            if (statusCode >= 500) {
+              console.error('[releases] Upload failed:', error?.message || error);
+            }
+            return sendJson(res, statusCode, {
+              error: error?.message || '安装包上传失败',
+            });
+          }
+          let committed;
+          try {
+            committed = commitReleaseFile(
+              tempPath,
+              id,
+              meta.value.filename,
+              process.env,
+            );
+          } catch (error) {
+            console.error('[releases] Commit failed:', error?.message || error);
+            try {
+              fs.rmSync(tempPath, { force: true });
+            } catch (cleanupError) {
+              console.error(
+                '[releases] Failed to clean temp file:',
+                cleanupError?.message || cleanupError,
+              );
+            }
+            const statusCode = Number(error?.statusCode) || 500;
+            return sendJson(res, statusCode, {
+              error: error?.message || '保存安装包文件失败',
+            });
+          }
+          const now = new Date().toISOString();
+          const record = {
+            id,
+            ...meta.value,
+            storedName: committed.storedName,
+            size: upload.size,
+            sha256: upload.sha256,
+            publishedAt: meta.value.published ? now : null,
+            createdAt: now,
+            updatedAt: now,
+          };
+          try {
+            const existing = await listStoredReleases(store);
+            await saveStoredReleases(store, [record, ...existing]);
+          } catch (error) {
+            console.error('[releases] Failed to save metadata:', error?.message || error);
+            try {
+              fs.rmSync(committed.resolvedPath, { force: true });
+            } catch (cleanupError) {
+              console.error(
+                '[releases] Failed to remove orphaned file:',
+                cleanupError?.message || cleanupError,
+              );
+            }
+            return sendJson(res, 500, { error: '保存发布记录失败，请重试' });
+          }
+          await recordAdminAudit(
+            store,
+            authUser,
+            'release.upload',
+            'release',
+            id,
+            `${meta.value.platform} ${meta.value.version} ${meta.value.filename} ` +
+              `(${upload.size} bytes, sha256 ${upload.sha256})`,
+          );
+          return sendJson(res, 201, {
+            ok: true,
+            release: adminReleaseView(record),
+          });
+        }
+
+        const adminReleaseMatch = pathName.match(
+          /^\/api\/admin\/releases\/([^/]+)$/,
+        );
+        if (adminReleaseMatch && req.method === 'PUT') {
+          const releaseId = decodePathSegment(adminReleaseMatch[1]);
+          const items = await listStoredReleases(store);
+          const index = items.findIndex((item) => item.id === releaseId);
+          if (index < 0) {
+            return sendJson(res, 404, { error: '发布记录不存在' });
+          }
+          const current = items[index];
+          const body = await readJsonBody(req);
+          const rawPatch =
+            body && typeof body === 'object' && body.release !== undefined
+              ? body.release
+              : body;
+          const normalized = normalizeReleaseMeta(rawPatch, { partial: true });
+          if (!normalized.ok) {
+            return sendJson(res, 400, { error: normalized.error });
+          }
+          const merged = { ...current, ...normalized.value };
+          const recheck = normalizeReleaseMeta(
+            {
+              platform: merged.platform,
+              version: merged.version,
+              title: merged.title,
+              filename: merged.filename,
+              notes: merged.notes,
+              published: merged.published,
+              sortOrder: merged.sortOrder,
+            },
+            { partial: false },
+          );
+          if (!recheck.ok) {
+            return sendJson(res, 400, { error: recheck.error });
+          }
+          const next = { ...merged, ...recheck.value };
+          if (!current.published && next.published) {
+            next.publishedAt = new Date().toISOString();
+          } else if (current.published && !next.published) {
+            next.publishedAt = null;
+          }
+          next.updatedAt = new Date().toISOString();
+          items[index] = next;
+          await saveStoredReleases(store, items);
+          await recordAdminAudit(
+            store,
+            authUser,
+            'release.update',
+            'release',
+            releaseId,
+            `${next.platform} ${next.version} ` +
+              `fields=${Object.keys(normalized.value).join(',')} published=${next.published}`,
+          );
+          return sendJson(res, 200, {
+            ok: true,
+            release: adminReleaseView(next),
+          });
+        }
+
+        if (adminReleaseMatch && req.method === 'DELETE') {
+          const releaseId = decodePathSegment(adminReleaseMatch[1]);
+          const items = await listStoredReleases(store);
+          const target = items.find((item) => item.id === releaseId);
+          if (!target) {
+            return sendJson(res, 404, { error: '发布记录不存在' });
+          }
+          await saveStoredReleases(
+            store,
+            items.filter((item) => item.id !== releaseId),
+          );
+          removeStoredReleaseFile(target, process.env);
+          await recordAdminAudit(
+            store,
+            authUser,
+            'release.delete',
+            'release',
+            releaseId,
+            `${target.platform} ${target.version} ${target.filename}`,
+          );
+          return sendJson(res, 200, { ok: true, id: releaseId });
+        }
+
+        // ---------------- Admin: authentication logs ----------------
+        if (req.method === 'GET' && pathName === '/api/admin/auth-logs') {
+          const { limit, offset } = parseAdminPageParams(url, {
+            defaultLimit: 20,
+            maxLimit: 100,
+          });
+          const result = await store.listAuthLogs({
+            q: url.searchParams.get('q') || '',
+            event: url.searchParams.get('event') || '',
+            status: url.searchParams.get('status') || '',
+            limit,
+            offset,
+          });
+          return sendJson(res, 200, {
+            ...result,
+            stats: await store.getAuthLogStats(),
+          });
+        }
+        if (req.method === 'GET' && pathName === '/api/admin/auth-logs/export') {
+          const result = await store.listAuthLogs({
+            q: url.searchParams.get('q') || '',
+            event: url.searchParams.get('event') || '',
+            status: url.searchParams.get('status') || '',
+            limit: 5000,
+            offset: 0,
+            maxLimit: 5000,
+          });
+          const exportTotal = Number(result.total) || result.items.length;
+          const truncated = exportTotal > result.items.length;
+          await recordAdminAudit(
+            store,
+            authUser,
+            'auth-log.export',
+            'auth_log',
+            'csv',
+            `导出登录日志 CSV ${result.items.length} 条` + (truncated ? `（共 ${exportTotal} 条，已截断）` : ''),
+          );
+          const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+          return sendCsv(
+            res,
+            `linguapulse-auth-logs-${stamp}.csv`,
+            ['ID', '时间', '事件', '状态', '用户名', '用户ID', 'IP', 'User-Agent', '详情'],
+            result.items.map((log) => [
+              log.id,
+              log.createdAt || '',
+              log.event || '',
+              log.status || '',
+              log.username || '',
+              log.userId || '',
+              log.ip || '',
+              log.userAgent || '',
+              log.detail || '',
+            ]),
+            { truncated, total: exportTotal },
+          );
+        }
+
+        // ---------------- Admin: site announcements ----------------
+        if (req.method === 'GET' && pathName === '/api/admin/announcements') {
+          const { limit, offset } = parseAdminPageParams(url, {
+            defaultLimit: 20,
+            maxLimit: 100,
+          });
+          const result = await store.listAnnouncements({
+            q: url.searchParams.get('q') || '',
+            status: url.searchParams.get('status') || '',
+            limit,
+            offset,
+          });
+          return sendJson(res, 200, result);
+        }
+        if (req.method === 'POST' && pathName === '/api/admin/announcements') {
+          const body = await readJsonBody(req);
+          const normalized = normalizeAnnouncementPatch(body, { partial: false });
+          if (!normalized.ok) {
+            return sendJson(res, 400, { error: normalized.error });
+          }
+          const announcement = await store.createAnnouncement(
+            normalized.announcement,
+            authUser.id,
+          );
+          await recordAdminAudit(
+            store,
+            authUser,
+            'announcement.create',
+            'announcement',
+            announcement.id,
+            announcement.title,
+          );
+          return sendJson(res, 201, { ok: true, announcement });
+        }
+        const adminAnnouncementMatch = pathName.match(
+          /^\/api\/admin\/announcements\/([^/]+)$/,
+        );
+        if (adminAnnouncementMatch && req.method === 'PUT') {
+          const announcementId = decodePathSegment(adminAnnouncementMatch[1]);
+          const existing = await store.getAnnouncement(announcementId);
+          if (!existing) {
+            return sendJson(res, 404, { error: '公告不存在' });
+          }
+          const body = await readJsonBody(req);
+          const normalized = normalizeAnnouncementPatch(body, { partial: true });
+          if (!normalized.ok) {
+            return sendJson(res, 400, { error: normalized.error });
+          }
+          const announcement = await store.updateAnnouncement(
+            announcementId,
+            normalized.announcement,
+            authUser.id,
+          );
+          if (!announcement) {
+            return sendJson(res, 404, { error: '公告不存在' });
+          }
+          await recordAdminAudit(
+            store,
+            authUser,
+            'announcement.update',
+            'announcement',
+            announcementId,
+            ('更新公告：' + existing.title).slice(0, 200),
+          );
+          return sendJson(res, 200, { ok: true, announcement });
+        }
+        if (adminAnnouncementMatch && req.method === 'DELETE') {
+          const announcementId = decodePathSegment(adminAnnouncementMatch[1]);
+          const existing = await store.getAnnouncement(announcementId);
+          if (!existing) {
+            return sendJson(res, 404, { error: '公告不存在' });
+          }
+          const removed = await store.deleteAnnouncement(announcementId);
+          if (!removed) {
+            return sendJson(res, 404, { error: '公告不存在' });
+          }
+          await recordAdminAudit(
+            store,
+            authUser,
+            'announcement.delete',
+            'announcement',
+            announcementId,
+            ('删除公告：' + existing.title).slice(0, 200),
+          );
+          return sendJson(res, 200, { ok: true });
+        }
+
+        // ---------------- Admin: dashboard overview ----------------
+        if (req.method === 'GET' && pathName === '/api/admin/overview') {
+          const [
+            stats,
+            trends,
+            authStats,
+            recentUsersResult,
+            recentAuditResult,
+            recentAuthResult,
+            recentAnnouncementsResult,
+            announcementCounts,
+            schema,
+            policy,
+          ] = await Promise.all([
+            store.getAdminSystemStats(),
+            store.getAdminTrends({ days: 7 }),
+            store.getAuthLogStats(),
+            store.queryAdminUsers({ limit: 5, offset: 0 }),
+            store.listAuditLogs({ limit: 6, offset: 0 }),
+            store.listAuthLogs({ limit: 6, offset: 0 }),
+            store.listAnnouncements({ limit: 5, offset: 0 }),
+            loadAnnouncementCounts(store),
+            store.getSchemaStatus(),
+            resolveSitePolicy(store),
+          ]);
+          return sendJson(res, 200, {
+            stats,
+            trends,
+            authStats,
+            announcements: {
+              total: announcementCounts.total,
+              published: announcementCounts.published,
+            },
+            recentUsers: recentUsersResult.items,
+            recentAudit: recentAuditResult.items,
+            recentAuth: recentAuthResult.items,
+            recentAnnouncements: recentAnnouncementsResult.items,
+            schema,
+            policy,
+            generatedAt: new Date().toISOString(),
+          });
+        }
+
+        // ---------------- Admin: detailed learning data tracking ----------------
+        if (req.method === 'GET' && pathName === '/api/admin/tracking') {
+          const now = new Date();
+          const days = normalizeTrackingDays(url.searchParams.get('days'), {
+            fallback: 30,
+            max: 180,
+          });
+          const snapshot = await loadTrackingSnapshotInputs(store, days, now);
+          const tracking = buildAdminTracking({
+            attempts: snapshot.attempts,
+            events: snapshot.events,
+            users: snapshot.users,
+            now,
+            days,
+            q: (url.searchParams.get('q') || '').trim().slice(0, 80),
+            userPage: positiveIntParam(url, 'userPage', 1, 1, 10000),
+            userPageSize: positiveIntParam(url, 'userPageSize', 10, 1, 100),
+          });
+          return sendJson(res, 200, tracking);
+        }
+
+        if (req.method === 'GET' && pathName === '/api/admin/tracking/export') {
+          const now = new Date();
+          const days = normalizeTrackingDays(url.searchParams.get('days'), {
+            fallback: 30,
+            max: 180,
+          });
+          const snapshot = await loadTrackingSnapshotInputs(store, days, now);
+          const tracking = buildAdminTracking({
+            attempts: snapshot.attempts,
+            events: snapshot.events,
+            users: snapshot.users,
+            now,
+            days,
+            q: (url.searchParams.get('q') || '').trim().slice(0, 80),
+            userPage: 1,
+            userPageSize: 5000,
+          });
+          const exportRows = tracking.userTable.items;
+          const exportTotal = Number(tracking.userTable.total) || exportRows.length;
+          const truncated = exportTotal > exportRows.length;
+          await recordAdminAudit(
+            store,
+            authUser,
+            'tracking.export',
+            'tracking',
+            'csv',
+            `导出追踪 CSV ${exportRows.length} 条` + (truncated ? `（共 ${exportTotal} 条，已截断）` : ''),
+          );
+          const stamp = now.toISOString().slice(0, 10).replace(/-/g, '');
+          return sendCsv(
+            res,
+            `linguapulse-tracking-${stamp}.csv`,
+            [
+              '用户ID',
+              '用户名',
+              '昵称',
+              '角色',
+              '状态',
+              '目标等级',
+              '注册时间',
+              '最近登录',
+              `范围(${days}天)训练次数`,
+              '听写次数',
+              '口语次数',
+              '平均分',
+              '最高分',
+              '活跃天数',
+              '当前连续天数',
+              '绘本阅读',
+              '读完绘本',
+              '词汇练习',
+              '最近活跃',
+            ],
+            exportRows.map((row) => [
+              row.id,
+              row.username,
+              row.displayName,
+              row.role,
+              row.status,
+              row.targetLevel,
+              row.createdAt,
+              row.lastLoginAt || '',
+              row.attempts,
+              row.dictation,
+              row.pronunciation,
+              row.avgScore,
+              row.bestScore,
+              row.activeDays,
+              row.currentStreak,
+              row.storyReads,
+              row.storyFinishes,
+              row.vocabPractices,
+              row.lastActiveAt || '',
+            ]),
+            { truncated, total: exportTotal },
+          );
+        }
+
+        // ---------------- Admin: content status & list ----------------
+        if (
+          req.method === 'GET' &&
+          pathName === '/api/admin/content/status'
+        ) {
+          const status = await store.getContentStatus();
+          return sendJson(res, 200, {
+            ...status,
+            contentVersion: getContentManifest().version,
+          });
+        }
+        if (
+          req.method === 'GET' &&
+          pathName === '/api/admin/content/stories'
+        ) {
+          const { limit, offset } = parseAdminPageParams(url, {
+            defaultLimit: 12,
+            maxLimit: 100,
+          });
+          const status = await store.getContentStatus();
+          const result = await store.queryStories({
+            level: url.searchParams.get('level') || '',
+            topic: url.searchParams.get('topic') || '',
+            q: url.searchParams.get('q') || '',
+            limit,
+            offset,
+          });
+          return sendJson(res, 200, {
+            ...result,
+            editable: status.editable,
+            storageType: status.storageType,
+            reason: status.reason,
+            seedInfo: status.seedInfo,
+            contentVersion: getContentManifest().version,
+          });
+        }
+
+        // ---------------- Admin: architecture schema status & upgrade ----------------
+        if (req.method === 'GET' && pathName === '/api/admin/schema') {
+          return sendJson(res, 200, {
+            schema: await store.getSchemaStatus(),
+          });
+        }
+        if (req.method === 'POST' && pathName === '/api/admin/schema/upgrade') {
+          const result = await store.upgradeSchema();
+          const applied = Array.isArray(result.applied) ? result.applied : [];
+          const detail = applied.length
+            ? `架构从 v${result.fromVersion} 升级到 v${result.toVersion}：` +
+              applied.map((m) => `v${m.version} ${m.title}`).join('、')
+            : `架构已是最新版本 v${result.toVersion}`;
+          await recordAdminAudit(
+            store,
+            authUser,
+            'schema.upgrade',
+            'schema',
+            'schema',
+            detail,
+          );
+          const schema = await store.getSchemaStatus();
+          return sendJson(res, 200, {
+            ok: true,
+            fromVersion: result.fromVersion,
+            toVersion: result.toVersion,
+            latestVersion: result.latestVersion,
+            applied,
+            upToDate: schema.upToDate,
+            schema,
+            message: applied.length
+              ? `架构已升级到 v${schema.currentVersion}`
+              : `架构已是最新版本 v${schema.currentVersion}`,
+          });
+        }
+
+        // ---------------- Admin: audit & system status ----------------
+        if (req.method === 'GET' && pathName === '/api/admin/audit') {
+          const { limit, offset } = parseAdminPageParams(url, {
+            defaultLimit: 20,
+            maxLimit: 100,
+          });
+          const result = await store.listAuditLogs({
+            limit,
+            offset,
+            action: url.searchParams.get('action') || '',
+            q: url.searchParams.get('q') || '',
+          });
+          return sendJson(res, 200, result);
+        }
+        if (req.method === 'GET' && pathName === '/api/admin/audit/export') {
+          const result = await store.listAuditLogs({
+            action: url.searchParams.get('action') || '',
+            q: url.searchParams.get('q') || '',
+            limit: 5000,
+            offset: 0,
+            maxLimit: 5000,
+          });
+          const exportTotal = Number(result.total) || result.items.length;
+          const truncated = exportTotal > result.items.length;
+          await recordAdminAudit(
+            store,
+            authUser,
+            'audit.export',
+            'audit',
+            'csv',
+            `导出审计日志 CSV ${result.items.length} 条` + (truncated ? `（共 ${exportTotal} 条，已截断）` : ''),
+          );
+          const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+          return sendCsv(
+            res,
+            `linguapulse-audit-${stamp}.csv`,
+            ['ID', '时间', '操作者用户名', '操作者昵称', '操作', '对象类型', '对象ID', '详情'],
+            result.items.map((log) => [
+              log.id,
+              log.createdAt || '',
+              log.actorUsername || '',
+              log.actorName || '',
+              log.action || '',
+              log.targetType || '',
+              log.targetId || '',
+              log.detail || '',
+            ]),
+            { truncated, total: exportTotal },
+          );
+        }
+        if (req.method === 'GET' && pathName === '/api/admin/system') {
+          const stats = await store.getAdminSystemStats();
+          const content = await store.getContentStatus();
+          const site = await resolvePublicSiteInfo(store, init);
+          const schema = await store.getSchemaStatus();
+          const policy = await resolveSitePolicy(store);
+          const authStats = await store.getAuthLogStats();
+          return sendJson(res, 200, {
+            stats,
+            authStats,
+            storage: { type: store.storageType || 'json' },
+            schema,
+            content: {
+              ...content,
+              contentVersion: getContentManifest().version,
+            },
+            site,
+            policy,
+            runtime: {
+              node: process.version,
+              platform: process.platform,
+              uptimeSeconds: Math.round(process.uptime()),
+              now: new Date().toISOString(),
+            },
+          });
+        }
+
+        // ---------------- Admin: picture-book content corrections ----------------
+        const adminStoryMatch = pathName.match(
+          /^\/api\/admin\/content\/stories\/([^/]+)$/,
+        );
+        if (adminStoryMatch && req.method === 'PUT') {
+          const body = await readJsonBody(req);
+          const storyId = decodePathSegment(adminStoryMatch[1]);
+          const result = await store.updateStory(storyId, body, authUser.id);
+          if (!result.ok) {
+            return sendJson(res, result.status || 400, { error: result.error });
+          }
+          await recordAdminAudit(
+            store,
+            authUser,
+            'content.story.update',
+            'story',
+            storyId,
+            '更新绘本信息',
+          );
+          return sendJson(res, 200, { ok: true, story: result.story });
+        }
+
+        const adminSentenceMatch = pathName.match(
+          /^\/api\/admin\/content\/stories\/([^/]+)\/sentences\/(\d+)$/,
+        );
+        if (adminSentenceMatch && req.method === 'PUT') {
+          const body = await readJsonBody(req);
+          const storyId = decodePathSegment(adminSentenceMatch[1]);
+          const sentenceIndex = Number(adminSentenceMatch[2]);
+          const result = await store.updateStorySentence(
+            storyId,
+            sentenceIndex,
+            body,
+            authUser.id,
+          );
+          if (!result.ok) {
+            return sendJson(res, result.status || 400, { error: result.error });
+          }
+          await recordAdminAudit(
+            store,
+            authUser,
+            'content.sentence.update',
+            'story',
+            storyId,
+            `第 ${sentenceIndex + 1} 句`,
+          );
+          return sendJson(res, 200, {
+            ok: true,
+            story: result.story,
+            sentenceIndex: result.sentenceIndex,
+          });
+        }
+
+        return sendJson(res, 404, { error: '未知的管理接口' });
+      }
+
+      if (req.method === 'GET' && pathName === '/api/users/me/state') {
+        const attempts = await store.getUserAttempts(authUser.id);
+        return sendJson(res, 200, {
+          level: evaluateUserProficiency(attempts),
+          progress: await store.getProgress(authUser.id),
+          attempts: attempts.slice(-100).reverse(),
+          lessons: await store.getCustomLessons(authUser.id),
+          settings: await store.getSettings(authUser.id),
+          syncedAt: new Date().toISOString(),
+        });
+      }
+
+      if (req.method === 'GET' && pathName === '/api/users/me/settings') {
+        return sendJson(res, 200, {
+          settings: await store.getSettings(authUser.id),
+        });
+      }
+
+      if (req.method === 'PUT' && pathName === '/api/users/me/settings') {
+        const body = await readJsonBody(req);
+        const settings = body.settings ?? body;
+        if (!settings || typeof settings !== 'object') {
+          return sendJson(res, 400, { error: 'settings 不能为空' });
+        }
+        const saved = await store.upsertSettings(
+          authUser.id,
+          settings,
+          settings.updatedAt,
+        );
+        return sendJson(res, 200, {
+          settings: saved,
+          syncedAt: new Date().toISOString(),
+        });
+      }
+
+      if (req.method === 'GET' && pathName === '/api/users/me/progress') {
+        return sendJson(res, 200, {
+          progress: await store.getProgress(authUser.id),
+        });
+      }
+
+      if (req.method === 'PUT' && pathName === '/api/users/me/progress') {
+        const body = await readJsonBody(req);
+        const economic = body.progress ?? body;
+        if (!economic || typeof economic !== 'object') {
+          return sendJson(res, 400, { error: 'progress 不能为空' });
+        }
+        // Re-derive so a counter change (hint token, chest claim) never
+        // invalidates the training state derived from attempts.
+        const saved = await store.saveProgress(
+          authUser.id,
+          deriveProgress(await store.getUserAttempts(authUser.id), { economic }),
+        );
+        return sendJson(res, 200, {
+          progress: saved,
+          syncedAt: new Date().toISOString(),
+        });
+      }
+
+      if (req.method === 'GET' && pathName === '/api/users/me/lessons') {
+        return sendJson(res, 200, {
+          lessons: await store.getCustomLessons(authUser.id),
+        });
+      }
+
+      if (req.method === 'GET' && pathName === '/api/users/me/level') {
+        const attempts = await store.getUserAttempts(authUser.id);
+        const level = evaluateUserProficiency(attempts);
+        return sendJson(res, 200, {
+          user: { id: authUser.id, username: authUser.username },
+          level,
+          progress: await store.getProgress(authUser.id),
+        });
+      }
+
+      if (req.method === 'GET' && pathName === '/api/users/me/history') {
+        const attempts = await store.getUserAttempts(authUser.id);
+        return sendJson(res, 200, {
+          user: { id: authUser.id, username: authUser.username },
+          attempts: attempts.slice(-50).reverse(),
+          progress: await store.getProgress(authUser.id),
+        });
+      }
+
+      if (req.method === 'GET' && pathName === '/api/users/me/records') {
+        const now = new Date();
+        const attempts = await store.getUserAttempts(authUser.id);
+        const events =
+          typeof store.getLearningEvents === 'function'
+            ? await store.getLearningEvents(authUser.id)
+            : [];
+        const level = evaluateUserProficiency(attempts);
+        const mode = ['dictation', 'pronunciation'].includes(url.searchParams.get('mode') || '')
+          ? String(url.searchParams.get('mode'))
+          : '';
+        const status = ['mastered', 'review', 'learning'].includes(url.searchParams.get('status') || '')
+          ? String(url.searchParams.get('status'))
+          : '';
+        const records = buildUserRecords({
+          attempts,
+          events,
+          user: store.publicUser(authUser),
+          level,
+          now,
+          days: normalizeTrackingDays(url.searchParams.get('days'), { fallback: 30, max: 180 }),
+          mode,
+          status,
+          q: (url.searchParams.get('q') || '').trim().slice(0, 80),
+          page: positiveIntParam(url, 'page', 1, 1, 10000),
+          pageSize: positiveIntParam(url, 'pageSize', 10, 1, 50),
+          timelinePage: positiveIntParam(url, 'timelinePage', 1, 1, 10000),
+          timelinePageSize: positiveIntParam(url, 'timelinePageSize', 10, 1, 50),
+        });
+        return sendJson(res, 200, records);
+      }
+
+      if (req.method === 'POST' && pathName === '/api/lessons') {
+        const body = await readJsonBody(req);
+        const text = String(body.text || '').trim();
+        if (text.length < 3) {
+          return sendJson(res, 400, { error: '英文句子至少需要 3 个字符' });
+        }
+        const created = await store.addCustomLesson(authUser.id, body);
+        return sendJson(res, 201, { lesson: created });
+      }
+      return sendJson(res, 404, { error: 'Not found' });
+    } catch (err) {
+      const statusCode =
+        Number.isInteger(err?.statusCode) && err.statusCode >= 400 && err.statusCode < 600
+          ? err.statusCode
+          : 500;
+      if (statusCode >= 500) {
+        console.error('[app] Unhandled request error:', err?.message || err);
+      }
+      return sendJson(res, statusCode, {
+        error: err?.message || 'Internal server error',
+      });
+    }
+  };
+}
+
+export function startServer({
+  store,
+  port = 8787,
+  host = '127.0.0.1',
+  init = null,
+  loginLimiter = null,
+  speechFetch = null,
+}) {
+  const server = http.createServer(
+    createApp(store, { init, loginLimiter, speechFetch }),
+  );
+  return new Promise((resolve) => {
+    server.listen(port, host, () => resolve(server));
+  });
+}
+
+function sendHtmlBundle(req, res, bundle) {
+  const securityHeaders = {
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Vary': 'Accept-Encoding',
+    'ETag': bundle.etag,
+    'Cache-Control': 'no-cache',
+  };
+  if (req.headers['if-none-match'] === bundle.etag) {
+    res.writeHead(304, securityHeaders);
+    res.end();
+    return;
+  }
+  const accept = String(req.headers['accept-encoding'] || '');
+  if (accept.includes('br')) {
+    res.writeHead(200, {
+      ...securityHeaders,
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Encoding': 'br',
+      'Content-Length': bundle.br.length,
+    });
+    res.end(bundle.br);
+    return;
+  }
+  if (accept.includes('gzip')) {
+    res.writeHead(200, {
+      ...securityHeaders,
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Encoding': 'gzip',
+      'Content-Length': bundle.gzip.length,
+    });
+    res.end(bundle.gzip);
+    return;
+  }
+  res.writeHead(200, {
+    ...securityHeaders,
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Length': bundle.raw.length,
+  });
+  res.end(bundle.raw);
+}
+
+/**
+ * Serves content-hashed portal assets. The filename embeds the content hash,
+ * so responses are immutable for a year; ETag/304 and Brotli/Gzip revalidation
+ * still work for clients that re-request a URL.
+ */
+function sendPortalAsset(req, res, asset) {
+  const headers = {
+    'Content-Type': asset.contentType,
+    'X-Content-Type-Options': 'nosniff',
+    'Vary': 'Accept-Encoding',
+    'ETag': asset.bundle.etag,
+    'Cache-Control': 'public, max-age=31536000, immutable',
+  };
+  if (req.headers['if-none-match'] === asset.bundle.etag) {
+    res.writeHead(304, headers);
+    res.end();
+    return;
+  }
+  const accept = String(req.headers['accept-encoding'] || '');
+  if (accept.includes('br')) {
+    res.writeHead(200, {
+      ...headers,
+      'Content-Encoding': 'br',
+      'Content-Length': asset.bundle.br.length,
+    });
+    res.end(asset.bundle.br);
+    return;
+  }
+  if (accept.includes('gzip')) {
+    res.writeHead(200, {
+      ...headers,
+      'Content-Encoding': 'gzip',
+      'Content-Length': asset.bundle.gzip.length,
+    });
+    res.end(asset.bundle.gzip);
+    return;
+  }
+  res.writeHead(200, {
+    ...headers,
+    'Content-Length': asset.bundle.raw.length,
+  });
+  res.end(asset.bundle.raw);
+}
+
+function serveInitPage(req, res, init) {
+  if (req.method !== 'GET') {
+    return sendJson(res, 405, { error: 'Method not allowed' });
+  }
+  if (!init) {
+    return sendJson(res, 404, { error: 'Not found' });
+  }
+  if (init.isCompleted()) {
+    res.writeHead(302, { Location: '/', 'Cache-Control': 'no-store' });
+    res.end();
+    return;
+  }
+  return sendHtmlBundle(req, res, getInitBundle());
+}
+
+function isLoopbackAddress(address) {
+  const value = String(address || '').toLowerCase();
+  return (
+    value === '127.0.0.1' ||
+    value === '::1' ||
+    value === '::ffff:127.0.0.1'
+  );
+}
+
+/**
+ * Guards the installer API against cross-site requests and proxied remote
+ * callers without an Origin header. Same-origin browser requests always carry
+ * an Origin header whose host must match the Host header, or a
+ * Sec-Fetch-Site value of `same-origin`/`none` (covers same-origin GETs behind
+ * a reverse proxy, which browsers send without Origin). Header-less callers
+ * are only trusted when they connect directly over loopback (local curl/tests).
+ */
+function isSameOriginRequest(req) {
+  const host = String(req.headers.host || '');
+  if (!host) return false;
+  const origin = req.headers.origin;
+  if (origin) {
+    try {
+      return new URL(origin).host === host;
+    } catch (error) {
+      console.error('[init] Invalid Origin header:', error?.message || error);
+      return false;
+    }
+  }
+  const fetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+  if (fetchSite) {
+    return fetchSite === 'same-origin' || fetchSite === 'none';
+  }
+  const hasForwardingHeader = Boolean(
+    req.headers['x-forwarded-for'] ||
+      req.headers['x-forwarded-host'] ||
+      req.headers['x-real-ip'] ||
+      req.headers.forwarded,
+  );
+  if (hasForwardingHeader) return false;
+  return isLoopbackAddress(req.socket?.remoteAddress);
+}
+
+async function handleInitApi(req, res, pathName, init) {
+  if (!init) {
+    return sendJson(res, 404, { error: 'Not found' });
+  }
+  if (!isSameOriginRequest(req)) {
+    return sendJson(res, 403, { error: 'Forbidden origin' });
+  }
+  if (init.isCompleted()) {
+    return sendJson(res, 403, {
+      error: '站点已完成初始化，安装向导已锁定',
+      completed: true,
+      redirect: '/',
+    });
+  }
+
+  if (req.method === 'GET' && pathName === '/api/init/status') {
+    return sendJson(res, 200, init.getStatus());
+  }
+
+  if (req.method === 'GET' && pathName === '/api/init/job') {
+    return sendJson(res, 200, init.getJob());
+  }
+
+  if (req.method === 'POST' && pathName === '/api/init/test-database') {
+    const body = await readJsonBody(req);
+    const result = await init.testDatabase(body.storage ?? body.database ?? body);
+    return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'POST' && pathName === '/api/init/detect-environment') {
+    const body = await readJsonBody(req);
+    const result = await init.detectEnvironment(body.environment ?? body);
+    return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'POST' && pathName === '/api/init/prepare-environment') {
+    const body = await readJsonBody(req);
+    const result = init.startPrepareEnvironment(body);
+    if (result.error) {
+      return sendJson(res, result.statusCode || 400, { error: result.error });
+    }
+    return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'POST' && pathName === '/api/init/initialize') {
+    const body = await readJsonBody(req);
+    const result = init.startInitialize(body);
+    if (result.error) {
+      return sendJson(res, result.statusCode || 400, { error: result.error });
+    }
+    return sendJson(res, 200, result);
+  }
+
+  return sendJson(res, 404, { error: 'Not found' });
+}
+
+const ASSET_CONTENT_TYPES = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.m4a': 'audio/mp4',
+  '.onnx': 'application/octet-stream',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+/**
+ * Serves files under `server/assets/` (illustrations, audio, ONNX models).
+ * Only whitelisted types are exposed, the resolved path must stay inside the
+ * assets directory, and large files support single-range HTTP downloads.
+ */
+function serveAsset(req, res, pathName) {
+  const target = resolveAssetPath(pathName);
+  if (target.forbidden) return sendJson(res, 403, { error: 'Forbidden' });
+  if (target.invalid) return sendJson(res, 400, { error: 'Invalid asset path' });
+  const resolved = target.resolved;
+  const contentType = ASSET_CONTENT_TYPES[path.extname(resolved).toLowerCase()];
+  const stat = fs.existsSync(resolved) ? fs.statSync(resolved) : null;
+  if (!contentType || !stat || !stat.isFile()) {
+    return sendJson(res, 404, { error: 'Asset not found' });
+  }
+  const headers = buildAssetHeaders(stat, contentType);
+  if (req.headers['if-none-match'] === headers.ETag) {
+    res.writeHead(304, headers);
+    res.end();
+    return;
+  }
+  const range = parseByteRange(req.headers.range, stat.size);
+  if (range === 'invalid') {
+    res.writeHead(416, { ...headers, 'Content-Range': `bytes */${stat.size}` });
+    res.end();
+    return;
+  }
+  if (range) {
+    res.writeHead(206, {
+      ...headers,
+      'Content-Range': `bytes ${range.start}-${range.end}/${stat.size}`,
+      'Content-Length': range.end - range.start + 1,
+    });
+    streamAssetFile(res, resolved, { start: range.start, end: range.end });
+    return;
+  }
+  res.writeHead(200, { ...headers, 'Content-Length': stat.size });
+  streamAssetFile(res, resolved);
+}
+
+/** Resolves a public asset URL, rejecting traversal outside `assets/`. */
+function resolveAssetPath(pathName) {
+  const assetsRoot = path.resolve(__dirname, '../assets');
+  let relative;
+  try {
+    relative = decodeURIComponent(pathName.replace(/^\/assets\//, ''));
+  } catch (error) {
+    console.error('[assets] Invalid path encoding:', error?.message || error);
+    return { invalid: true, resolved: '' };
+  }
+  const resolved = path.resolve(assetsRoot, relative);
+  if (!resolved.startsWith(assetsRoot + path.sep) && resolved !== assetsRoot) {
+    return { forbidden: true, resolved: '' };
+  }
+  return { resolved };
+}
+
+/** Builds cache and content headers shared by full and partial responses. */
+function buildAssetHeaders(stat, contentType) {
+  const etag = `"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+  return {
+    'Content-Type': contentType,
+    'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
+    'Accept-Ranges': 'bytes',
+    'ETag': etag,
+    'X-Content-Type-Options': 'nosniff',
+  };
+}
+
+/** Parses a single `bytes=start-end` range, returning null or 'invalid'. */
+function parseByteRange(header, size) {
+  if (!header) return null;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(String(header).trim());
+  if (!match) return 'invalid';
+  const [, rawStart, rawEnd] = match;
+  if (rawStart === '' && rawEnd === '') return 'invalid';
+  const suffix = rawStart === '' ? Number(rawEnd) : NaN;
+  if (rawStart === '' && (!Number.isFinite(suffix) || suffix <= 0)) {
+    return 'invalid';
+  }
+  const start = rawStart === '' ? Math.max(0, size - suffix) : Number(rawStart);
+  const end = rawEnd === '' || rawStart === '' ? size - 1 : Number(rawEnd);
+  if (
+    !Number.isFinite(start) ||
+    !Number.isFinite(end) ||
+    start < 0 ||
+    start >= size ||
+    end < start
+  ) {
+    return 'invalid';
+  }
+  return { start, end: Math.min(end, size - 1) };
+}
+
+/** Pipes an asset file into the response, logging and aborting on errors. */
+function streamAssetFile(res, resolved, options = {}) {
+  const stream = fs.createReadStream(resolved, options);
+  stream.on('error', (error) => {
+    console.error('[assets] Stream failed:', error?.message || error);
+    res.destroy(error);
+  });
+  stream.pipe(res);
+}
+
+/**
+ * Serves a published client release by id. Supports ETag/304 and a single
+ * byte range (resumable mobile downloads) and always sends the display
+ * filename as an attachment without ever exposing the storage path.
+ */
+function serveReleaseDownload(req, res, release) {
+  const target = resolveStoredReleasePath(release, process.env);
+  let stat = null;
+  if (target) {
+    try {
+      stat = fs.statSync(target.resolved);
+    } catch (error) {
+      if (error?.code !== 'ENOENT') {
+        console.error('[releases] Failed to stat release file:', error?.message || error);
+      }
+      stat = null;
+    }
+  }
+  if (!target || !stat || !stat.isFile()) {
+    return sendJson(res, 404, { error: '安装包文件不存在' });
+  }
+  const safeName = /^[A-Za-z0-9._-]+$/.test(String(release.filename || ''))
+    ? release.filename
+    : 'linguapulse-release.bin';
+  const headers = {
+    'Content-Type': releaseContentType(safeName),
+    'Content-Disposition': `attachment; filename="${safeName}"`,
+    'Cache-Control': 'no-cache',
+    'Accept-Ranges': 'bytes',
+    ETag: `"rel-${String(release.sha256 || '').slice(0, 16)}-${stat.size.toString(16)}"`,
+    'X-Content-Type-Options': 'nosniff',
+  };
+  if (req.headers['if-none-match'] === headers.ETag) {
+    res.writeHead(304, headers);
+    res.end();
+    return;
+  }
+  const range = parseByteRange(req.headers.range, stat.size);
+  if (range === 'invalid') {
+    res.writeHead(416, { ...headers, 'Content-Range': `bytes */${stat.size}` });
+    res.end();
+    return;
+  }
+  if (range) {
+    res.writeHead(206, {
+      ...headers,
+      'Content-Range': `bytes ${range.start}-${range.end}/${stat.size}`,
+      'Content-Length': range.end - range.start + 1,
+    });
+    streamAssetFile(res, target.resolved, { start: range.start, end: range.end });
+    return;
+  }
+  res.writeHead(200, { ...headers, 'Content-Length': stat.size });
+  streamAssetFile(res, target.resolved);
+}
+
+async function authenticate(req, store) {
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) return null;
+  const token = header.slice(7).trim();
+  const user = await store.findUserByToken(token);
+  if (!user) return null;
+  if (isTokenExpired(user.tokenExpiresAt)) return null;
+  if ((user.status || 'active') === 'disabled') return null;
+  return user;
+}
+
+const DEFAULT_SITE_INFO = {
+  name: 'LinguaPulse',
+  publicUrl: '',
+  description: '',
+  defaultVoice: 'en-US-AriaNeural',
+  readingVoice: '',
+  dialogueVoice: '',
+};
+
+// Empty strings are meaningful for these fields (they clear the override and
+// fall back to the default), so they must win over init-state defaults.
+const EMPTY_OVERRIDABLE_SITE_KEYS = new Set([
+  'publicUrl',
+  'description',
+  'readingVoice',
+  'dialogueVoice',
+]);
+
+const SITE_INFO_KEYS = [
+  'name',
+  'publicUrl',
+  'description',
+  'defaultVoice',
+  'readingVoice',
+  'dialogueVoice',
+];
+
+/**
+ * Resolves the public site identity from the installer state merged with the
+ * database `site` section written by the admin console. Missing values fall
+ * back to the historical LinguaPulse defaults.
+ */
+async function resolvePublicSiteInfo(store, init) {
+  const info = { ...DEFAULT_SITE_INFO, initialized: true };
+  if (init && typeof init.getPublicSiteInfo === 'function') {
+    try {
+      const fromInit = init.getPublicSiteInfo();
+      if (fromInit && typeof fromInit === 'object') {
+        for (const key of SITE_INFO_KEYS) {
+          if (typeof fromInit[key] === 'string') info[key] = fromInit[key];
+        }
+        if (typeof fromInit.initialized === 'boolean') {
+          info.initialized = fromInit.initialized;
+        }
+      }
+    } catch (error) {
+      console.error(
+        '[site] Failed to read site info from init state:',
+        error?.message || error,
+      );
+    }
+  }
+  if (store && typeof store.getSiteSettings === 'function') {
+    try {
+      const settings = await store.getSiteSettings();
+      const site =
+        settings && settings.site && typeof settings.site === 'object'
+          ? settings.site
+          : {};
+      for (const key of SITE_INFO_KEYS) {
+        if (typeof site[key] === 'string') {
+          const value = site[key].trim();
+          if (value || EMPTY_OVERRIDABLE_SITE_KEYS.has(key)) {
+            info[key] = value;
+          }
+        }
+      }
+    } catch (error) {
+      console.error(
+        '[site] Failed to read site info from store:',
+        error?.message || error,
+      );
+    }
+  }
+  return info;
+}
+
+/** Resolves operational site policy (registration / maintenance). */
+async function resolveSitePolicy(store) {
+  const fallback = { ...DEFAULT_SITE_POLICY };
+  if (store && typeof store.getSitePolicy === 'function') {
+    try {
+      const policy = await store.getSitePolicy();
+      if (policy && typeof policy === 'object') {
+        return { ...fallback, ...policy };
+      }
+    } catch (error) {
+      console.error(
+        '[site] Failed to read site policy from store:',
+        error?.message || error,
+      );
+    }
+  }
+  return fallback;
+}
+
+/** Counts enabled administrators so the last one can never be locked out. */
+async function countActiveAdmins(store) {
+  const result = await store.queryAdminUsers({
+    role: 'admin',
+    status: 'active',
+    limit: 1,
+    offset: 0,
+  });
+  return Number(result.total) || 0;
+}
+
+/** Normalizes the `sort` query parameter of the admin user list. */
+const ADMIN_USER_SORTS = Object.freeze(['createdAt', 'lastLoginAt', 'attempts', 'username']);
+
+function adminUserSortParam(url) {
+  const raw = String(url.searchParams.get('sort') || '').trim();
+  return ADMIN_USER_SORTS.includes(raw) ? raw : 'createdAt';
+}
+
+/** Normalizes and caps the id list of a bulk user action. */
+function normalizeBulkUserIds(rawIds) {
+  const list = Array.isArray(rawIds) ? rawIds : [];
+  const unique = [];
+  const seen = new Set();
+  for (const raw of list) {
+    const id = String(raw || '').trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    unique.push(id);
+    if (unique.length >= 200) break;
+  }
+  return unique;
+}
+
+/** Loads lightweight targets for a bulk action (single query on MySQL). */
+async function loadBulkUserTargets(store, ids) {
+  const map = new Map();
+  if (typeof store.getUsersByIds === 'function') {
+    const rows = await store.getUsersByIds(ids);
+    for (const row of Array.isArray(rows) ? rows : []) {
+      if (!row || !row.id) continue;
+      map.set(row.id, {
+        id: row.id,
+        username: row.username || '',
+        role: row.role || 'user',
+        status: row.status || 'active',
+      });
+    }
+    return map;
+  }
+  for (const id of ids) {
+    const target = await store.findUserById(id);
+    if (!target) continue;
+    map.set(id, {
+      id,
+      username: target.username || '',
+      role: target.role || 'user',
+      status: target.status || 'active',
+    });
+  }
+  return map;
+}
+
+/** Returns the skip reason for one bulk target, sharing the admin-count guard. */
+function bulkSkipReason(action, target, state, authUser) {
+  if (!target) return '用户不存在';
+  if (action === 'delete') {
+    if (target.id === authUser.id) return '不能删除当前登录的管理员账号';
+    if (target.role === 'admin' && target.status === 'active') {
+      if (state.activeAdmins <= 1) return '不能删除最后一个启用的管理员账号';
+      state.activeAdmins -= 1;
+    }
+    return '';
+  }
+  const nextStatus = action === 'enable' ? 'active' : 'disabled';
+  if (target.status === nextStatus) return '状态无需变更';
+  if (target.id === authUser.id && nextStatus === 'disabled') {
+    return '不能禁用当前登录的管理员账号';
+  }
+  if (nextStatus === 'disabled' && target.role === 'admin' && target.status === 'active') {
+    if (state.activeAdmins <= 1) return '不能禁用最后一个启用的管理员账号';
+    state.activeAdmins -= 1;
+  }
+  return '';
+}
+
+/** Executes the eligible bulk write with store batching and legacy fallbacks. */
+async function applyBulkUserWrite(store, action, eligibleIds) {
+  if (action === 'delete') {
+    if (typeof store.bulkDeleteUsers === 'function') return store.bulkDeleteUsers(eligibleIds);
+    let removed = 0;
+    for (const id of eligibleIds) if (await store.deleteUser(id)) removed += 1;
+    return removed;
+  }
+  const nextStatus = action === 'enable' ? 'active' : 'disabled';
+  if (typeof store.bulkUpdateUserStatus === 'function') {
+    return store.bulkUpdateUserStatus(eligibleIds, nextStatus);
+  }
+  let updated = 0;
+  for (const id of eligibleIds) {
+    if (await store.adminUpdateUser(id, { status: nextStatus })) updated += 1;
+  }
+  return updated;
+}
+
+/** Applies one bulk action to a list of ids and reports per-id skips. */
+async function runBulkUserAction(store, authUser, action, ids) {
+  const targets = await loadBulkUserTargets(store, ids);
+  const touchesActiveAdmin = [...targets.values()].some((target) =>
+    target.role === 'admin' &&
+    target.status === 'active' &&
+    target.id !== authUser.id &&
+    (action === 'delete' || action === 'disable'));
+  const state = {
+    activeAdmins: touchesActiveAdmin ? await countActiveAdmins(store) : 0,
+  };
+  const skipped = [];
+  const eligible = [];
+  for (const id of ids) {
+    const target = targets.get(id) || null;
+    const reason = bulkSkipReason(action, target, state, authUser);
+    if (reason) {
+      skipped.push({ id, reason });
+      continue;
+    }
+    eligible.push(target);
+  }
+  const eligibleIds = eligible.map((target) => target.id);
+  if (eligibleIds.length === 0) return { changed: 0, affectedNames: [], skipped };
+  const affected = await applyBulkUserWrite(store, action, eligibleIds);
+  if (affected === eligibleIds.length) {
+    return {
+      changed: affected,
+      affectedNames: eligible.map((target) => '@' + target.username),
+      skipped,
+    };
+  }
+  // Partial success: re-read the eligible ids to report what actually persisted.
+  const after = await loadBulkUserTargets(store, eligibleIds);
+  const expectedStatus = action === 'enable' ? 'active' : 'disabled';
+  const changedNames = [];
+  for (const target of eligible) {
+    const current = after.get(target.id);
+    const persisted = action === 'delete'
+      ? !current
+      : Boolean(current) && current.status === expectedStatus;
+    if (persisted) changedNames.push('@' + target.username);
+    else skipped.push({ id: target.id, reason: action === 'delete' ? '删除失败' : '更新失败' });
+  }
+  return { changed: changedNames.length, affectedNames: changedNames, skipped };
+}
+
+/** Builds the admin user detail payload from existing store primitives. */
+async function buildAdminUserDetail(store, userId) {
+  const user = await store.findUserById(userId);
+  if (!user) return null;
+  const attempts = await store.getUserAttempts(userId);
+  const progress = await store.getProgress(userId);
+  const lessons = await store.getCustomLessons(userId);
+  const settings = await store.getSettings(userId);
+  const lastAttempt = attempts.length ? attempts[attempts.length - 1] : null;
+  return {
+    user: store.publicUser(user),
+    level: evaluateUserProficiency(attempts),
+    progress,
+    stats: {
+      totalAttempts: attempts.length,
+      customLessons: lessons.length,
+      lastActiveAt: lastAttempt?.createdAt || null,
+      activeDays: new Set(attempts.map(dayKeyOfAttempt).filter(Boolean)).size,
+      hasSettings: Boolean(settings),
+      settingsUpdatedAt: settings?.updatedAt || null,
+      routingMode: settings?.routingMode || '',
+      activeProvider: settings?.activeProvider || '',
+    },
+    attempts: attempts
+      .slice(-20)
+      .reverse()
+      .map((attempt) => ({
+        id: attempt.id,
+        sentenceId: attempt.sentenceId,
+        mode: attempt.mode,
+        difficulty: attempt.difficulty,
+        overallScore: attempt.overallScore,
+        accuracyScore: attempt.accuracyScore,
+        localDate: attempt.localDate || '',
+        createdAt: attempt.createdAt || '',
+      })),
+  };
+}
+
+/**
+ * Handles `POST /api/assess/speech`: authenticates the caller, enforces the
+ * per-caller rate limit, validates the payload, routes free/paid plans to the
+ * proper provider, optionally records an attempt and returns the assessment.
+ */
+async function handleSpeechAssessment(req, res, { store, speechFetch = null }) {
+  const authUser = await authenticate(req, store);
+  const rate = checkSpeechRateLimit(speechCallerBucketKey(req, authUser));
+  if (!rate.allowed) {
+    res.setHeader('Retry-After', String(rate.retryAfterSeconds));
+    return sendJson(res, 429, {
+      error: '评测请求过于频繁，请稍后再试',
+      retryAfterSeconds: rate.retryAfterSeconds,
+    });
+  }
+  let body;
+  try {
+    body = await readJsonBody(req);
+  } catch (error) {
+    console.error('[speech] Failed to parse request body:', error?.message || error);
+    const statusCode = Number(error?.statusCode) || 400;
+    return sendJson(res, statusCode, { error: error?.message || '请求体无效' });
+  }
+  const settings = (await store.getSiteSettings()) || {};
+  const speechEnv = buildSpeechEnv(settings.speech);
+  const parsed = parseSpeechRequest(body, getSpeechConfig(speechEnv));
+  if (!parsed.ok) {
+    return sendJson(res, 400, {
+      error: parsed.error,
+      code: parsed.code || 'invalid_request',
+    });
+  }
+  const plan = authUser?.plan || 'free';
+  let outcome;
+  try {
+    outcome = await assessSpeech({
+      ...parsed.value,
+      plan,
+      env: speechEnv,
+      fetchImpl: speechFetch || fetch,
+    });
+  } catch (error) {
+    console.error('[speech] Assessment request failed:', error?.message || error);
+    return sendSpeechError(res, error, plan);
+  }
+  const level = authUser
+    ? await recordSpeechAttempt(store, authUser, parsed.value, outcome)
+    : null;
+  return sendJson(res, 200, buildSpeechResponse(outcome, level));
+}
+
+/** Sends a structured speech assessment error without leaking internals. */
+function sendSpeechError(res, error, plan) {
+  const statusCode = Number.isInteger(error?.statusCode) ? error.statusCode : 500;
+  return sendJson(res, statusCode, {
+    error: error?.message || '口语评测失败',
+    code: error?.code || 'speech_failed',
+    provider: error?.provider || '',
+    plan,
+  });
+}
+
+/** Builds the public response payload for a completed speech assessment. */
+function buildSpeechResponse(outcome, level) {
+  return {
+    assessment: outcome.assessment,
+    level,
+    provider: outcome.provider,
+    requestedProvider: outcome.requestedProvider || '',
+    tier: outcome.tier,
+    fallback: Boolean(outcome.fallback),
+    fallbackReason: outcome.fallbackReason || '',
+  };
+}
+
+/** Appends one speech assessment result to the user's attempt log. */
+async function recordSpeechAttempt(store, user, payload, outcome) {
+  const assessment = outcome.assessment || {};
+  const clientAttemptId =
+    payload.clientAttemptId || `srv_sp_${crypto.randomUUID()}`;
+  const recognizedText = String(
+    assessment.recognizedText || payload.spokenText || '',
+  ).trim();
+  await store.addAttempts(user.id, [
+    {
+      clientAttemptId,
+      sentenceId: payload.sentenceId || 'custom',
+      mode: 'pronunciation',
+      difficulty: payload.difficulty || 'B1',
+      overallScore: assessment.overallScore,
+      accuracyScore: assessment.accuracyScore,
+      fluencyScore: assessment.fluencyScore,
+      completenessScore: assessment.completenessScore,
+      prosodyScore: assessment.prosodyScore,
+      weakPhonemes: Array.isArray(assessment.weakPhonemes)
+        ? assessment.weakPhonemes
+        : [],
+      recognizedText,
+      referenceText: payload.referenceText,
+      localDate: payload.localDate || undefined,
+      createdAt: new Date().toISOString(),
+    },
+  ]);
+  invalidateTrackingSnapshotCache(store);
+  return evaluateUserProficiency(await store.getUserAttempts(user.id));
+}
+
+/** Builds the rate limit bucket key for the authenticated or guest caller. */
+function speechCallerBucketKey(req, authUser) {
+  if (authUser?.id) return `speech:user:${authUser.id}`;
+  return `speech:ip:${getClientIp(req)}`;
+}
+
+/** Writes an administrator action into the audit trail without failing the request. */
+async function recordAdminAudit(store, actor, action, targetType, targetId, detail) {
+  if (!actor || typeof store.addAuditLog !== 'function') return;
+  try {
+    await store.addAuditLog({
+      actorId: actor.id,
+      actorUsername: actor.username,
+      actorName: actor.displayName || actor.username || '',
+      action,
+      targetType,
+      targetId,
+      detail,
+    });
+  } catch (error) {
+    console.error(
+      '[admin] Failed to write audit log:',
+      error?.message || error,
+    );
+  }
+}
+
+/** Writes an authentication event without ever failing the request itself. */
+async function recordAuthLog(
+  store,
+  req,
+  {
+    userId = null,
+    username = '',
+    event = 'login',
+    status = 'success',
+    detail = '',
+  } = {},
+) {
+  if (!store || typeof store.addAuthLog !== 'function') return;
+  try {
+    await store.addAuthLog({
+      userId,
+      username,
+      event,
+      status,
+      ip: getClientIp(req),
+      userAgent: String(req?.headers?.['user-agent'] || ''),
+      detail,
+    });
+  } catch (error) {
+    console.error(
+      '[auth] Failed to write authentication log:',
+      error?.message || error,
+    );
+  }
+}
+
+/** Counts all + published announcements with one store helper when available. */
+async function loadAnnouncementCounts(store) {
+  if (typeof store.getAnnouncementCounts === 'function') {
+    const counts = await store.getAnnouncementCounts();
+    return {
+      total: Number(counts?.total) || 0,
+      published: Number(counts?.published) || 0,
+    };
+  }
+  const [all, published] = await Promise.all([
+    store.listAnnouncements({ limit: 1, offset: 0 }),
+    store.listAnnouncements({ limit: 1, offset: 0, publishedOnly: true }),
+  ]);
+  return { total: Number(all?.total) || 0, published: Number(published?.total) || 0 };
+}
+
+/**
+ * Short-lived admin tracking snapshot cache.
+ *
+ * The tracking dashboard and its CSV export aggregate raw attempts, learning
+ * events and users in memory. Snapshots are cached per store instance for
+ * TRACKING_SNAPSHOT_TTL_MS so a refresh or export shortly after a page load
+ * does not re-read the whole range; every write path that can change the
+ * snapshot calls invalidateTrackingSnapshotCache().
+ */
+const TRACKING_SNAPSHOT_TTL_MS = 30 * 1000;
+const TRACKING_SNAPSHOT_MAX_DAYS = 6;
+const trackingSnapshotCache = new WeakMap();
+
+function invalidateTrackingSnapshotCache(store) {
+  if (store && typeof store === 'object') trackingSnapshotCache.delete(store);
+}
+
+async function loadTrackingSnapshotInputs(store, days, now) {
+  const canCache = Boolean(store) && typeof store === 'object';
+  let perStore = canCache ? trackingSnapshotCache.get(store) : null;
+  const cached = perStore ? perStore.get(days) : null;
+  if (cached && cached.expiresAt > Date.now()) return cached;
+  const since = trackingRangeSinceIso(days, now);
+  const [snapshot, users] = await Promise.all([
+    typeof store.getTrackingData === 'function'
+      ? store.getTrackingData({ since })
+      : Promise.resolve(null),
+    typeof store.listUsers === 'function'
+      ? store.listUsers()
+      : Promise.resolve([]),
+  ]);
+  const entry = {
+    expiresAt: Date.now() + TRACKING_SNAPSHOT_TTL_MS,
+    attempts: Array.isArray(snapshot?.attempts) ? snapshot.attempts : [],
+    events: Array.isArray(snapshot?.events) ? snapshot.events : [],
+    users: Array.isArray(users) ? users : [],
+  };
+  if (canCache) {
+    if (!perStore) {
+      perStore = new Map();
+      trackingSnapshotCache.set(store, perStore);
+    }
+    const nowMs = Date.now();
+    for (const [key, value] of perStore) {
+      if (value.expiresAt <= nowMs) perStore.delete(key);
+    }
+    while (perStore.size >= TRACKING_SNAPSHOT_MAX_DAYS) {
+      const oldestKey = perStore.keys().next().value;
+      perStore.delete(oldestKey);
+    }
+    perStore.set(days, entry);
+  }
+  return entry;
+}
+
+/** Renders a short, password-free description of an admin user patch. */
+function describeUserPatch(patch) {
+  return Object.entries(patch || {})
+    .map(([key, value]) => `${key}=${value}`)
+    .join('; ');
+}
+
+/**
+ * Resolves the caller address used for login throttling. Forwarded headers
+ * are only honoured when TRUST_PROXY=1 (i.e. the service sits behind a trusted
+ * reverse proxy on the same host), because they are trivially spoofable.
+ */
+function getClientIp(req) {
+  if (String(process.env.TRUST_PROXY || '') === '1') {
+    const forwarded = String(req.headers['x-forwarded-for'] || '')
+      .split(',')[0]
+      .trim();
+    if (forwarded) return forwarded;
+  }
+  return req.socket?.remoteAddress || 'unknown';
+}
+
+/** Builds one public leaderboard row from a user's cloud attempts + progress. */
+function buildLeaderboardEntry(user, attempts, progress) {
+  const list = Array.isArray(attempts) ? attempts : [];
+  const derived = deriveProgress(list);
+  const saved = progress && typeof progress === 'object' ? progress : {};
+  const savedXp = Number(saved.totalXp);
+  const savedStreak = Number(saved.streakDays);
+  const hasSavedXp = progress !== null && progress !== undefined && Number.isFinite(savedXp) && savedXp >= 0;
+  const hasSavedStreak = progress !== null && progress !== undefined && Number.isFinite(savedStreak) && savedStreak >= 0;
+  const savedMastered = Array.isArray(saved.completedSentenceIds) ? saved.completedSentenceIds.length : null;
+  // The cloud derives progress from attempts; saved snapshots only matter for
+  // legacy users whose progress was written without an attempt log.
+  const totalXp = list.length === 0 && hasSavedXp ? savedXp : derived.totalXp;
+  const streakDays = list.length === 0 && hasSavedStreak ? savedStreak : derived.streakDays;
+  const masteredCount =
+    list.length === 0 && savedMastered !== null ? savedMastered : derived.completedSentenceIds.length;
+  const scores = list
+    .map((attempt) => Number(attempt.overallScore ?? attempt.accuracyScore ?? 0))
+    .filter((value) => Number.isFinite(value) && value > 0)
+    .map((value) => Math.max(0, Math.min(100, value)));
+  const averageScore = scores.length
+    ? Math.round(scores.reduce((sum, value) => sum + value, 0) / scores.length)
+    : 0;
+  const bestScore = scores.length ? Math.round(Math.max(...scores)) : 0;
+  const cefrLevel = list.length ? evaluateUserProficiency(list).cefrLevel || '' : '';
+  const lastAttempt = list.length ? list[list.length - 1] : null;
+  return {
+    id: String(user.id),
+    username: String(user.username || ''),
+    displayName: String(user.displayName || user.username || '学习者'),
+    avatarColor: String(user.avatarColor || '#2456d8'),
+    targetLevel: String(user.targetLevel || 'B1'),
+    cefrLevel,
+    leagueName: String(saved.leagueName || derived.leagueName || ''),
+    totalXp: Math.max(0, Math.round(totalXp)),
+    streakDays: Math.max(0, Math.round(streakDays)),
+    masteredCount: Math.max(0, Math.round(masteredCount)),
+    attemptCount: list.length,
+    averageScore,
+    bestScore,
+    lastActiveDate: lastAttempt
+      ? dayKeyOfAttempt(lastAttempt) || null
+      : String(saved.lastActiveDate || '') || null,
+    rank: 0,
+  };
+}
+
+/** Leaderboard ordering: XP or streak first, then mastery, activity, name. */
+function compareLeaderboardEntries(left, right, metric = 'xp') {
+  if (metric === 'streak') {
+    return (
+      right.streakDays - left.streakDays ||
+      right.totalXp - left.totalXp ||
+      right.masteredCount - left.masteredCount ||
+      right.attemptCount - left.attemptCount ||
+      String(left.username).localeCompare(String(right.username))
+    );
+  }
+  return (
+    right.totalXp - left.totalXp ||
+    right.masteredCount - left.masteredCount ||
+    right.streakDays - left.streakDays ||
+    right.attemptCount - left.attemptCount ||
+    String(left.username).localeCompare(String(right.username))
+  );
+}
+
+/**
+ * Deterministic per-learner daily selection: the date drives the rotation step
+ * and the learner key adds a personal offset, so every account gets its own
+ * sentences on the same day while a learner's pack stays identical across
+ * devices (and different days always rotate).
+ */
+function pickDailyLessons(pool, dateKey, count, userKey = '') {
+  if (pool.length === 0) return [];
+  const start = (hashSeed(dateKey) + hashSeed(String(userKey))) % pool.length;
+  const picked = [];
+  for (let i = 0; i < pool.length && picked.length < count; i++) {
+    picked.push(pool[(start + i) % pool.length]);
+  }
+  return picked;
+}
+
+function hashSeed(text) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+function bestScore(attempts, mode) {
+  const scores = attempts
+    .filter((a) => a.mode === mode)
+    .map((a) => Number(a.overallScore) || 0);
+  return scores.length ? Math.max(...scores) : 0;
+}
+
+function dayKeyOfAttempt(attempt) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(attempt.localDate || ''))) {
+    return String(attempt.localDate);
+  }
+  const parsed = Date.parse(attempt.createdAt || '');
+  return Number.isFinite(parsed)
+    ? new Date(parsed).toISOString().slice(0, 10)
+    : '';
+}
+
+/**
+ * Only explicitly allow-listed browser origins (ALLOWED_ORIGINS, comma
+ * separated) receive CORS headers. Same-origin requests need no CORS headers,
+ * and wildcard `*` is never emitted.
+ */
+function setCorsHeaders(req, res) {
+  const origin = req.headers.origin;
+  if (!origin) return;
+  let normalized;
+  try {
+    normalized = new URL(origin).origin.toLowerCase();
+  } catch {
+    return;
+  }
+  const allowed = new Set();
+  for (const entry of String(process.env.ALLOWED_ORIGINS || '').split(',')) {
+    const value = entry.trim();
+    if (!value || value === '*') continue;
+    try {
+      allowed.add(new URL(value).origin.toLowerCase());
+    } catch (error) {
+      console.error('[cors] Ignoring invalid ALLOWED_ORIGINS entry:', value);
+    }
+  }
+  if (!allowed.has(normalized)) return;
+  res.setHeader('Access-Control-Allow-Origin', normalized);
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+}
+
+function sendJson(res, status, payload) {
+  const raw = Buffer.from(JSON.stringify(payload), 'utf8');
+  const accept = String(res.req?.headers?.['accept-encoding'] || '');
+  const baseHeaders = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'X-Content-Type-Options': 'nosniff',
+  };
+  if (raw.length > 1024) {
+    if (accept.includes('br')) {
+      const compressed = zlib.brotliCompressSync(raw, {
+        params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 },
+      });
+      res.writeHead(status, {
+        ...baseHeaders,
+        'Content-Encoding': 'br',
+        'Vary': 'Accept-Encoding',
+        'Content-Length': compressed.length,
+      });
+      res.end(compressed);
+      return;
+    }
+    if (accept.includes('gzip')) {
+      const compressed = zlib.gzipSync(raw, { level: 5 });
+      res.writeHead(status, {
+        ...baseHeaders,
+        'Content-Encoding': 'gzip',
+        'Vary': 'Accept-Encoding',
+        'Content-Length': compressed.length,
+      });
+      res.end(compressed);
+      return;
+    }
+  }
+  res.writeHead(status, {
+    ...baseHeaders,
+    'Content-Length': raw.length,
+  });
+  res.end(raw);
+}
+
+/** Escapes a single CSV cell (RFC 4180) and protects against formula injection. */
+function csvCell(value) {
+  let text = value === null || value === undefined ? '' : String(value);
+  if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
+  return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+}
+
+/** Sends a UTF-8 (BOM-prefixed) CSV attachment download with export metadata headers. */
+function sendCsv(res, filename, header, rows, meta = {}) {
+  const lines = [header, ...rows].map((row) => row.map(csvCell).join(','));
+  const raw = Buffer.from('\uFEFF' + lines.join('\r\n'), 'utf8');
+  const headers = {
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': `attachment; filename="${filename}"`,
+    'Content-Length': raw.length,
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Export-Rows': String(rows.length),
+    'X-Export-Truncated': meta.truncated ? '1' : '0',
+  };
+  if (Number.isFinite(Number(meta.total))) {
+    headers['X-Export-Total'] = String(Math.trunc(Number(meta.total)));
+  }
+  res.writeHead(200, headers);
+  res.end(raw);
+}
+
+/** Reads an optional positive integer query parameter within [min, max]. */
+function positiveIntParam(url, key, fallback, min, max) {
+  const raw = url.searchParams.get(key);
+  if (raw === null || String(raw).trim() === '') return fallback;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, Math.trunc(parsed)));
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > 2 * 1024 * 1024) {
+        reject(Object.assign(new Error('Payload too large'), { statusCode: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (chunks.length === 0) return resolve({});
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        reject(Object.assign(new Error('Invalid JSON body'), { statusCode: 400 }));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function decodePathSegment(segment) {
+  try {
+    return decodeURIComponent(segment);
+  } catch (error) {
+    console.error('[http] Invalid URL segment:', error?.message || error);
+    return String(segment || '');
+  }
+}

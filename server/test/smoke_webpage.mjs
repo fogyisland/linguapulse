@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { CloudStore } from '../src/store.js';
+import { startServer } from '../src/app.js';
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lp-smoke-'));
+const store = new CloudStore(path.join(dir, 'db.json'));
+const server = await startServer({ store, port: 0, host: '127.0.0.1' });
+const base = `http://127.0.0.1:${server.address().port}`;
+
+try {
+  const res = await fetch(`${base}/`, { headers: { 'Accept-Encoding': 'br, gzip' } });
+  const html = await res.text();
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  assert.ok(res.headers.get('etag'), 'ETag header present');
+  assert.ok(['br', 'gzip'].includes(res.headers.get('content-encoding')), 'compressed response');
+
+  const cached = await fetch(`${base}/`, { headers: { 'If-None-Match': res.headers.get('etag') } });
+  assert.equal(cached.status, 304, '304 Not Modified on matching ETag');
+
+  for (const id of ['themeToggle', 'continueCard', 'lessonSearch', 'dicWave', 'spkWave', 'historySpark', 'weekStrip', 'cloudProgressBox', 'toastStack', 'mainContent', 'slowPlayBtn', 'vocabDrillPanel', 'vocabModeSeg', 'storySearch', 'storyTopicSelect', 'storyRateSeg', 'trackSeg', 'vocabTrackSelect', 'overviewTracks', 'overviewStories', 'onboardingOverlay']) {
+    assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
+  }
+  assert.ok(html.includes('skip-link'), 'skip-to-content link present');
+  assert.ok(html.includes('studio-flow'), '3-step studio stepper present');
+  assert.ok(html.includes('id="tab-login"'), 'standalone login page panel present');
+  assert.ok(html.includes('id="tab-download"'), 'client download workspace present');
+  assert.ok(html.includes('id="downloadGrid"'), 'download grid container present');
+  assert.ok(html.includes('id="tab-wordlists"'), 'word list workspace present');
+  assert.ok(html.includes('id="wordListCatalog"'), 'word list catalogue container present');
+  assert.ok(html.includes('id="wordListBrowser"'), 'word list browser container present');
+  assert.ok(html.includes('id="adminTab-releases"'), 'admin releases section tab present');
+  assert.ok(html.includes('id="adminTab-speech"'), 'admin speech section tab present');
+  assert.ok(!html.includes('id="authModal"'), 'legacy auth modal removed');
+
+  const downloadPage = await fetch(`${base}/download`);
+  assert.equal(downloadPage.status, 200, 'standalone /download route reachable');
+  const downloadHtml = await downloadPage.text();
+  assert.ok(downloadHtml.includes('data-route="download"'), 'download route attribute');
+  assert.ok(downloadHtml.includes('id="downloadGrid"'), 'download page contains grid container');
+  assert.ok(downloadHtml.includes('data-tab="download"'), 'download page highlights nav entry');
+
+  const wordListPage = await fetch(`${base}/wordlists`);
+  assert.equal(wordListPage.status, 200, 'standalone /wordlists route reachable');
+  const wordListHtml = await wordListPage.text();
+  assert.ok(wordListHtml.includes('data-route="wordlists"'), 'word list route attribute');
+  assert.ok(wordListHtml.includes('id="tab-wordlists"'), 'word list page contains the workspace panel');
+  assert.ok(wordListHtml.includes('data-tab="wordlists"'), 'word list page highlights nav entry');
+
+  const wordListApi = await fetch(`${base}/api/wordlists`);
+  assert.equal(wordListApi.status, 200, 'word list catalogue API reachable');
+  const wordListJson = await wordListApi.json();
+  assert.equal(wordListJson.available, true, 'word list data is installed');
+  assert.equal(wordListJson.total, 2, 'junior and senior word lists are published');
+  const juniorEntries = await fetch(`${base}/api/wordlists/junior-3000/entries?pageSize=3`);
+  assert.equal(juniorEntries.status, 200, 'word list entries API reachable');
+  const juniorJson = await juniorEntries.json();
+  assert.equal(juniorJson.items.length, 3, 'entries honour the requested page size');
+  assert.ok(juniorJson.total > 1000, 'junior word list carries the full vocabulary');
+
+  const loginPage = await fetch(`${base}/login`);
+  assert.equal(loginPage.status, 200, 'standalone /login route reachable');
+  const loginHtml = await loginPage.text();
+  assert.ok(loginHtml.includes('data-route="login"'), 'login route attribute');
+  assert.ok(loginHtml.includes('id="authForm"'), 'login form present');
+  assert.ok(!loginHtml.includes('id="authModal"'), 'login page has no auth modal');
+
+  // CSS/JS ship as content-hashed external assets so every workspace reuses
+  // the same cached files; only the tiny theme bootstrap remains inline.
+  const cssPath = html.match(/<link rel="stylesheet" href="(\/portal-assets\/app-[a-f0-9]+\.css)" \/>/)?.[1] || '';
+  const scriptPath = html.match(/<script src="(\/portal-assets\/app-[a-f0-9]+\.js)" defer><\/script>/)?.[1] || '';
+  assert.ok(cssPath, 'hashed stylesheet link present');
+  assert.ok(scriptPath, 'hashed script tag present');
+  assert.ok(!html.includes('<style>'), 'inline stylesheet removed');
+  assert.equal(html.split('<script>').length - 1, 1, 'only the theme bootstrap inline script remains');
+
+  const cssRes = await fetch(`${base}${cssPath}`, { headers: { 'Accept-Encoding': 'br, gzip' } });
+  assert.equal(cssRes.status, 200);
+  assert.equal(cssRes.headers.get('content-type'), 'text/css; charset=utf-8');
+  assert.ok((cssRes.headers.get('cache-control') || '').includes('immutable'), 'css cached as immutable');
+  assert.ok(['br', 'gzip'].includes(cssRes.headers.get('content-encoding')), 'css compressed');
+  const css = await cssRes.text();
+  assert.ok(css.includes('[data-theme="dark"]'), 'dark theme tokens present in stylesheet');
+  assert.ok(css.includes('prefers-reduced-motion'), 'reduced motion support present');
+
+  const scriptRes = await fetch(`${base}${scriptPath}`, { headers: { 'Accept-Encoding': 'br, gzip' } });
+  assert.equal(scriptRes.status, 200);
+  assert.equal(scriptRes.headers.get('content-type'), 'text/javascript; charset=utf-8');
+  assert.ok((scriptRes.headers.get('cache-control') || '').includes('immutable'), 'js cached as immutable');
+  assert.ok(scriptRes.headers.get('etag'), 'js ETag present');
+  assert.ok(['br', 'gzip'].includes(scriptRes.headers.get('content-encoding')), 'js compressed');
+  const scriptCached = await fetch(`${base}${scriptPath}`, {
+    headers: { 'If-None-Match': scriptRes.headers.get('etag') },
+  });
+  assert.equal(scriptCached.status, 304, '304 Not Modified for matching asset ETag');
+  const staleAsset = await fetch(`${base}/portal-assets/app-000000000000.js`);
+  assert.equal(staleAsset.status, 404, 'unknown asset hash returns 404');
+
+  // Extract and syntax-check the hosted client script exactly as the browser receives it.
+  const script = await scriptRes.text();
+  new Function(script);
+  console.log(
+    'html bytes:', Buffer.byteLength(html),
+    '| external script bytes:', Buffer.byteLength(script),
+    '| styles bytes:', Buffer.byteLength(css),
+  );
+  assert.ok(script.includes('function renderStoryWordsHtml'), 'interactive story words present');
+  assert.ok(script.includes('function toggleStoryShadow'), 'inline story shadowing present');
+  assert.ok(script.includes('function submitStoryShadow'), 'inline story shadowing scoring present');
+  assert.ok(script.includes('function checkVocabDrill'), 'vocabulary drill present');
+  assert.ok(script.includes('function alignWords'), 'alignment present');
+  assert.ok(script.includes('function renderCloudProgress'), 'cloud progress view present');
+  assert.ok(script.includes('function loadDownloadPage'), 'client download workspace script present');
+  assert.ok(script.includes('function loadWordListCatalog'), 'word list workspace script present');
+  assert.ok(script.includes('function openWordList'), 'word list browser entry present');
+  assert.ok(script.includes('function loadAdminReleasesSection'), 'admin releases script present');
+  assert.ok(script.includes('function loadAdminSpeechSection'), 'admin speech script present');
+
+  // Pure-function check of the LCS alignment via the same algorithm body.
+  const fnSrc = script.slice(script.indexOf('function normWords'), script.indexOf('function accuracyOf'));
+  const { normWords, alignWords } = new Function(`${fnSrc}; return { normWords, alignWords };`)();
+  const ops = alignWords(normWords('I want to grab a cup of coffee.'), normWords('I want two grab a cup'));
+  assert.equal(ops.filter((o) => o.t === 'match').length, 5);
+  assert.equal(ops[2].t, 'sub');
+  assert.equal(ops[2].exp, 'to');
+  assert.equal(ops[2].got, 'two');
+  assert.equal(ops[6].t, 'miss');
+  const extra = alignWords(normWords('I want coffee'), normWords('I really want a coffee'));
+  assert.deepEqual(extra.map((o) => o.t), ['match', 'extra', 'match', 'extra', 'match']);
+  console.log('alignment OK');
+} finally {
+  server.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+}

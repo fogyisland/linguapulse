@@ -1,0 +1,452 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'core/config/app_release_target.dart';
+import 'core/models/lesson_item.dart';
+import 'core/services/app_state.dart';
+import 'core/theme/app_theme.dart';
+import 'core/widgets/haptics.dart';
+import 'features/dictation/dictation_screen.dart';
+import 'features/home/home_screen.dart';
+import 'features/library/library_screen.dart';
+import 'features/pronunciation/pronunciation_screen.dart';
+import 'features/settings/api_settings_screen.dart';
+
+void main() => launchLinguaPulse();
+
+void launchLinguaPulse([AppReleaseTarget? target]) {
+  WidgetsFlutterBinding.ensureInitialized();
+  final resolved = target ?? ReleaseProfile.resolveDefault();
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => AppState()..init(),
+      child: LinguaPulseApp(target: resolved),
+    ),
+  );
+}
+
+class LinguaPulseApp extends StatelessWidget {
+  const LinguaPulseApp({super.key, this.target});
+
+  final AppReleaseTarget? target;
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = ReleaseProfile.of(target ?? ReleaseProfile.resolveDefault());
+    return MaterialApp(
+      title: profile.displayName,
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light(platform: profile.targetPlatform),
+      darkTheme: AppTheme.dark(platform: profile.targetPlatform),
+      themeMode: ThemeMode.system,
+      scrollBehavior: _TargetScrollBehavior(profile.scrollPhysics),
+      home: MainShell(profile: profile),
+    );
+  }
+}
+
+class _TargetScrollBehavior extends MaterialScrollBehavior {
+  const _TargetScrollBehavior(this.physics);
+
+  final ScrollPhysics physics;
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) => physics;
+}
+
+/// Root shell hosting the five top-level workspaces, adapting across
+/// PC/Tablet (NavigationRail), Mobile Android (Material 3 NavigationBar),
+/// and Mobile iOS (CupertinoTabBar).
+class MainShell extends StatefulWidget {
+  const MainShell({super.key, required this.profile});
+
+  final ReleaseProfile profile;
+
+  @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> {
+  int _currentIndex = 0;
+
+  static const List<String> _titles = [
+    '学习路径',
+    '绘本馆',
+    '精听听写工作室',
+    '口音评测工作室',
+    '我的',
+  ];
+
+  void _goToTab(int index) {
+    if (index == _currentIndex) return;
+    AppHaptics.light();
+    setState(() => _currentIndex = index);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? AppTheme.inkDark : AppTheme.inkPrimary;
+
+    final screens = [
+      HomeScreen(
+        onOpenDictation: () => _goToTab(2),
+        onOpenSpeaking: () => _goToTab(3),
+      ),
+      const LibraryScreen(),
+      DictationScreen(onProceedToSpeaking: () => _goToTab(3)),
+      const PronunciationScreen(),
+      const ApiSettingsScreen(),
+    ];
+
+    final railDestinations = [
+      const NavigationRailDestination(
+        icon: Icon(Icons.route_outlined),
+        selectedIcon: Icon(Icons.route),
+        label: Text('学习路径'),
+      ),
+      const NavigationRailDestination(
+        icon: Icon(Icons.auto_stories_outlined),
+        selectedIcon: Icon(Icons.auto_stories),
+        label: Text('绘本馆'),
+      ),
+      const NavigationRailDestination(
+        icon: Icon(Icons.headphones_outlined),
+        selectedIcon: Icon(Icons.headphones),
+        label: Text('精听听写'),
+      ),
+      const NavigationRailDestination(
+        icon: Icon(Icons.mic_none),
+        selectedIcon: Icon(Icons.mic),
+        label: Text('口音评测'),
+      ),
+      const NavigationRailDestination(
+        icon: Icon(Icons.person_outline),
+        selectedIcon: Icon(Icons.person),
+        label: Text('我的'),
+      ),
+    ];
+
+    final barDestinations = [
+      const NavigationDestination(
+        icon: Icon(Icons.route_outlined),
+        selectedIcon: Icon(Icons.route),
+        label: '学习路径',
+      ),
+      const NavigationDestination(
+        icon: Icon(Icons.auto_stories_outlined),
+        selectedIcon: Icon(Icons.auto_stories),
+        label: '绘本',
+      ),
+      const NavigationDestination(
+        icon: Icon(Icons.headphones_outlined),
+        selectedIcon: Icon(Icons.headphones),
+        label: '听写',
+      ),
+      const NavigationDestination(
+        icon: Icon(Icons.mic_none),
+        selectedIcon: Icon(Icons.mic),
+        label: '口音评估',
+      ),
+      const NavigationDestination(
+        icon: Icon(Icons.person_outline),
+        selectedIcon: Icon(Icons.person),
+        label: '我的',
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = widget.profile.preferNavigationRail
+            ? constraints.maxWidth >= 600
+            : constraints.maxWidth >= 760;
+
+        final bodyContent = Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: widget.profile.maxContentWidth),
+            child: IndexedStack(
+              index: _currentIndex,
+              children: screens,
+            ),
+          ),
+        );
+
+        if (isWide) {
+          final isExtended = constraints.maxWidth >= 1040;
+          return Scaffold(
+            body: SafeArea(
+              child: Row(
+                children: [
+                  NavigationRail(
+                    selectedIndex: _currentIndex,
+                    onDestinationSelected: _goToTab,
+                    extended: isExtended,
+                    backgroundColor: Theme.of(context).colorScheme.surface,
+                    indicatorColor: AppTheme.brandBlue.withValues(alpha: 0.12),
+                    selectedIconTheme:
+                        const IconThemeData(color: AppTheme.brandBlue),
+                    selectedLabelTextStyle: const TextStyle(
+                      color: AppTheme.brandBlue,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    unselectedIconTheme:
+                        IconThemeData(color: AppTheme.muted(context)),
+                    leading: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 16, horizontal: 12),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [
+                                  AppTheme.brandBlue,
+                                  AppTheme.brandIndigo
+                                ],
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(Icons.graphic_eq,
+                                color: Colors.white, size: 24),
+                          ),
+                          if (isExtended) ...[
+                            const SizedBox(height: 8),
+                            const Text(
+                              'LinguaPulse',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w800, fontSize: 15),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    trailing: const Expanded(
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: Padding(
+                          padding: EdgeInsets.only(bottom: 16),
+                          child: _StreakPill(),
+                        ),
+                      ),
+                    ),
+                    destinations: railDestinations,
+                  ),
+                  const VerticalDivider(width: 1),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Container(
+                          height: 60,
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            children: [
+                              _AnimatedTitle(
+                                  title: _titles[_currentIndex], color: accent),
+                              const Spacer(),
+                              const _HeaderPills(),
+                            ],
+                          ),
+                        ),
+                        const Divider(height: 1),
+                        Expanded(child: bodyContent),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        if (widget.profile.useCupertinoChrome) {
+          return Scaffold(
+            appBar: AppBar(
+              centerTitle: true,
+              title: _AnimatedTitle(title: _titles[_currentIndex], color: accent),
+              actions: const [
+                Padding(
+                  padding: EdgeInsets.only(right: 12),
+                  child: Center(child: _StreakPill()),
+                ),
+              ],
+            ),
+            body: bodyContent,
+            bottomNavigationBar: CupertinoTabBar(
+              currentIndex: _currentIndex,
+              onTap: _goToTab,
+              activeColor: AppTheme.brandBlue,
+              inactiveColor: AppTheme.muted(context),
+              backgroundColor:
+                  Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
+              items: const [
+                BottomNavigationBarItem(
+                  icon: Icon(CupertinoIcons.compass),
+                  activeIcon: Icon(CupertinoIcons.compass_fill),
+                  label: '学习路径',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(CupertinoIcons.book),
+                  activeIcon: Icon(CupertinoIcons.book_fill),
+                  label: '绘本',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(CupertinoIcons.headphones),
+                  label: '听写',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(CupertinoIcons.mic),
+                  activeIcon: Icon(CupertinoIcons.mic_fill),
+                  label: '口音',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(CupertinoIcons.person),
+                  activeIcon: Icon(CupertinoIcons.person_fill),
+                  label: '我的',
+                ),
+              ],
+            ),
+          );
+        }
+
+        return Scaffold(
+          appBar: AppBar(
+            title: _AnimatedTitle(title: _titles[_currentIndex], color: accent),
+            actions: const [
+              Padding(
+                padding: EdgeInsets.only(right: 12),
+                child: Center(child: _StreakPill()),
+              ),
+            ],
+          ),
+          body: bodyContent,
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: _currentIndex,
+            onDestinationSelected: _goToTab,
+            destinations: barDestinations,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _AnimatedTitle extends StatelessWidget {
+  const _AnimatedTitle({required this.title, required this.color});
+
+  final String title;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 260),
+      switchInCurve: Curves.easeOutCubic,
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: SlideTransition(
+          position: Tween(begin: const Offset(0, 0.25), end: Offset.zero)
+              .animate(animation),
+          child: child,
+        ),
+      ),
+      child: Text(
+        title,
+        key: ValueKey(title),
+        style: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w800,
+          color: color,
+          letterSpacing: -0.3,
+        ),
+      ),
+    );
+  }
+}
+
+/// Rebuilds only when [UserProgress] changes, not on lesson selection or
+/// provider configuration updates.
+class _StreakPill extends StatelessWidget {
+  const _StreakPill();
+
+  @override
+  Widget build(BuildContext context) {
+    return Selector<AppState, UserProgress>(
+      selector: (_, state) => state.progress,
+      builder: (context, progress, _) => _HeaderPill(
+        icon: Icons.local_fire_department,
+        color: Colors.deepOrange,
+        text: '${progress.streakDays}天 · ${progress.totalXp} XP',
+      ),
+    );
+  }
+}
+
+class _HeaderPills extends StatelessWidget {
+  const _HeaderPills();
+
+  @override
+  Widget build(BuildContext context) {
+    return Selector<AppState, UserProgress>(
+      selector: (_, state) => state.progress,
+      builder: (context, progress, _) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _HeaderPill(
+            icon: Icons.bolt,
+            color: AppTheme.amber,
+            text: '今日 ${progress.todayXp}/${progress.dailyGoalXp} XP',
+          ),
+          const SizedBox(width: 8),
+          _HeaderPill(
+            icon: Icons.lightbulb_outline,
+            color: AppTheme.emerald,
+            text: '${progress.hintTokens} 提示卡',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeaderPill extends StatelessWidget {
+  const _HeaderPill({
+    required this.icon,
+    required this.color,
+    required this.text,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.border(context)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: color),
+          const SizedBox(width: 5),
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.ink(context),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "lingua-pulse-cloud",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Node.js cloud tracking & rigorous CEFR proficiency evaluation platform for LinguaPulse.",
+  "scripts": {
+    "start": "node src/server.js",
+    "migrate": "node scripts/migrate_json_to_mysql.js",
+    "import-stories": "node scripts/import_stories_to_mysql.js",
+    "content:info": "node scripts/content_manifest.js",
+    "content:build": "node scripts/build_content_seed.js",
+    "test": "node --test test/cloud.test.js test/content_seed.test.js test/edge_tts.test.js test/init.test.js test/init_environment.test.js",
+    "test:mysql": "node --test test/mysql.test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.6"
+  },
+  "dependencies": {
+    "mysql2": "^3.27.0"
+  }
+}

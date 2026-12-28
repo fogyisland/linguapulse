@@ -1,0 +1,1785 @@
+[
+  {
+    "word": "breakfast",
+    "ipa": "/ˈbrekfəst/",
+    "pos": "n.",
+    "meaning": "早餐",
+    "example": "I usually have breakfast at seven.",
+    "translation": "我通常七点吃早餐。",
+    "tags": [
+      "daily",
+      "food"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "weather",
+    "ipa": "/ˈweðər/",
+    "pos": "n.",
+    "meaning": "天气",
+    "example": "The weather is lovely today.",
+    "translation": "今天天气很好。",
+    "tags": [
+      "daily",
+      "nature"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "library",
+    "ipa": "/ˈlaɪbreri/",
+    "pos": "n.",
+    "meaning": "图书馆",
+    "example": "She studies in the library after class.",
+    "translation": "她下课後在图书馆学习。",
+    "tags": [
+      "study",
+      "place"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "ticket",
+    "ipa": "/ˈtɪkɪt/",
+    "pos": "n.",
+    "meaning": "票；车票",
+    "example": "I bought a ticket to London.",
+    "translation": "我买了一张去伦敦的票。",
+    "tags": [
+      "travel"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "hungry",
+    "ipa": "/ˈhʌŋɡri/",
+    "pos": "adj.",
+    "meaning": "饥饿的",
+    "example": "Are you hungry? Let’s eat.",
+    "translation": "你饿吗？我们去吃点东西吧。",
+    "tags": [
+      "daily",
+      "feeling"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "borrow",
+    "ipa": "/ˈbɒrəʊ/",
+    "pos": "v.",
+    "meaning": "借入",
+    "example": "Can I borrow your pen for a moment?",
+    "translation": "我能借你的笔用一下吗？",
+    "tags": [
+      "study",
+      "daily"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "arrive",
+    "ipa": "/əˈraɪv/",
+    "pos": "v.",
+    "meaning": "到达",
+    "example": "The train arrives at nine o’clock.",
+    "translation": "火车九点到达。",
+    "tags": [
+      "travel"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "cheap",
+    "ipa": "/tʃiːp/",
+    "pos": "adj.",
+    "meaning": "便宜的",
+    "example": "This shop sells cheap and fresh fruit.",
+    "translation": "这家店卖的水果又便宜又新鲜。",
+    "tags": [
+      "shopping"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "busy",
+    "ipa": "/ˈbɪzi/",
+    "pos": "adj.",
+    "meaning": "忙碌的",
+    "example": "He is very busy on Monday mornings.",
+    "translation": "他周一上午特别忙。",
+    "tags": [
+      "work",
+      "daily"
+    ],
+    "level": "A2",
+    "track": "business"
+  },
+  {
+    "word": "message",
+    "ipa": "/ˈmesɪdʒ/",
+    "pos": "n.",
+    "meaning": "信息；留言",
+    "example": "Please leave a message after the tone.",
+    "translation": "请在提示音后留言。",
+    "tags": [
+      "communication"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "neighbor",
+    "ipa": "/ˈneɪbər/",
+    "pos": "n.",
+    "meaning": "邻居",
+    "example": "Our neighbor has a very friendly dog.",
+    "translation": "我们的邻居养了一只很友善的狗。",
+    "tags": [
+      "daily",
+      "people"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "holiday",
+    "ipa": "/ˈhɒlədeɪ/",
+    "pos": "n.",
+    "meaning": "假期",
+    "example": "We are going to the beach for the holiday.",
+    "translation": "我们打算去海边度假。",
+    "tags": [
+      "travel",
+      "leisure"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "medicine",
+    "ipa": "/ˈmedɪsn/",
+    "pos": "n.",
+    "meaning": "药；医学",
+    "example": "Take this medicine twice a day.",
+    "translation": "这药每天吃两次。",
+    "tags": [
+      "health"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "clothes",
+    "ipa": "/kləʊðz/",
+    "pos": "n.",
+    "meaning": "衣服",
+    "example": "She washed her clothes on Sunday.",
+    "translation": "她周日洗了衣服。",
+    "tags": [
+      "daily",
+      "shopping"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "early",
+    "ipa": "/ˈɜːli/",
+    "pos": "adj./adv.",
+    "meaning": "早的；早地",
+    "example": "I get up early to catch the bus.",
+    "translation": "我早起去赶公交。",
+    "tags": [
+      "daily",
+      "time"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "market",
+    "ipa": "/ˈmɑːkɪt/",
+    "pos": "n.",
+    "meaning": "市场",
+    "example": "The market sells fresh vegetables every morning.",
+    "translation": "这个市场每天早上卖新鲜蔬菜。",
+    "tags": [
+      "shopping",
+      "place"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "delicious",
+    "ipa": "/dɪˈlɪʃəs/",
+    "pos": "adj.",
+    "meaning": "美味的",
+    "example": "The soup smells delicious.",
+    "translation": "这汤闻起来很香。",
+    "tags": [
+      "food"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "repair",
+    "ipa": "/rɪˈpeə/",
+    "pos": "v.",
+    "meaning": "修理",
+    "example": "He repaired my bike yesterday.",
+    "translation": "他昨天帮我修好了自行车。",
+    "tags": [
+      "daily",
+      "work"
+    ],
+    "level": "A2",
+    "track": "business"
+  },
+  {
+    "word": "invite",
+    "ipa": "/ɪnˈvaɪt/",
+    "pos": "v.",
+    "meaning": "邀请",
+    "example": "They invited us to their wedding.",
+    "translation": "他们邀请我们参加婚礼。",
+    "tags": [
+      "social"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "quiet",
+    "ipa": "/ˈkwaɪət/",
+    "pos": "adj.",
+    "meaning": "安静的",
+    "example": "Please be quiet in the reading room.",
+    "translation": "阅览室里请保持安静。",
+    "tags": [
+      "study",
+      "place"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "schedule",
+    "ipa": "/ˈʃedjuːl/",
+    "pos": "n./v.",
+    "meaning": "日程；安排",
+    "example": "The meeting is scheduled for Friday.",
+    "translation": "会议安排在周五。",
+    "tags": [
+      "work",
+      "time"
+    ],
+    "level": "B1",
+    "track": "business"
+  },
+  {
+    "word": "deadline",
+    "ipa": "/ˈdedlaɪn/",
+    "pos": "n.",
+    "meaning": "截止日期",
+    "example": "We must finish the report before the deadline.",
+    "translation": "我们必须在截止日期前完成报告。",
+    "tags": [
+      "work"
+    ],
+    "level": "B1",
+    "track": "business"
+  },
+  {
+    "word": "responsible",
+    "ipa": "/rɪˈspɒnsəbl/",
+    "pos": "adj.",
+    "meaning": "负责的",
+    "example": "She is responsible for the new project.",
+    "translation": "她负责这个新项目。",
+    "tags": [
+      "work",
+      "character"
+    ],
+    "level": "B1",
+    "track": "business"
+  },
+  {
+    "word": "improve",
+    "ipa": "/ɪmˈpruːv/",
+    "pos": "v.",
+    "meaning": "提高；改善",
+    "example": "Reading aloud improves your pronunciation.",
+    "translation": "大声朗读能改善你的发音。",
+    "tags": [
+      "study"
+    ],
+    "level": "B1",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "suggest",
+    "ipa": "/səˈdʒest/",
+    "pos": "v.",
+    "meaning": "建议",
+    "example": "I suggest taking a short break.",
+    "translation": "我建议稍作休息。",
+    "tags": [
+      "communication"
+    ],
+    "level": "B1",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "opportunity",
+    "ipa": "/ˌɒpəˈtjuːnəti/",
+    "pos": "n.",
+    "meaning": "机会",
+    "example": "This job is a great opportunity for me.",
+    "translation": "这份工作对我来说是个很好的机会。",
+    "tags": [
+      "work"
+    ],
+    "level": "B1",
+    "track": "business"
+  },
+  {
+    "word": "environment",
+    "ipa": "/ɪnˈvaɪrənmənt/",
+    "pos": "n.",
+    "meaning": "环境",
+    "example": "A quiet environment helps me concentrate.",
+    "translation": "安静的环境有助于我集中注意力。",
+    "tags": [
+      "study",
+      "nature"
+    ],
+    "level": "B1",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "habit",
+    "ipa": "/ˈhæbɪt/",
+    "pos": "n.",
+    "meaning": "习惯",
+    "example": "Listening every day is a useful habit.",
+    "translation": "每天听英语是个很有用的习惯。",
+    "tags": [
+      "study",
+      "daily"
+    ],
+    "level": "B1",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "fluent",
+    "ipa": "/ˈfluːənt/",
+    "pos": "adj.",
+    "meaning": "流利的",
+    "example": "She is fluent in three languages.",
+    "translation": "她能流利地说三种语言。",
+    "tags": [
+      "study",
+      "skill"
+    ],
+    "level": "B1",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "confidence",
+    "ipa": "/ˈkɒnfɪdəns/",
+    "pos": "n.",
+    "meaning": "信心",
+    "example": "Practice gives you confidence.",
+    "translation": "练习能带来自信。",
+    "tags": [
+      "study",
+      "feeling"
+    ],
+    "level": "B1",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "efficient",
+    "ipa": "/ɪˈfɪʃnt/",
+    "pos": "adj.",
+    "meaning": "高效的",
+    "example": "This method is more efficient.",
+    "translation": "这个方法效率更高。",
+    "tags": [
+      "work",
+      "study"
+    ],
+    "level": "B1",
+    "track": "business"
+  },
+  {
+    "word": "colleague",
+    "ipa": "/ˈkɒliːɡ/",
+    "pos": "n.",
+    "meaning": "同事",
+    "example": "My colleagues are very supportive.",
+    "translation": "我的同事们都很支持我。",
+    "tags": [
+      "work",
+      "people"
+    ],
+    "level": "B1",
+    "track": "business"
+  },
+  {
+    "word": "attend",
+    "ipa": "/əˈtend/",
+    "pos": "v.",
+    "meaning": "出席；参加",
+    "example": "He attended a language course last year.",
+    "translation": "他去年参加了一门语言课程。",
+    "tags": [
+      "work",
+      "study"
+    ],
+    "level": "B1",
+    "track": "business"
+  },
+  {
+    "word": "budget",
+    "ipa": "/ˈbʌdʒɪt/",
+    "pos": "n.",
+    "meaning": "预算",
+    "example": "We planned the trip on a small budget.",
+    "translation": "我们用不多的预算安排了这次旅行。",
+    "tags": [
+      "work",
+      "travel"
+    ],
+    "level": "B1",
+    "track": "business"
+  },
+  {
+    "word": "complain",
+    "ipa": "/kəmˈpleɪn/",
+    "pos": "v.",
+    "meaning": "抱怨；投诉",
+    "example": "Customers complained about the noise.",
+    "translation": "顾客抱怨噪音太大。",
+    "tags": [
+      "communication",
+      "work"
+    ],
+    "level": "B1",
+    "track": "business"
+  },
+  {
+    "word": "deliver",
+    "ipa": "/dɪˈlɪvə/",
+    "pos": "v.",
+    "meaning": "递送；发表",
+    "example": "The package was delivered this morning.",
+    "translation": "包裹今天早上送到了。",
+    "tags": [
+      "work",
+      "daily"
+    ],
+    "level": "B1",
+    "track": "business"
+  },
+  {
+    "word": "encourage",
+    "ipa": "/ɪnˈkʌrɪdʒ/",
+    "pos": "v.",
+    "meaning": "鼓励",
+    "example": "My teacher encourages me to speak more.",
+    "translation": "老师鼓励我多开口说。",
+    "tags": [
+      "study",
+      "communication"
+    ],
+    "level": "B1",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "graduate",
+    "ipa": "/ˈɡrædʒuət/",
+    "pos": "n./v.",
+    "meaning": "毕业生；毕业",
+    "example": "She graduated from university in June.",
+    "translation": "她六月大学毕业。",
+    "tags": [
+      "study"
+    ],
+    "level": "B1",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "reliable",
+    "ipa": "/rɪˈlaɪəbl/",
+    "pos": "adj.",
+    "meaning": "可靠的",
+    "example": "We need a reliable internet connection.",
+    "translation": "我们需要稳定的网络连接。",
+    "tags": [
+      "work",
+      "character"
+    ],
+    "level": "B1",
+    "track": "business"
+  },
+  {
+    "word": "volunteer",
+    "ipa": "/ˌvɒlənˈtɪə/",
+    "pos": "n./v.",
+    "meaning": "志愿者；自愿做",
+    "example": "He volunteers at the local library.",
+    "translation": "他在当地图书馆做志愿者。",
+    "tags": [
+      "social",
+      "work"
+    ],
+    "level": "B1",
+    "track": "business"
+  },
+  {
+    "word": "ambiguous",
+    "ipa": "/æmˈbɪɡjuəs/",
+    "pos": "adj.",
+    "meaning": "含糊的；有歧义的",
+    "example": "His answer was deliberately ambiguous.",
+    "translation": "他的回答故意说得模棱两可。",
+    "tags": [
+      "academic",
+      "communication"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "articulate",
+    "ipa": "/ɑːˈtɪkjuleɪt/",
+    "pos": "v./adj.",
+    "meaning": "清晰表达；善于表达的",
+    "example": "She articulated her concerns clearly.",
+    "translation": "她清楚地表达了自己的顾虑。",
+    "tags": [
+      "academic",
+      "communication"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "compromise",
+    "ipa": "/ˈkɒmprəmaɪz/",
+    "pos": "n./v.",
+    "meaning": "妥协；折中",
+    "example": "We reached a compromise after long talks.",
+    "translation": "经过长时间商谈，我们达成了妥协。",
+    "tags": [
+      "work",
+      "negotiation"
+    ],
+    "level": "B2",
+    "track": "business"
+  },
+  {
+    "word": "controversial",
+    "ipa": "/ˌkɒntrəˈvɜːʃl/",
+    "pos": "adj.",
+    "meaning": "有争议的",
+    "example": "The policy remains highly controversial.",
+    "translation": "这项政策仍然很有争议。",
+    "tags": [
+      "academic",
+      "society"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "deduce",
+    "ipa": "/dɪˈdjuːs/",
+    "pos": "v.",
+    "meaning": "推断；演绎",
+    "example": "From her accent, I deduced she was Irish.",
+    "translation": "从她的口音我推断她是爱尔兰人。",
+    "tags": [
+      "academic",
+      "thinking"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "deteriorate",
+    "ipa": "/dɪˈtɪəriəreɪt/",
+    "pos": "v.",
+    "meaning": "恶化",
+    "example": "His English deteriorated without practice.",
+    "translation": "缺乏练习，他的英语退步了。",
+    "tags": [
+      "academic",
+      "change"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "emphasis",
+    "ipa": "/ˈemfəsɪs/",
+    "pos": "n.",
+    "meaning": "强调；重音",
+    "example": "Place the emphasis on the second syllable.",
+    "translation": "重音放在第二个音节上。",
+    "tags": [
+      "academic",
+      "language"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "feasible",
+    "ipa": "/ˈfiːzəbl/",
+    "pos": "adj.",
+    "meaning": "可行的",
+    "example": "Is this plan financially feasible?",
+    "translation": "这个计划在财务上可行吗？",
+    "tags": [
+      "work",
+      "thinking"
+    ],
+    "level": "B2",
+    "track": "business"
+  },
+  {
+    "word": "fluctuate",
+    "ipa": "/ˈflʌktʃueɪt/",
+    "pos": "v.",
+    "meaning": "波动",
+    "example": "Prices fluctuate with the seasons.",
+    "translation": "价格随季节波动。",
+    "tags": [
+      "academic",
+      "economy"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "hierarchy",
+    "ipa": "/ˈhaɪərɑːki/",
+    "pos": "n.",
+    "meaning": "等级制度",
+    "example": "The company has a flat hierarchy.",
+    "translation": "这家公司层级很扁平。",
+    "tags": [
+      "work",
+      "society"
+    ],
+    "level": "B2",
+    "track": "business"
+  },
+  {
+    "word": "inevitable",
+    "ipa": "/ɪnˈevɪtəbl/",
+    "pos": "adj.",
+    "meaning": "不可避免的",
+    "example": "Mistakes are an inevitable part of learning.",
+    "translation": "错误是学习过程中不可避免的一部分。",
+    "tags": [
+      "academic",
+      "thinking"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "meticulous",
+    "ipa": "/məˈtɪkjələs/",
+    "pos": "adj.",
+    "meaning": "一丝不苟的",
+    "example": "She keeps meticulous notes.",
+    "translation": "她的笔记做得一丝不苟。",
+    "tags": [
+      "academic",
+      "character"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "nuance",
+    "ipa": "/ˈnjuːɑːns/",
+    "pos": "n.",
+    "meaning": "细微差别",
+    "example": "The two words differ in nuance.",
+    "translation": "这两个词在语义上有细微差别。",
+    "tags": [
+      "academic",
+      "language"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "obsolete",
+    "ipa": "/ˈɒbsəliːt/",
+    "pos": "adj.",
+    "meaning": "过时的",
+    "example": "That expression is now obsolete.",
+    "translation": "那个表达方式现在已经过时了。",
+    "tags": [
+      "academic",
+      "change"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "plausible",
+    "ipa": "/ˈplɔːzəbl/",
+    "pos": "adj.",
+    "meaning": "貌似合理的",
+    "example": "His explanation sounds plausible.",
+    "translation": "他的解释听起来说得通。",
+    "tags": [
+      "academic",
+      "thinking"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "pragmatic",
+    "ipa": "/præɡˈmætɪk/",
+    "pos": "adj.",
+    "meaning": "务实的",
+    "example": "We need a pragmatic approach.",
+    "translation": "我们需要务实的做法。",
+    "tags": [
+      "work",
+      "thinking"
+    ],
+    "level": "B2",
+    "track": "business"
+  },
+  {
+    "word": "resilience",
+    "ipa": "/rɪˈzɪliəns/",
+    "pos": "n.",
+    "meaning": "韧性；适应力",
+    "example": "Resilience helps you through setbacks.",
+    "translation": "韧性能帮你渡过挫折。",
+    "tags": [
+      "academic",
+      "character"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "scrutinize",
+    "ipa": "/ˈskruːtənaɪz/",
+    "pos": "v.",
+    "meaning": "仔细审查",
+    "example": "Editors scrutinized every sentence.",
+    "translation": "编辑们逐句仔细审查。",
+    "tags": [
+      "academic",
+      "work"
+    ],
+    "level": "B2",
+    "track": "business"
+  },
+  {
+    "word": "subtle",
+    "ipa": "/ˈsʌtl/",
+    "pos": "adj.",
+    "meaning": "微妙的；不易察觉的",
+    "example": "There is a subtle difference in tone.",
+    "translation": "语气上有细微差别。",
+    "tags": [
+      "academic",
+      "language"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "versatile",
+    "ipa": "/ˈvɜːsətaɪl/",
+    "pos": "adj.",
+    "meaning": "多才多艺的；多用途的",
+    "example": "This tool is extremely versatile.",
+    "translation": "这个工具用途非常广泛。",
+    "tags": [
+      "work",
+      "character"
+    ],
+    "level": "B2",
+    "track": "business"
+  },
+  {
+    "word": "ephemeral",
+    "ipa": "/ɪˈfemərəl/",
+    "pos": "adj.",
+    "meaning": "转瞬即逝的",
+    "example": "Fame can be ephemeral.",
+    "translation": "名声可能转瞬即逝。",
+    "tags": [
+      "literary",
+      "abstract"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "idiosyncratic",
+    "ipa": "/ˌɪdiəsɪŋˈkrætɪk/",
+    "pos": "adj.",
+    "meaning": "特立独行的；有个性的",
+    "example": "His idiosyncratic style divided critics.",
+    "translation": "他特立独行的风格让评论家意见不一。",
+    "tags": [
+      "literary",
+      "character"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "juxtapose",
+    "ipa": "/ˈdʒʌkstəpəʊz/",
+    "pos": "v.",
+    "meaning": "并置；并列",
+    "example": "The poem juxtaposes light and shadow.",
+    "translation": "这首诗将光与影并置。",
+    "tags": [
+      "literary",
+      "academic"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "magnanimous",
+    "ipa": "/mæɡˈnænɪməs/",
+    "pos": "adj.",
+    "meaning": "宽宏大量的",
+    "example": "She was magnanimous in victory.",
+    "translation": "她获胜后表现得宽宏大量。",
+    "tags": [
+      "literary",
+      "character"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "nonchalant",
+    "ipa": "/ˈnɒnʃələnt/",
+    "pos": "adj.",
+    "meaning": "若无其事的；冷淡的",
+    "example": "He gave a nonchalant shrug.",
+    "translation": "他若无其事地耸了耸肩。",
+    "tags": [
+      "literary",
+      "attitude"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "ostentatious",
+    "ipa": "/ˌɒstenˈteɪʃəs/",
+    "pos": "adj.",
+    "meaning": "炫耀的；浮夸的",
+    "example": "The lobby was grand but not ostentatious.",
+    "translation": "大厅气派却不浮夸。",
+    "tags": [
+      "literary",
+      "attitude"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "paradigm",
+    "ipa": "/ˈpærədaɪm/",
+    "pos": "n.",
+    "meaning": "范式；典范",
+    "example": "This discovery shifted the whole paradigm.",
+    "translation": "这一发现改变了整个范式。",
+    "tags": [
+      "academic",
+      "abstract"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "quintessential",
+    "ipa": "/ˌkwɪntɪˈsenʃl/",
+    "pos": "adj.",
+    "meaning": "典型的；精髓的",
+    "example": "It is the quintessential English village.",
+    "translation": "这是典型的英式村庄。",
+    "tags": [
+      "literary",
+      "abstract"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "rhetoric",
+    "ipa": "/ˈretərɪk/",
+    "pos": "n.",
+    "meaning": "修辞；花言巧语",
+    "example": "His speech was rich in rhetoric but thin on facts.",
+    "translation": "他的演讲辞藻华丽却缺乏事实。",
+    "tags": [
+      "academic",
+      "communication"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "scrupulous",
+    "ipa": "/ˈskruːpjələs/",
+    "pos": "adj.",
+    "meaning": "审慎正直的；严谨的",
+    "example": "She is scrupulous about sources.",
+    "translation": "她对资料来源极其严谨。",
+    "tags": [
+      "academic",
+      "character"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "tenuous",
+    "ipa": "/ˈtenjuəs/",
+    "pos": "adj.",
+    "meaning": "牵强的；脆弱的",
+    "example": "The argument rests on a tenuous link.",
+    "translation": "这个论点建立在一个牵强的联系上。",
+    "tags": [
+      "academic",
+      "abstract"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "ubiquitous",
+    "ipa": "/juːˈbɪkwɪtəs/",
+    "pos": "adj.",
+    "meaning": "无处不在的",
+    "example": "Smartphones are ubiquitous today.",
+    "translation": "如今智能手机无处不在。",
+    "tags": [
+      "academic",
+      "society"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "vindicate",
+    "ipa": "/ˈvɪndɪkeɪt/",
+    "pos": "v.",
+    "meaning": "证明……正确；为……辩护",
+    "example": "The results vindicated her approach.",
+    "translation": "结果证明了她的方法是正确的。",
+    "tags": [
+      "academic",
+      "abstract"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "whimsical",
+    "ipa": "/ˈwɪmzɪkl/",
+    "pos": "adj.",
+    "meaning": "异想天开的；古怪的",
+    "example": "The story has a whimsical charm.",
+    "translation": "这个故事有种异想天开的魅力。",
+    "tags": [
+      "literary",
+      "character"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "zealous",
+    "ipa": "/ˈzeləs/",
+    "pos": "adj.",
+    "meaning": "热忱的；狂热的",
+    "example": "He is a zealous advocate of reform.",
+    "translation": "他是改革的热忱拥护者。",
+    "tags": [
+      "literary",
+      "attitude"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "conundrum",
+    "ipa": "/kəˈnʌndrəm/",
+    "pos": "n.",
+    "meaning": "难题；谜题",
+    "example": "The budget presents a real conundrum.",
+    "translation": "预算真是个难题。",
+    "tags": [
+      "academic",
+      "abstract"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "candid",
+    "ipa": "/ˈkændɪd/",
+    "pos": "adj.",
+    "meaning": "坦率的",
+    "example": "She gave a candid assessment of the plan.",
+    "translation": "她对这个计划作了坦率的评价。",
+    "tags": [
+      "communication",
+      "character"
+    ],
+    "level": "C1",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "diligent",
+    "ipa": "/ˈdɪlɪdʒənt/",
+    "pos": "adj.",
+    "meaning": "勤勉的",
+    "example": "Diligent practice pays off.",
+    "translation": "勤奋练习终有回报。",
+    "tags": [
+      "study",
+      "character"
+    ],
+    "level": "C1",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "elusive",
+    "ipa": "/iˈluːsɪv/",
+    "pos": "adj.",
+    "meaning": "难以捉摸的",
+    "example": "A perfect accent remains elusive.",
+    "translation": "完美的口音依然难以企及。",
+    "tags": [
+      "literary",
+      "abstract"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "prudent",
+    "ipa": "/ˈpruːdnt/",
+    "pos": "adj.",
+    "meaning": "谨慎的；明智的",
+    "example": "It is prudent to save a little each month.",
+    "translation": "每月存一点钱是明智的。",
+    "tags": [
+      "academic",
+      "character"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "reschedule",
+    "ipa": "/ˌriːˈskedʒuːl/",
+    "pos": "v.",
+    "meaning": "改期；重新安排",
+    "example": "Can we reschedule our call to tomorrow afternoon?",
+    "translation": "我们能把通话改到明天下午吗？",
+    "tags": [
+      "daily",
+      "daily_spoken"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "itinerary",
+    "ipa": "/aɪˈtɪnəreri/",
+    "pos": "n.",
+    "meaning": "行程表；旅行路线",
+    "example": "I will email you our flight itinerary tonight.",
+    "translation": "我今晚把航班行程单发给你。",
+    "tags": [
+      "travel",
+      "daily_spoken"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "receipt",
+    "ipa": "/rɪˈsiːt/",
+    "pos": "n.",
+    "meaning": "收据；小票",
+    "example": "Could I have a receipt for my coffee, please?",
+    "translation": "请问可以给我一张咖啡小票吗？",
+    "tags": [
+      "shopping",
+      "daily_spoken"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "commute",
+    "ipa": "/kəˈmjuːt/",
+    "pos": "v./n.",
+    "meaning": "通勤",
+    "example": "My morning commute takes about thirty minutes.",
+    "translation": "我早上通勤大约需要三十分钟。",
+    "tags": [
+      "daily",
+      "daily_spoken"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "hang out",
+    "ipa": "/hæŋ aʊt/",
+    "pos": "phr.",
+    "meaning": "闲逛；待在一起",
+    "example": "Let us hang out at the cafe after work.",
+    "translation": "下班后我们去咖啡馆坐坐吧。",
+    "tags": [
+      "social",
+      "daily_spoken"
+    ],
+    "level": "B1",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "rain check",
+    "ipa": "/reɪn tʃek/",
+    "pos": "n.",
+    "meaning": "改天再约",
+    "example": "Can I take a rain check on dinner tonight?",
+    "translation": "今晚的晚饭我能改天再约吗？",
+    "tags": [
+      "social",
+      "daily_spoken"
+    ],
+    "level": "B1",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "figure out",
+    "ipa": "/ˈfɪɡjər aʊt/",
+    "pos": "phr.",
+    "meaning": "弄明白；解决",
+    "example": "We will figure out a way to get there on time.",
+    "translation": "我们会想办法准时赶到的。",
+    "tags": [
+      "daily",
+      "daily_spoken"
+    ],
+    "level": "B1",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "courtesy",
+    "ipa": "/ˈkɜːrtəsi/",
+    "pos": "n.",
+    "meaning": "礼貌；客气",
+    "example": "Thank you for your patience and courtesy.",
+    "translation": "感谢您的耐心与礼貌。",
+    "tags": [
+      "communication",
+      "daily_spoken"
+    ],
+    "level": "B1",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "beverage",
+    "ipa": "/ˈbevərɪdʒ/",
+    "pos": "n.",
+    "meaning": "饮品；饮料",
+    "example": "Would you like a cold beverage with your meal?",
+    "translation": "用餐时需要配一杯冷饮吗？",
+    "tags": [
+      "food",
+      "daily_spoken"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "convenient",
+    "ipa": "/kənˈviːniənt/",
+    "pos": "adj.",
+    "meaning": "方便的",
+    "example": "Is five o’clock convenient for you?",
+    "translation": "五点钟对你来说方便吗？",
+    "tags": [
+      "daily",
+      "daily_spoken"
+    ],
+    "level": "B1",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "refund",
+    "ipa": "/ˈriːfʌnd/",
+    "pos": "n./v.",
+    "meaning": "退款",
+    "example": "I would like to request a refund for this ticket.",
+    "translation": "我想申请退掉这张票。",
+    "tags": [
+      "shopping",
+      "daily_spoken"
+    ],
+    "level": "A2",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "wrap up",
+    "ipa": "/ræp ʌp/",
+    "pos": "phr.",
+    "meaning": "收尾；结束",
+    "example": "Let us wrap up here and grab some lunch.",
+    "translation": "我们今天就到这里，去吃午饭吧。",
+    "tags": [
+      "daily",
+      "daily_spoken"
+    ],
+    "level": "B1",
+    "track": "daily_spoken"
+  },
+  {
+    "word": "stakeholder",
+    "ipa": "/ˈsteɪkhoʊldər/",
+    "pos": "n.",
+    "meaning": "利益相关方",
+    "example": "All key stakeholders approved the roadmap.",
+    "translation": "所有核心利益相关方都批准了路线图。",
+    "tags": [
+      "work",
+      "business"
+    ],
+    "level": "B2",
+    "track": "business"
+  },
+  {
+    "word": "deliverable",
+    "ipa": "/dɪˈlɪvərəbl/",
+    "pos": "n.",
+    "meaning": "可交付成果",
+    "example": "We need to lock in next week’s deliverables.",
+    "translation": "我们需要敲定下周的可交付成果。",
+    "tags": [
+      "work",
+      "business"
+    ],
+    "level": "B2",
+    "track": "business"
+  },
+  {
+    "word": "leverage",
+    "ipa": "/ˈlevərɪdʒ/",
+    "pos": "v./n.",
+    "meaning": "充分利用；杠杆",
+    "example": "We can leverage existing data to cut costs.",
+    "translation": "我们可以利用现有数据来降低成本。",
+    "tags": [
+      "work",
+      "business"
+    ],
+    "level": "B2",
+    "track": "business"
+  },
+  {
+    "word": "bandwidth",
+    "ipa": "/ˈbændwɪdθ/",
+    "pos": "n.",
+    "meaning": "精力；可用人力/带宽",
+    "example": "Our team lacks the bandwidth for another project.",
+    "translation": "我们团队目前没有精力再接新项目。",
+    "tags": [
+      "work",
+      "business"
+    ],
+    "level": "B2",
+    "track": "business"
+  },
+  {
+    "word": "streamline",
+    "ipa": "/ˈstriːmlaɪn/",
+    "pos": "v.",
+    "meaning": "精简；优化流程",
+    "example": "Automation helped streamline our approval flow.",
+    "translation": "自动化帮助我们精简了审批流程。",
+    "tags": [
+      "work",
+      "business"
+    ],
+    "level": "B2",
+    "track": "business"
+  },
+  {
+    "word": "mitigate",
+    "ipa": "/ˈmɪtɪɡeɪt/",
+    "pos": "v.",
+    "meaning": "缓解；减轻（风险）",
+    "example": "Phased rollouts help mitigate operational risk.",
+    "translation": "分阶段上线有助于降低运营风险。",
+    "tags": [
+      "work",
+      "business"
+    ],
+    "level": "C1",
+    "track": "business"
+  },
+  {
+    "word": "escalate",
+    "ipa": "/ˈeskəleɪt/",
+    "pos": "v.",
+    "meaning": "升级（问题）；向上汇报",
+    "example": "Please escalate blocking issues within two hours.",
+    "translation": "阻塞性问题请在两小时内向上同步。",
+    "tags": [
+      "work",
+      "business"
+    ],
+    "level": "C1",
+    "track": "business"
+  },
+  {
+    "word": "consensus",
+    "ipa": "/kənˈsensəs/",
+    "pos": "n.",
+    "meaning": "共识",
+    "example": "We reached a consensus on the pricing tier.",
+    "translation": "我们就定价梯度达成了共识。",
+    "tags": [
+      "negotiation",
+      "business"
+    ],
+    "level": "B2",
+    "track": "business"
+  },
+  {
+    "word": "bottleneck",
+    "ipa": "/ˈbɑːtlnek/",
+    "pos": "n.",
+    "meaning": "瓶颈",
+    "example": "Manual QA became our main release bottleneck.",
+    "translation": "人工测试成了我们发布的主要瓶颈。",
+    "tags": [
+      "work",
+      "business"
+    ],
+    "level": "C1",
+    "track": "business"
+  },
+  {
+    "word": "benchmark",
+    "ipa": "/ˈbentʃmɑːrk/",
+    "pos": "n./v.",
+    "meaning": "基准；对标",
+    "example": "Let us benchmark our latency against competitors.",
+    "translation": "我们来把延迟和竞品做一下对标。",
+    "tags": [
+      "work",
+      "business"
+    ],
+    "level": "B2",
+    "track": "business"
+  },
+  {
+    "word": "reallocate",
+    "ipa": "/ˌriːˈæləkeɪt/",
+    "pos": "v.",
+    "meaning": "重新分配（资源）",
+    "example": "Leadership decided to reallocate R&D budget.",
+    "translation": "管理层决定重新调配研发预算。",
+    "tags": [
+      "economy",
+      "business"
+    ],
+    "level": "C1",
+    "track": "business"
+  },
+  {
+    "word": "traction",
+    "ipa": "/ˈtrækʃn/",
+    "pos": "n.",
+    "meaning": "市场牵引力；进展势头",
+    "example": "The enterprise tier is gaining strong traction.",
+    "translation": "企业版正在获得强劲的增长势头。",
+    "tags": [
+      "work",
+      "business"
+    ],
+    "level": "B2",
+    "track": "business"
+  },
+  {
+    "word": "hypothesis",
+    "ipa": "/haɪˈpɑːθəsɪs/",
+    "pos": "n.",
+    "meaning": "假设；假说",
+    "example": "The experiment confirmed our initial hypothesis.",
+    "translation": "实验证实了我们最初的假说。",
+    "tags": [
+      "academic",
+      "toefl"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "photosynthesis",
+    "ipa": "/ˌfoʊtoʊˈsɪnθəsɪs/",
+    "pos": "n.",
+    "meaning": "光合作用",
+    "example": "Plants convert sunlight via photosynthesis.",
+    "translation": "植物通过光合作用转化阳光。",
+    "tags": [
+      "nature",
+      "academic",
+      "toefl"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "sediment",
+    "ipa": "/ˈsedɪmənt/",
+    "pos": "n.",
+    "meaning": "沉积物",
+    "example": "Layers of sediment reveal ancient climate shifts.",
+    "translation": "沉积层揭示了远古气候的变迁。",
+    "tags": [
+      "academic",
+      "toefl"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "symbiosis",
+    "ipa": "/ˌsɪmbaɪˈoʊsɪs/",
+    "pos": "n.",
+    "meaning": "共生关系",
+    "example": "Coral and algae rely on a delicate symbiosis.",
+    "translation": "珊瑚与藻类依赖精妙的共生关系。",
+    "tags": [
+      "nature",
+      "academic",
+      "toefl"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "predator",
+    "ipa": "/ˈpredətər/",
+    "pos": "n.",
+    "meaning": "捕食者",
+    "example": "Camouflage helps prey evade nocturnal predators.",
+    "translation": "伪装帮助猎物躲避夜间捕食者。",
+    "tags": [
+      "nature",
+      "toefl"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "subsidy",
+    "ipa": "/ˈsʌbsədi/",
+    "pos": "n.",
+    "meaning": "补贴；津贴",
+    "example": "Government subsidies accelerated solar adoption.",
+    "translation": "政府补贴加速了太阳能的普及。",
+    "tags": [
+      "economy",
+      "academic",
+      "toefl"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "curriculum",
+    "ipa": "/kəˈrɪkjələm/",
+    "pos": "n.",
+    "meaning": "课程体系",
+    "example": "The university updated its core science curriculum.",
+    "translation": "该大学更新了核心理科课程体系。",
+    "tags": [
+      "study",
+      "toefl"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "archaeology",
+    "ipa": "/ˌɑːrkiˈɑːlədʒi/",
+    "pos": "n.",
+    "meaning": "考古学",
+    "example": "Marine archaeology uncovered sunken trade routes.",
+    "translation": "水下考古发掘出了沉没的贸易航线。",
+    "tags": [
+      "academic",
+      "toefl"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "phenomenon",
+    "ipa": "/fəˈnɑːmɪnən/",
+    "pos": "n.",
+    "meaning": "现象",
+    "example": "El Niño is a recurring oceanic phenomenon.",
+    "translation": "厄尔尼诺是一种周期性海洋现象。",
+    "tags": [
+      "academic",
+      "toefl"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "irrigation",
+    "ipa": "/ˌɪrɪˈɡeɪʃn/",
+    "pos": "n.",
+    "meaning": "灌溉",
+    "example": "Ancient irrigation sustained dense populations.",
+    "translation": "古代灌溉系统养活了稠密的人口。",
+    "tags": [
+      "academic",
+      "toefl"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "advocate",
+    "ipa": "/ˈædvəkeɪt/",
+    "pos": "v./n.",
+    "meaning": "提倡；拥护者",
+    "example": "The lecturer advocates stricter conservation laws.",
+    "translation": "讲者主张出台更严格的保护法规。",
+    "tags": [
+      "academic",
+      "toefl"
+    ],
+    "level": "B2",
+    "track": "toefl"
+  },
+  {
+    "word": "cognitive",
+    "ipa": "/ˈkɑːɡnətɪv/",
+    "pos": "adj.",
+    "meaning": "认知的",
+    "example": "Sleep deprivation impairs cognitive flexibility.",
+    "translation": "睡眠不足会损害认知灵活性。",
+    "tags": [
+      "academic",
+      "toefl"
+    ],
+    "level": "C1",
+    "track": "toefl"
+  },
+  {
+    "word": "anomalous",
+    "ipa": "/əˈnɑːmələs/",
+    "pos": "adj.",
+    "meaning": "反常的；异常的",
+    "example": "The sensor recorded an anomalous temperature spike.",
+    "translation": "传感器记录到了一次反常的温度骤升。",
+    "tags": [
+      "academic",
+      "gre"
+    ],
+    "level": "C1",
+    "track": "gre"
+  },
+  {
+    "word": "corroborate",
+    "ipa": "/kəˈrɑːbəreɪt/",
+    "pos": "v.",
+    "meaning": "证实；佐证",
+    "example": "New fossils corroborate the migration theory.",
+    "translation": "新化石印证了这一迁徙理论。",
+    "tags": [
+      "academic",
+      "gre"
+    ],
+    "level": "C1",
+    "track": "gre"
+  },
+  {
+    "word": "belie",
+    "ipa": "/bɪˈlaɪ/",
+    "pos": "v.",
+    "meaning": "掩盖；与……不符",
+    "example": "His calm voice belied his inner anxiety.",
+    "translation": "他平静的声音掩饰了内心的焦虑。",
+    "tags": [
+      "literary",
+      "gre"
+    ],
+    "level": "C1",
+    "track": "gre"
+  },
+  {
+    "word": "exacerbate",
+    "ipa": "/ɪɡˈzæsərbeɪt/",
+    "pos": "v.",
+    "meaning": "使恶化；加剧",
+    "example": "Delaying repairs will only exacerbate the leak.",
+    "translation": "拖延维修只会让漏水更加严重。",
+    "tags": [
+      "academic",
+      "gre"
+    ],
+    "level": "C1",
+    "track": "gre"
+  },
+  {
+    "word": "sanguine",
+    "ipa": "/ˈsæŋɡwɪn/",
+    "pos": "adj.",
+    "meaning": "自信乐观的",
+    "example": "Analysts remain sanguine about long-term growth.",
+    "translation": "分析师对长期增长仍持乐观态度。",
+    "tags": [
+      "attitude",
+      "gre"
+    ],
+    "level": "C1",
+    "track": "gre"
+  },
+  {
+    "word": "disparate",
+    "ipa": "/ˈdɪspərət/",
+    "pos": "adj.",
+    "meaning": "迥然不同的",
+    "example": "The study unifies three disparate data sources.",
+    "translation": "这项研究整合了三个截然不同的数据源。",
+    "tags": [
+      "academic",
+      "gre"
+    ],
+    "level": "C1",
+    "track": "gre"
+  },
+  {
+    "word": "tenuous",
+    "ipa": "/ˈtenjuəs/",
+    "pos": "adj.",
+    "meaning": "站不住脚的；纤细的",
+    "example": "The link between the two events is tenuous.",
+    "translation": "这两个事件之间的联系十分牵强。",
+    "tags": [
+      "academic",
+      "gre"
+    ],
+    "level": "C1",
+    "track": "gre"
+  },
+  {
+    "word": "repudiate",
+    "ipa": "/rɪˈpjuːdieɪt/",
+    "pos": "v.",
+    "meaning": "批驳；断然拒绝",
+    "example": "Later experiments repudiated the early claim.",
+    "translation": "后来的实验推翻了早期的说法。",
+    "tags": [
+      "academic",
+      "gre"
+    ],
+    "level": "C1",
+    "track": "gre"
+  },
+  {
+    "word": "lucid",
+    "ipa": "/ˈluːsɪd/",
+    "pos": "adj.",
+    "meaning": "明晰易懂的；清醒的",
+    "example": "She offered a lucid explanation of the theorem.",
+    "translation": "她对这一定理作出了清晰透彻的解释。",
+    "tags": [
+      "communication",
+      "gre"
+    ],
+    "level": "C1",
+    "track": "gre"
+  },
+  {
+    "word": "stringent",
+    "ipa": "/ˈstrɪndʒənt/",
+    "pos": "adj.",
+    "meaning": "严苛的；严格的",
+    "example": "The lab enforces stringent safety protocols.",
+    "translation": "实验室执行极为严格的安全规程。",
+    "tags": [
+      "academic",
+      "gre"
+    ],
+    "level": "C1",
+    "track": "gre"
+  },
+  {
+    "word": "proliferate",
+    "ipa": "/prəˈlɪfəreɪt/",
+    "pos": "v.",
+    "meaning": "激增；迅速扩散",
+    "example": "Remote collaboration tools began to proliferate.",
+    "translation": "远程协作工具开始迅速普及。",
+    "tags": [
+      "change",
+      "gre"
+    ],
+    "level": "C1",
+    "track": "gre"
+  },
+  {
+    "word": "equivocal",
+    "ipa": "/ɪˈkwɪvəkl/",
+    "pos": "adj.",
+    "meaning": "模棱两可的",
+    "example": "The committee gave an equivocal response.",
+    "translation": "委员会给出了一个模棱两可的答复。",
+    "tags": [
+      "communication",
+      "gre"
+    ],
+    "level": "C1",
+    "track": "gre"
+  }
+]

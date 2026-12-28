@@ -1,0 +1,1865 @@
+'use strict';
+/* ==========================================================================
+   LinguaPulse Cloud Portal — client core
+   State, utilities, theme, toasts, API layer, curriculum, auth, profile.
+   ========================================================================== */
+const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1'];
+const TAB_ORDER = ['overview', 'daily', 'curriculum', 'vocabulary', 'wordlists', 'stories', 'dictation', 'speaking', 'profile', 'account', 'download', 'admin'];
+// The curriculum library reveals lessons progressively: only the first batch
+// renders on entry, and a "继续展开" control unveils further batches so the page
+// never opens as one very long list.
+const LESSON_INITIAL_VISIBLE = 8;
+const LESSON_EXPAND_STEP = 12;
+let lessonVisibleCount = LESSON_INITIAL_VISIBLE;
+let lessonFilterSig = '';
+
+const state = {
+  lessons: [],
+  currentIdx: 0,
+  filter: { diff: '', track: '', q: '', cat: '' },
+  showOrig: false,
+  speed: 1,
+  isSpeaking: false,
+  token: localStorage.getItem('lp_token') || '',
+  username: localStorage.getItem('lp_username') || '',
+  // Stored so admin-only tools (content proofreading) survive a page reload.
+  role: localStorage.getItem('lp_token') ? (localStorage.getItem('lp_role') || '') : '',
+  history: [],
+  histMode: '',
+  progress: null,
+  levelGuide: [],
+  theme: localStorage.getItem('lp_theme') || '',
+  lastLessonId: localStorage.getItem('lp_last_lesson') || '',
+  typingStart: 0,
+};
+
+/**
+ * Voices configured by the administrator through /api/site-info.
+ * `readingVoice` is used for single-sentence playback (vocabulary, stories,
+ * dictation/pronunciation studios); `dialogueVoice` is used for conversational
+ * lessons (daily spoken, business, campus dialogue). Both fall back to
+ * `defaultVoice` when left empty.
+ */
+const siteVoiceSettings = {
+  defaultVoice: '',
+  readingVoice: '',
+  dialogueVoice: '',
+};
+
+/* Fallback copy of the CEFR guide served by /api/lessons (levels.js). */
+const DEFAULT_LEVEL_GUIDE = [
+  { level: 'A2', name: '基础生存', tagline: '生活短句 · 高频词 · 清晰语流', criteria: ['生活场景短句，结构直接', '日常高频词与熟悉话题', '语流清晰，偶有连读弱读'] },
+  { level: 'B1', name: '独立表达', tagline: '常见话题 · 复合句 · 缩读弱读', criteria: ['常见职场 / 生活话题', '含从句或礼貌请求等复合结构', '出现缩读、弱读与基础连读'] },
+  { level: 'B2', name: '流利进阶', tagline: '复杂句 · 地道表达 · 多重语流', criteria: ['复合句与地道习语表达', '商务、技术协作等较复杂话题', '多重语流现象叠加'] },
+  { level: 'C1', name: '高级精准', tagline: '抽象观点 · 专业话题 · 信息密度高', criteria: ['抽象观点、专业或技术面试话题', '长难句与较高信息密度', '需要分层切分与弱读辨识'] },
+];
+
+const GRADE_METHODS = [
+  { title: '课程句子', text: '教研按句式复杂度、词汇难度与语流现象人工定级，并标注话题与语音点。' },
+  { title: '分级词汇', text: 'A2–C1 各 20 词，每个词条显式携带等级，不再依赖列表下标推断。' },
+  { title: '分级绘本', text: '按句长、长词占比、平均词长与篇幅四项加权评分（readability-v2）；精选绘本由教研人工定级。' },
+  { title: '你的等级', text: '云端按「听写 35% + 口语 65%」综合分，结合训练次数与高难度样本门槛评定，不由内容标签直接决定。' },
+];
+
+const $id = (id) => document.getElementById(id);
+
+/// Local calendar day (`yyyy-MM-dd`) sent with every attempt so the cloud
+/// buckets daily XP / streak into the learner's own time zone.
+function todayKey() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getDate()).padStart(2, '0');
+}
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ESC_MAP[c]);
+const scoreColor = (s) => (s >= 85 ? 'var(--emerald)' : s >= 70 ? 'var(--amber)' : 'var(--coral)');
+const scoreChip = (s) => (s >= 85 ? 'chip-ok' : s >= 65 ? 'chip-warn' : 'chip-bad');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ---------- Shared line-icon set (replaces decorative emoji in UI chrome) ---------- */
+const LP_ICON_BODY = {
+  check: '<polyline points="20 6 9 17 4 12"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  dot: '<circle cx="12" cy="12" r="7"/>',
+  play: '<polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="1" fill="currentColor" stroke="none"/>',
+  speaker: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 20 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>',
+  mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>',
+  bulb: '<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.6c.6.5 1 1.3 1 2.1V17h6v-.3c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2Z"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/>',
+  book: '<path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a4 4 0 0 0-4 4 4 4 0 0 0-4-4z"/>',
+  pin: '<path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6Z"/>',
+  award: '<circle cx="12" cy="8" r="5"/><path d="m8.5 12.5-1.5 9 5-3 5 3-1.5-9"/>',
+  chat: '<path d="M21 12a8 8 0 0 1-8 8H4l2.4-2.8A8 8 0 1 1 21 12Z"/>',
+  briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 12h18"/>',
+  cap: '<path d="m2 9 10-5 10 5-10 5L2 9Z"/><path d="M6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5"/><path d="M22 9v6"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/><path d="m3 17 9 5 9-5"/>',
+  compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  flame: '<path d="M12 22c4 0 7-2.7 7-6.5 0-3.2-2.1-5.2-4-7.5-.4 2-1.3 3-2.4 3.4.4-3.6-1.3-7.4-3.6-9.4.3 3.2-1.9 5.2-2.9 8.2C5 13 5 14.4 5 15.5 5 19.3 8 22 12 22Z"/>',
+  bolt: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+  arrowRight: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
+  arrowLeft: '<path d="M19 12H5"/><path d="m11 18-6-6 6-6"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.9-3"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3"/><path d="M20 20v-4h-4"/>',
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
+};
+function lpIcon(name, size = 14) {
+  const body = LP_ICON_BODY[name] || LP_ICON_BODY.dot;
+  return '<svg class="lp-ico" viewBox="0 0 24 24" width="' + size + '" height="' + size +
+    '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
+}
+
+/* ---------- Theme ---------- */
+function applyTheme() {
+  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const mode = state.theme || (prefersDark ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-theme', mode);
+  const icon = $id('themeIcon');
+  if (icon) {
+    icon.innerHTML = mode === 'dark'
+      ? '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'
+      : '<circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/>';
+  }
+}
+function toggleTheme() {
+  const current = document.documentElement.getAttribute('data-theme') || 'light';
+  state.theme = current === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('lp_theme', state.theme);
+  applyTheme();
+}
+
+/* ---------- Toasts & loading ---------- */
+function toast(message, kind = 'info', ttl = 3200) {
+  const stack = $id('toastStack');
+  if (!stack) return;
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.textContent = message;
+  stack.appendChild(el);
+  setTimeout(() => { el.classList.add('hide'); setTimeout(() => el.remove(), 300); }, ttl);
+}
+function setLoading(btn, on) {
+  if (!btn) return;
+  btn.classList.toggle('loading', Boolean(on));
+  btn.disabled = Boolean(on);
+}
+function setStatus(msg, isError, elId = 'authStatus') {
+  const el = $id(elId);
+  if (!el) return;
+  el.textContent = msg || '';
+  el.className = isError ? 'status-msg error-msg' : 'status-msg';
+}
+
+/* ---------- Modal dialogs: focus trap, focus restore & confirm ---------- */
+const DIALOG_FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled]):not([hidden])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',');
+// Top-most first: the confirm dialog can open on top of any other modal.
+const DIALOG_IDS = ['lpConfirmOverlay', 'adminModal', 'storyEditOverlay', 'onboardingOverlay'];
+const dialogReturnFocus = new WeakMap();
+let lpConfirmResolve = null;
+
+/** Visible, focusable descendants of `container` in DOM order. */
+function lpFocusableIn(container) {
+  if (!container) return [];
+  return Array.from(container.querySelectorAll(DIALOG_FOCUSABLE_SELECTOR)).filter((el) => {
+    if (el.closest('[hidden]') || el.getAttribute('aria-hidden') === 'true') return false;
+    return el.getClientRects().length > 0;
+  });
+}
+
+/** Returns the top-most open modal dialog element (or null). */
+function lpOpenDialog() {
+  for (const id of DIALOG_IDS) {
+    const el = $id(id);
+    if (el && !el.hidden) return el;
+  }
+  return null;
+}
+
+/** Records the element that had focus before a dialog opened. */
+function lpRememberDialogFocus(dialog) {
+  if (!dialog || dialogReturnFocus.has(dialog)) return;
+  const active = document.activeElement;
+  if (active && active !== document.body && !dialog.contains(active)) dialogReturnFocus.set(dialog, active);
+}
+
+/** Moves focus into an open dialog (prefers `preferredSelector` when given). */
+function lpDialogFocusFirst(dialog, preferredSelector) {
+  if (!dialog) return;
+  let target = preferredSelector ? dialog.querySelector(preferredSelector) : null;
+  if (!target || target.closest('[hidden]') || target.disabled || target.getClientRects().length === 0) {
+    target = lpFocusableIn(dialog)[0] || null;
+  }
+  if (!target) target = dialog;
+  try {
+    target.focus({ preventScroll: true });
+  } catch (err) {
+    console.warn('[dialog] Failed to focus dialog:', err);
+  }
+}
+
+/** Restores focus to the opener (or `fallbackId`) after a dialog closes. */
+function lpRestoreDialogFocus(dialog, fallbackId) {
+  if (!dialog) return;
+  const opener = dialogReturnFocus.get(dialog) || null;
+  dialogReturnFocus.delete(dialog);
+  let target = opener;
+  if (!target || !document.contains(target) || target.closest('[hidden]') || target.getClientRects().length === 0) {
+    target = fallbackId ? $id(fallbackId) : null;
+  }
+  if (target && typeof target.focus === 'function' && target.getClientRects().length > 0) {
+    try {
+      target.focus({ preventScroll: true });
+    } catch (err) {
+      console.warn('[dialog] Failed to restore focus:', err);
+    }
+  }
+}
+
+/** Keeps Tab / Shift+Tab cycling inside the top-most open dialog. */
+function lpTrapDialogTab(event) {
+  const dialog = lpOpenDialog();
+  if (!dialog) return false;
+  const items = lpFocusableIn(dialog);
+  if (!items.length) {
+    event.preventDefault();
+    try {
+      dialog.focus({ preventScroll: true });
+    } catch (err) {
+      console.warn('[dialog] Failed to focus empty dialog:', err);
+    }
+    return true;
+  }
+  const active = document.activeElement;
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (!dialog.contains(active)) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+    return true;
+  }
+  if (event.shiftKey && active === first) {
+    event.preventDefault();
+    last.focus();
+    return true;
+  }
+  if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+    return true;
+  }
+  return false;
+}
+
+/** Lazily creates the shared confirmation dialog. */
+function ensureLpConfirmOverlay() {
+  let overlay = $id('lpConfirmOverlay');
+  if (overlay) return overlay;
+  overlay = document.createElement('div');
+  overlay.id = 'lpConfirmOverlay';
+  overlay.className = 'onboard-backdrop lp-confirm-backdrop';
+  overlay.hidden = true;
+  overlay.setAttribute('role', 'alertdialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-labelledby', 'lpConfirmTitle');
+  overlay.setAttribute('aria-describedby', 'lpConfirmMessage');
+  overlay.setAttribute('tabindex', '-1');
+  overlay.innerHTML =
+    '<div class="onboard-modal lp-confirm-modal">' +
+      '<h2 class="lp-confirm-title" id="lpConfirmTitle">请确认操作</h2>' +
+      '<p class="lp-confirm-message" id="lpConfirmMessage"></p>' +
+      '<div class="lp-confirm-actions">' +
+        '<button type="button" class="btn-outline" id="lpConfirmCancel" onclick="settleLpConfirm(false)">取消</button>' +
+        '<button type="button" class="btn-primary lp-confirm-ok" id="lpConfirmOk" onclick="settleLpConfirm(true)">确定</button>' +
+      '</div>' +
+    '</div>';
+  overlay.addEventListener('click', (event) => {
+    if (event.target === overlay) settleLpConfirm(false);
+  });
+  document.body.appendChild(overlay);
+  return overlay;
+}
+
+/**
+ * Promise-based replacement for `window.confirm`: keeps focus inside the
+ * dialog, restores it to the opener afterwards and never blocks the event loop.
+ * Resolves `true` when confirmed, `false` when cancelled / dismissed with Esc.
+ */
+function lpConfirm(message, options) {
+  const opts = options || {};
+  return new Promise((resolve) => {
+    const overlay = ensureLpConfirmOverlay();
+    if (lpConfirmResolve) {
+      const superseded = lpConfirmResolve;
+      lpConfirmResolve = null;
+      superseded(false);
+    }
+    lpConfirmResolve = resolve;
+    const title = $id('lpConfirmTitle');
+    const text = $id('lpConfirmMessage');
+    const ok = $id('lpConfirmOk');
+    const cancel = $id('lpConfirmCancel');
+    if (title) title.textContent = opts.title || '请确认操作';
+    if (text) text.textContent = String(message || '');
+    if (ok) {
+      ok.textContent = opts.okText || '确定';
+      ok.classList.toggle('is-danger', opts.danger !== false);
+    }
+    if (cancel) cancel.textContent = opts.cancelText || '取消';
+    lpRememberDialogFocus(overlay);
+    overlay.hidden = false;
+    // Destructive confirmations start on “取消” so Enter never deletes by accident.
+    const initial = opts.danger === false ? ok : cancel;
+    if (initial) {
+      try {
+        initial.focus({ preventScroll: true });
+      } catch (err) {
+        console.warn('[confirm] Failed to focus confirm action:', err);
+      }
+    }
+  });
+}
+
+/** Closes the confirm dialog and resolves the pending promise. */
+function settleLpConfirm(result) {
+  const overlay = $id('lpConfirmOverlay');
+  if (!overlay || overlay.hidden) return;
+  overlay.hidden = true;
+  const resolve = lpConfirmResolve;
+  lpConfirmResolve = null;
+  lpRestoreDialogFocus(overlay);
+  if (resolve) resolve(Boolean(result));
+}
+
+/* ---------- Tabs & URL routes ---------- */
+const TAB_TITLES = {
+  overview: '学习总览',
+  daily: '每日一练',
+  curriculum: '课程路径',
+  vocabulary: '分级词汇',
+  wordlists: '初高中词表',
+  stories: '分级绘本',
+  dictation: '精听听写',
+  speaking: '口音评测',
+  profile: '学习档案',
+  account: '个人中心',
+  download: '客户端下载',
+  admin: '管理后台',
+  login: '登录',
+};
+
+/**
+ * Canonical URL path for a workspace tab. The overview is the default page
+ * served at `/` (it has no dedicated nav entry); every other workspace keeps
+ * its own route, e.g. `daily` -> `/daily`.
+ */
+function routePathForTab(name) {
+  if (name === 'login') return '/login';
+  const tab = TAB_ORDER.includes(name) ? name : 'overview';
+  return tab === 'overview' ? '/' : '/' + tab;
+}
+
+/** Resolves the workspace tab from a browser pathname (`/`, `/index.html` -> overview). */
+function tabFromPathname(pathname) {
+  const clean = String(pathname || '/').split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
+  if (clean === '/' || clean === '/index.html') return 'overview';
+  const key = clean.replace(/^\/+/, '').toLowerCase();
+  if (key === 'login') return 'login';
+  return TAB_ORDER.includes(key) ? key : 'overview';
+}
+
+function titleForTab(name, siteName) {
+  const brand = siteName || document.documentElement.dataset.siteName || 'LinguaPulse';
+  return name === 'overview'
+    ? brand + ' · 端云英语精听与口音评估平台'
+    : (TAB_TITLES[name] || brand) + ' · ' + brand;
+}
+
+/** Applies the public operational policy (maintenance notice, registration). */
+function applyPublicSitePolicy(policy) {
+  const safe = policy && typeof policy === 'object' ? policy : {};
+  const banner = $id('maintenanceBanner');
+  if (banner) {
+    const on = Boolean(safe.maintenanceMode);
+    banner.hidden = !on;
+    if (on) {
+      const message =
+        typeof safe.maintenanceMessage === 'string' && safe.maintenanceMessage.trim()
+          ? safe.maintenanceMessage.trim()
+          : '站点正在维护中，部分功能可能暂时不可用，请稍后再试。';
+      banner.innerHTML = '<strong>维护公告</strong><span>' + esc(message) + '</span>';
+    } else {
+      banner.innerHTML = '';
+    }
+  }
+  document.documentElement.dataset.registration =
+    safe.allowRegistration === false ? 'closed' : 'open';
+  if (typeof syncAuthPageMode === 'function') syncAuthPageMode();
+}
+
+/**
+ * Loads public site identity written by the installer / admin console and
+ * applies it to the header brand, page title and meta description.
+ */
+async function loadPublicSiteInfo() {
+  try {
+    const data = await api('/api/site-info');
+    applyPublicSitePolicy(data && data.policy);
+    const site = data && data.site ? data.site : {};
+    if (site && typeof site === 'object') {
+      for (const key of ['defaultVoice', 'readingVoice', 'dialogueVoice']) {
+        siteVoiceSettings[key] =
+          typeof site[key] === 'string' ? site[key].trim() : '';
+      }
+    }
+    const name = typeof site.name === 'string' ? site.name.trim() : '';
+    if (name) {
+      document.documentElement.dataset.siteName = name;
+      const brand = $id('brandName');
+      if (brand) brand.textContent = name;
+      const authBrand = $id('authBrandName');
+      if (authBrand) authBrand.textContent = name;
+      const currentTab = tabFromPathname(window.location.pathname);
+      document.title = titleForTab(currentTab, name);
+    }
+    const meta = document.querySelector('meta[name="description"]');
+    if (meta && typeof site.description === 'string' && site.description.trim()) {
+      meta.setAttribute('content', site.description.trim());
+    }
+  } catch (err) {
+    console.warn('Failed to load public site info:', err);
+  }
+}
+
+/** Whether a lesson belongs to a conversational English track. */
+function voiceSceneForLesson(lesson) {
+  const track = String(lesson && lesson.track || '').toLowerCase();
+  const category = String(lesson && lesson.category || '');
+  if (track === 'daily_spoken' || track === 'business' || category.includes('对话')) {
+    return 'dialogue';
+  }
+  return 'reading';
+}
+
+/** Configured TTS voice id for a playback scene, falling back to defaultVoice. */
+function voiceNameForScene(scene) {
+  const key = scene === 'dialogue' ? 'dialogueVoice' : 'readingVoice';
+  return siteVoiceSettings[key] || siteVoiceSettings.defaultVoice || '';
+}
+
+/**
+ * Extracts a browser-comparable short name from a TTS voice id, e.g.
+ * `en-US-AriaNeural` -> `aria`, `en-US-AvaMultilingualNeural` -> `ava`.
+ */
+function voiceShortName(voiceName) {
+  return String(voiceName || '').trim()
+    .replace(/^[A-Za-z]{2,3}-[A-Za-z]{2,4}-/, '')
+    .replace(/(Multilingual)?Neural$/i, '')
+    .toLowerCase();
+}
+
+/**
+ * Finds a local SpeechSynthesis voice matching the configured TTS voice id.
+ * Browsers expose different display names than Edge TTS ids, so matching is
+ * done on the speaker short name (e.g. "aria" matches "Microsoft Aria Online").
+ */
+function findBrowserVoiceByName(voiceName) {
+  if (!voiceName || !('speechSynthesis' in window)) return null;
+  const voices = window.speechSynthesis.getVoices() || [];
+  if (!voices.length) return null;
+  const short = voiceShortName(voiceName);
+  if (!short) return null;
+  return voices.find((v) =>
+    /^en/i.test(v.lang || '') &&
+    String(v.name || '').toLowerCase().includes(short)) || null;
+}
+
+/**
+ * Resolves whether a tab is reachable for the current visitor. The admin
+ * workspace falls back to the overview for non-administrators.
+ */
+function resolveTabAccess(name) {
+  if (name === 'login') return { tab: 'login', denied: false };
+  const tab = TAB_ORDER.includes(name) ? name : 'overview';
+  if (tab === 'admin' && !isAdmin()) return { tab: 'overview', denied: true };
+  return { tab, denied: false };
+}
+
+/** Applies the visual state (panels, nav highlight, route attribute, title). */
+function applyTabView(name) {
+  document.body.dataset.tab = name;
+  document.documentElement.dataset.route = name;
+  document.title = titleForTab(name);
+  document.querySelectorAll('.brand[data-home]').forEach((home) => {
+    if (name === 'overview') home.setAttribute('aria-current', 'page'); else home.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + name));
+  document.querySelectorAll('.nav-tab, .bottom-tab').forEach((b) => {
+    const on = b.dataset.tab === name;
+    b.classList.toggle('active', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  // Personal workspaces live in the account dropdown, not the primary nav strip.
+  document.querySelectorAll('.user-menu-item[data-tab]').forEach((item) => {
+    const on = item.dataset.tab === name;
+    item.classList.toggle('active', on);
+    if (on) item.setAttribute('aria-current', 'page'); else item.removeAttribute('aria-current');
+  });
+  const trigger = $id('navUserPill');
+  if (trigger) trigger.classList.toggle('is-route', name === 'profile' || name === 'account');
+}
+
+/**
+ * Thin aurora progress line shown at the top of the viewport while a workspace
+ * switch is settling. Purely decorative and safe when the node is absent.
+ */
+function pulseRouteProgress() {
+  const bar = $id('routeProgress');
+  if (!bar) return;
+  clearTimeout(bar._lpProgressTimer);
+  clearTimeout(bar._lpProgressReset);
+  bar.classList.remove('is-active', 'is-done');
+  void bar.offsetWidth;
+  bar.classList.add('is-active');
+  bar._lpProgressTimer = setTimeout(() => {
+    bar.classList.add('is-done');
+    bar._lpProgressReset = setTimeout(() => bar.classList.remove('is-active', 'is-done'), 460);
+  }, 340);
+}
+
+/**
+ * Activates a workspace tab and keeps the browser URL in sync.
+ *
+ * @param {string} name                         Tab id from TAB_ORDER.
+ * @param {Element} [btnEl]                     Kept for inline callers.
+ * @param {{ history?: 'push' | 'replace' | 'none', scroll?: boolean, notify?: boolean, search?: string }} [options]
+ */
+function switchTab(name, btnEl, options = {}) {
+  const access = resolveTabAccess(name);
+  const tab = access.tab;
+  const historyMode = options.history || 'push';
+  if (access.denied && options.notify !== false) {
+    toast('需要管理员权限才能访问管理后台', 'warn');
+  }
+  // The archive is member-only: guests are sent to the standalone sign-in
+  // page and returned to /profile once authenticated.
+  if (tab === 'profile' && !state.token) {
+    switchTab('login', null, {
+      history: historyMode === 'none' ? 'replace' : historyMode,
+      scroll: options.scroll,
+      search: '?next=' + encodeURIComponent('/profile'),
+    });
+    return;
+  }
+  // Signed-in members never see the sign-in page: continue to the next target.
+  if (tab === 'login' && state.token) {
+    const nextRaw = options.search !== undefined
+      ? readAuthNextFromSearch(options.search)
+      : readAuthQuery().next;
+    const target = authNextTarget(nextRaw);
+    switchTab(target.tab, null, {
+      history: historyMode === 'none' ? 'replace' : historyMode,
+      scroll: options.scroll,
+      search: target.search,
+    });
+    return;
+  }
+  if (historyMode !== 'none') {
+    const path = routePathForTab(tab);
+    const hasExplicitSearch = options.search !== undefined;
+    const targetSearch = hasExplicitSearch
+      ? (options.search || '')
+      : (window.location.pathname === path ? window.location.search : '');
+    if (window.location.pathname !== path || targetSearch !== window.location.search) {
+      const url = path + targetSearch;
+      if (historyMode === 'replace') window.history.replaceState({ tab }, '', url);
+      else window.history.pushState({ tab }, '', url);
+    }
+  }
+  const previousTab = document.body.dataset.tab || '';
+  applyTabView(tab);
+  pulseRouteProgress();
+  if (typeof closeUserMenu === 'function') closeUserMenu(false);
+  // Every workspace is its own page: land at the top so content is never off-screen.
+  if (options.scroll !== false) window.scrollTo({ top: 0, behavior: 'auto' });
+  if (tab !== 'dictation' && state.isSpeaking) stopSpeak();
+  // Leaving the story workspace stops in-reader narration so audio never leaks
+  // into other workspaces.
+  if (tab !== 'stories' && typeof stopStorySpeech === 'function') stopStorySpeech();
+  if (tab === 'overview') loadOverview();
+  if (tab === 'daily' && typeof loadDailyPractice === 'function') loadDailyPractice();
+  if (tab === 'vocabulary' && !$id('vocabList').dataset.loaded) {
+    $id('vocabList').dataset.loaded = '1';
+    loadVocabulary();
+  }
+  if (tab === 'wordlists' && typeof loadWordListCatalog === 'function') loadWordListCatalog();
+  if (tab === 'stories' && !$id('storyGrid').dataset.loaded) {
+    $id('storyGrid').dataset.loaded = '1';
+    loadStories();
+  }
+  if (tab === 'account') loadAccount();
+  if (tab === 'download' && typeof loadDownloadPage === 'function') loadDownloadPage();
+  if (tab === 'admin') loadAdminConsole();
+  if (tab === 'login') enterAuthPage({ fresh: previousTab !== 'login' });
+}
+
+/**
+ * Inline handler for navigation links (`<a href="/daily">`). Plain left
+ * clicks navigate inside the SPA; modified clicks keep the browser's
+ * "open in new tab / window" behaviour.
+ */
+function handleTabLink(event, name) {
+  if (!event || event.defaultPrevented) return true;
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return true;
+  event.preventDefault();
+  switchTab(name, event.currentTarget);
+  return false;
+}
+
+/** Handles browser Back / Forward between workspace routes. */
+function handleRoutePopState() {
+  const requestedTab = tabFromPathname(window.location.pathname);
+  const access = resolveTabAccess(requestedTab);
+  switchTab(requestedTab, null, {
+    history: access.denied ? 'replace' : 'none',
+    scroll: true,
+    notify: access.denied,
+  });
+}
+
+function switchTabByName(name) {
+  const btn = document.querySelector('.nav-tab[data-tab="' + name + '"], .bottom-tab[data-tab="' + name + '"], .user-menu-item[data-tab="' + name + '"]');
+  switchTab(name, btn || undefined);
+}
+const activeTab = () => {
+  const panel = document.querySelector('.tab-panel.active');
+  return panel ? panel.id.replace('tab-', '') : tabFromPathname(window.location.pathname);
+};
+
+/* ---------- API layer ---------- */
+async function api(path, { method = 'GET', body = null, timeoutMs = 15000, signal = null } = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onExternalAbort = function () { controller.abort(); };
+  if (signal) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+  const headers = { Accept: 'application/json' };
+  if (body !== null) headers['Content-Type'] = 'application/json';
+  if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
+  try {
+    const res = await fetch(path, {
+      method,
+      headers,
+      body: body === null ? undefined : JSON.stringify(body),
+      signal: controller.signal,
+    });
+    // Auth endpoints return their own 401/403/429 errors (wrong password,
+    // disabled account, rate limit); only authenticated workspace calls should
+    // clear the stored session and prompt for a fresh sign-in.
+    const isAuthEndpoint = path === '/api/auth/login' || path === '/api/auth/register';
+    if (res.status === 401 && !isAuthEndpoint) { handleInvalidToken(); throw new Error('登录令牌已失效，请重新登录'); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ('请求失败 (HTTP ' + res.status + ')'));
+    return data;
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      if (signal && signal.aborted) {
+        const aborted = new Error('请求已取消');
+        aborted.isAborted = true;
+        throw aborted;
+      }
+      throw new Error('请求超时，请检查网络后重试');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener('abort', onExternalAbort);
+  }
+}
+
+/**
+ * Uploads a non-assessment learning behaviour event (story reading completed,
+ * vocabulary drill answered …). Failures are logged but never interrupt the
+ * learning flow; duplicate clientEventIds are de-duplicated server-side.
+ */
+function logLearningEvent(kind, payload = {}) {
+  if (!state.token) return Promise.resolve({ accepted: 0 });
+  const event = {
+    clientEventId: 'web_evt_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10),
+    kind: String(kind || ''),
+    contentId: String(payload.contentId || '').slice(0, 160),
+    title: String(payload.title || '').slice(0, 255),
+    detail: String(payload.detail || '').slice(0, 512),
+    score: payload.score === undefined ? null : payload.score,
+    localDate: todayKey(),
+  };
+  return api('/api/learning/events', {
+    method: 'POST',
+    body: { events: [event] },
+    timeoutMs: 8000,
+  })
+    .then((data) => {
+      if (data && data.accepted > 0 &&
+        document.getElementById('tab-account')?.classList.contains('active') &&
+        typeof refreshAccountRecords === 'function') {
+        refreshAccountRecords({ focus: false });
+      }
+      return data || { accepted: 0 };
+    })
+    .catch((err) => {
+      console.warn('记录学习事件失败:', kind, err && err.message ? err.message : err);
+      return { accepted: 0 };
+    });
+}
+
+/* ---------- Curriculum ---------- */
+async function loadLessons() {
+  const list = $id('lessonList');
+  try {
+    const data = await api('/api/lessons');
+    state.lessons = Array.isArray(data.lessons) ? data.lessons : [];
+    if (Array.isArray(data.levels) && data.levels.length) state.levelGuide = data.levels;
+    if (state.currentIdx >= state.lessons.length) state.currentIdx = 0;
+    if (state.lastLessonId) {
+      const idx = state.lessons.findIndex((l) => l.id === state.lastLessonId);
+      if (idx >= 0) state.currentIdx = idx;
+    }
+    populateCategories();
+    renderPathHero();
+    renderLessonList();
+    renderActiveLesson();
+    renderContinueCard();
+  } catch (err) {
+    list.innerHTML = '<div class="empty-state">课程库加载失败：' + esc(err.message) + '</div>';
+  }
+}
+
+function guideFor(level) {
+  const list = state.levelGuide.length ? state.levelGuide : DEFAULT_LEVEL_GUIDE;
+  return list.find((g) => g.level === level) ||
+    DEFAULT_LEVEL_GUIDE.find((g) => g.level === level) ||
+    { level, name: level, tagline: '', criteria: [] };
+}
+
+function pathCurrentLevel() {
+  const el = $id('heroCefr');
+  const raw = el ? el.textContent.trim() : '';
+  return CEFR_ORDER.includes(raw) ? raw : '';
+}
+
+function renderPathHero() {
+  const levelEl = $id('pathNowLevel');
+  if (!levelEl) return;
+  const list = state.levelGuide.length ? state.levelGuide : DEFAULT_LEVEL_GUIDE;
+  const current = pathCurrentLevel();
+  if (!current) {
+    levelEl.textContent = '—';
+    $id('pathNowNote').textContent = '登录后按训练表现评定';
+  } else {
+    levelEl.textContent = current;
+    const curIdx = CEFR_ORDER.indexOf(current);
+    const next = list.find((g) => CEFR_ORDER.indexOf(g.level) > curIdx);
+    $id('pathNowNote').textContent = next
+      ? '已同步云端画像 · 下一阶 ' + next.level + ' ' + next.name
+      : '已同步云端画像 · 当前为最高阶';
+  }
+  renderLevelRail();
+  renderGradeBasis();
+}
+
+function renderGradeBasis() {
+  const box = $id('gradeBasisBox');
+  if (!box) return;
+  const list = state.levelGuide.length ? state.levelGuide : DEFAULT_LEVEL_GUIDE;
+  box.innerHTML =
+    '<div class="basis-levels">' + list.map((g) =>
+      '<div class="basis-row"><span class="badge diff-' + esc(g.level) + '">' + esc(g.level) + '</span>' +
+        '<div><strong>' + esc(g.name) + '</strong><span>' + esc((g.criteria || []).join(' · ')) + '</span></div></div>'
+    ).join('') + '</div>' +
+    '<ul class="basis-methods">' + GRADE_METHODS.map((m) =>
+      '<li><b>' + esc(m.title) + '</b>' + esc(m.text) + '</li>'
+    ).join('') + '</ul>';
+}
+
+function masteredLessonIds() {
+  const prog = state.progress;
+  return new Set(prog && Array.isArray(prog.completedSentenceIds) ? prog.completedSentenceIds : []);
+}
+
+function renderLevelRail() {
+  const rail = $id('levelRail');
+  if (!rail) return;
+  const list = state.levelGuide.length ? state.levelGuide : DEFAULT_LEVEL_GUIDE;
+  const current = pathCurrentLevel();
+  const currentIdx = CEFR_ORDER.indexOf(current);
+  const counts = {};
+  CEFR_ORDER.forEach((l) => { counts[l] = 0; });
+  for (const l of state.lessons) {
+    if (counts[l.difficulty] !== undefined) counts[l.difficulty] += 1;
+  }
+  const mastered = masteredLessonIds();
+  const diff = state.filter.diff;
+  rail.innerHTML = list.map((g) => {
+    const level = g.level;
+    const idx = CEFR_ORDER.indexOf(level);
+    const total = counts[level] || 0;
+    const done = state.lessons.filter((l) => l.difficulty === level && mastered.has(l.id)).length;
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    const isActive = diff === level;
+    const isCurrent = current === level;
+    const tag = isCurrent
+      ? '<span class="ls-tag is-now">当前</span>'
+      : (current && idx < currentIdx
+        ? '<span class="ls-tag is-passed">已达成</span>'
+        : (current && idx > currentIdx ? '<span class="ls-tag">挑战</span>' : ''));
+    const progress = state.token
+      ? '<span class="ls-progress" aria-label="已掌握 ' + done + ' / ' + total + ' 句"><i style="width:' + pct + '%"></i></span>' +
+        '<span class="ls-mastery">已掌握 ' + done + ' / ' + total + ' 句</span>'
+      : '';
+    return '<button class="level-step' + (isActive ? ' is-active' : '') + (isCurrent ? ' is-current' : '') +
+      '" role="tab" aria-selected="' + isActive + '" data-level="' + esc(level) + '" onclick="toggleLevelFilter(\'' + esc(level) + '\')">' +
+      '<span class="ls-top"><span class="ls-code">' + esc(level) + '</span>' + tag + '</span>' +
+      '<span class="ls-name">' + esc(g.name) + '</span>' +
+      '<span class="ls-tagline">' + esc(g.tagline || '') + '</span>' +
+      progress +
+      '<span class="ls-foot"><span>' + total + ' 句课程</span><span class="ls-go">' + (isActive ? '已筛选 ' + lpIcon('check', 12) : '筛选 ' + lpIcon('arrowRight', 12)) + '</span></span>' +
+    '</button>';
+  }).join('');
+  const note = $id('levelRailNote');
+  if (note) {
+    note.textContent = diff
+      ? '当前只看 ' + diff + ' · ' + (guideFor(diff).name || '') + '；再次点击该等级或「清除筛选」恢复全部。'
+      : '点击等级可筛选下方课程；再次点击恢复全部。';
+  }
+}
+
+function toggleLevelFilter(level) {
+  filterLessons(state.filter.diff === level ? '' : level);
+}
+
+function setLessonTrack(track) {
+  state.filter.track = track;
+  document.querySelectorAll('#trackSeg button').forEach((b) =>
+    b.classList.toggle('active', b.dataset.track === track));
+  renderLessonList();
+}
+
+function visibleLessons() {
+  const { diff, track, q, cat } = state.filter;
+  const needle = q.trim().toLowerCase();
+  return state.lessons
+    .filter((l) => {
+      if (diff && l.difficulty !== diff) return false;
+      if (track && l.track !== track) return false;
+      if (cat && l.category !== cat) return false;
+      if (needle && !(l.text + ' ' + l.translation + ' ' + l.category).toLowerCase().includes(needle)) return false;
+      return true;
+    })
+    // Path order: A2 -> B1 -> B2 -> C1; sort() is stable, so authored order
+    // inside the same band is preserved.
+    .sort((a, b) => CEFR_ORDER.indexOf(a.difficulty) - CEFR_ORDER.indexOf(b.difficulty));
+}
+
+function populateCategories() {
+  const sel = $id('catSelect');
+  const current = sel.value;
+  const cats = [...new Set(state.lessons.map((l) => l.category).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">全部分类</option>' + cats.map((c) => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
+  if (cats.includes(current)) sel.value = current;
+}
+
+let searchTimer = 0;
+function debounceSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { state.filter.q = $id('lessonSearch').value; renderLessonList(); }, 160);
+}
+
+function filterLessons(diff) {
+  state.filter.diff = diff;
+  renderLessonList();
+}
+
+function resetLessonFilters() {
+  state.filter = { diff: '', q: '', cat: '' };
+  const search = $id('lessonSearch');
+  const cat = $id('catSelect');
+  if (search) search.value = '';
+  if (cat) cat.value = '';
+  renderLessonList();
+}
+
+function lessonStatusInfo(lesson) {
+  const prog = state.progress || {};
+  const masteredIds = Array.isArray(prog.completedSentenceIds) ? prog.completedSentenceIds : [];
+  const reviewIds = Array.isArray(prog.reviewSentenceIds) ? prog.reviewSentenceIds : [];
+  const mine = (state.history || []).filter((a) => a && a.sentenceId === lesson.id);
+  const bestMode = (mode) => mine
+    .filter((a) => a.mode === mode)
+    .reduce((max, a) => Math.max(max, Math.round(Number(a.overallScore) || 0)), 0);
+  const dic = bestMode('dictation');
+  const spk = bestMode('pronunciation');
+  const parts = [];
+  if (dic) parts.push('听写 ' + dic);
+  if (spk) parts.push('口语 ' + spk);
+  const detail = parts.join(' · ');
+  if (masteredIds.includes(lesson.id)) return { cls: 'is-mastered', label: '已掌握', detail };
+  if (reviewIds.includes(lesson.id)) return { cls: 'is-review', label: '待复习', detail };
+  if (parts.length) return { cls: 'is-doing', label: '练习中', detail };
+  const best = Math.round(Number((prog.bestScoresBySentence || {})[lesson.id]) || 0);
+  if (best > 0) return { cls: 'is-doing', label: '练习中', detail: '最佳 ' + best };
+  return { cls: 'is-new', label: '未开始', detail: '' };
+}
+
+function renderLessonList() {
+  const list = $id('lessonList');
+  const end = $id('lessonListEnd');
+  const items = visibleLessons();
+  const filterSig = [
+    state.filter.diff || '',
+    state.filter.track || '',
+    state.filter.q || '',
+    state.filter.cat || '',
+  ].join('\u0001');
+  if (filterSig !== lessonFilterSig) {
+    lessonFilterSig = filterSig;
+    lessonVisibleCount = LESSON_INITIAL_VISIBLE;
+  }
+  const filtered = Boolean(state.filter.diff || state.filter.track || state.filter.q.trim() || state.filter.cat);
+  $id('lessonCount').textContent = state.lessons.length
+    ? (filtered
+      ? '筛选结果 ' + items.length + ' / ' + state.lessons.length + ' 句'
+      : '共 ' + state.lessons.length + ' 句 · 按等级从 A2 到 C1 递进')
+    : '';
+  const clearBtn = $id('clearFilterBtn');
+  if (clearBtn) clearBtn.hidden = !filtered;
+  renderLevelRail();
+  if (items.length === 0) {
+    list.innerHTML = '<div class="empty-state">' +
+      (state.lessons.length
+        ? '没有匹配的课程，试试调整等级、分类或搜索词。'
+        : '课程库为空，可以在右侧添加自定义练习句。') +
+      '</div>';
+    if (end) end.innerHTML = '';
+    return;
+  }
+  const shown = items.slice(0, Math.min(lessonVisibleCount, items.length));
+  const remaining = items.length - shown.length;
+  list.innerHTML = shown.map((l, pos) => {
+    const idx = state.lessons.indexOf(l);
+    const selected = idx === state.currentIdx;
+    const status = lessonStatusInfo(l);
+    const isCustom = l.id.startsWith('custom_') || l.id.startsWith('guest_');
+    const cueCount = (l.cues || []).length;
+    return '<article class="lesson-card' + (selected ? ' selected' : '') + ' ' + status.cls + '" data-idx="' + idx + '">' +
+      '<div class="lesson-index" aria-hidden="true">' + String(pos + 1).padStart(2, '0') + '</div>' +
+      '<div class="lesson-body">' +
+        '<div class="lesson-top">' +
+          '<div class="lesson-tags">' +
+            '<span class="badge diff-' + esc(l.difficulty) + '">' + esc(l.difficulty) + '</span>' +
+            '<span class="cat">' + esc(l.category) + '</span>' +
+            '<span class="lesson-src">' + (isCustom ? '自定义' : '内置') + '</span>' +
+          '</div>' +
+          '<span class="lesson-status ' + status.cls + '">' + esc(status.label) +
+            (status.detail ? ' · ' + esc(status.detail) : '') + '</span>' +
+        '</div>' +
+        '<div class="lesson-text">' + esc(l.text) + '</div>' +
+        '<div class="lesson-trans">' + esc(l.translation) + '</div>' +
+        '<div class="lesson-foot">' +
+          '<span class="lesson-cues">' + (cueCount ? cueCount + ' 个语音点' : '暂无语音点') +
+            (selected ? ' · <b>当前句子</b>' : '') + '</span>' +
+          '<div class="lesson-actions">' +
+            '<button class="btn-outline btn-sm" onclick="openLesson(' + idx + ', \'dictation\')">1. 精听听写</button>' +
+            '<button class="btn-primary btn-sm" onclick="openLesson(' + idx + ', \'speaking\')">2. 口音评测</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+    '</article>';
+  }).join('');
+  if (end) {
+    if (remaining > 0) {
+      end.innerHTML = '<div class="lesson-end-info">' +
+          '<span>已展示 ' + shown.length + ' / ' + items.length + ' 句</span>' +
+          '<span class="muted">按等级从 A2 到 C1 递进，继续展开查看后续课程</span>' +
+        '</div>' +
+        '<button type="button" class="btn-outline btn-sm lesson-more-btn" id="lessonMoreBtn" ' +
+          'onclick="showMoreLessons()" aria-controls="lessonList">继续展开（还有 ' + remaining + ' 句）' +
+          lpIcon('chevronDown', 14) + '</button>';
+    } else {
+      end.innerHTML = '<span>已显示全部 ' + items.length + ' 句' + (filtered ? '（已按条件筛选）' : '') + '</span>' +
+        (filtered
+          ? '<button class="btn-ghost btn-sm" onclick="resetLessonFilters()">查看全部课程</button>'
+          : '<span class="lesson-end-actions">' +
+              '<span class="muted">可从右侧添加自定义练习句继续扩展</span>' +
+              (lessonVisibleCount > LESSON_INITIAL_VISIBLE
+                ? '<button type="button" class="btn-ghost btn-sm" id="lessonCollapseBtn" onclick="collapseLessonList()">收起列表</button>'
+                : '') +
+            '</span>');
+    }
+  }
+}
+
+function showMoreLessons() {
+  const total = visibleLessons().length;
+  if (lessonVisibleCount >= total) return;
+  lessonVisibleCount = Math.min(total, lessonVisibleCount + LESSON_EXPAND_STEP);
+  renderLessonList();
+  const next = $id('lessonMoreBtn') || $id('lessonCollapseBtn');
+  if (next) next.focus({ preventScroll: true });
+}
+
+function collapseLessonList() {
+  lessonVisibleCount = LESSON_INITIAL_VISIBLE;
+  renderLessonList();
+  const more = $id('lessonMoreBtn');
+  if (more) more.focus({ preventScroll: true });
+}
+
+function openLesson(idx, tab) {
+  if (idx < 0 || idx >= state.lessons.length) return;
+  state.currentIdx = idx;
+  state.showOrig = false;
+  state.typingStart = 0;
+  localStorage.setItem('lp_last_lesson', state.lessons[idx].id);
+  $id('dicInput').value = '';
+  $id('dicResult').innerHTML = '';
+  $id('dicHint').textContent = '';
+  $id('dicLive').innerHTML = '';
+  $id('spkInput').value = '';
+  updateDicStats();
+  renderLessonList();
+  renderActiveLesson();
+  if (tab) switchTabByName(tab);
+}
+
+function nextLesson() {
+  const items = visibleLessons();
+  const pool = items.length ? items : state.lessons;
+  if (pool.length === 0) return;
+  const pos = pool.findIndex((l) => state.lessons.indexOf(l) === state.currentIdx);
+  const next = pool[(pos + 1 + pool.length) % pool.length];
+  openLesson(state.lessons.indexOf(next), activeTab() === 'speaking' ? 'speaking' : 'dictation');
+}
+
+function prevLesson() {
+  const items = visibleLessons();
+  const pool = items.length ? items : state.lessons;
+  if (pool.length === 0) return;
+  const pos = pool.findIndex((l) => state.lessons.indexOf(l) === state.currentIdx);
+  const prev = pool[(pos - 1 + pool.length) % pool.length];
+  openLesson(state.lessons.indexOf(prev), activeTab() === 'speaking' ? 'speaking' : 'dictation');
+}
+
+function renderContinueCard() {
+  const l = state.lessons[state.currentIdx];
+  if (!l) return;
+  $id('continueText').textContent = l.text;
+  $id('continueMeta').textContent = l.difficulty + ' · ' + l.category + ' · ' + l.translation;
+}
+function resumeLesson() {
+  switchTabByName('dictation');
+  setTimeout(() => toggleSpeak(), 350);
+}
+
+/** Primary hero CTA: start a dictation session with the current (or first)
+ *  lesson so a brand-new visitor reaches the listening lab in one click. */
+function startHeroPractice() {
+  if (!state.lessons.length) {
+    switchTabByName('daily');
+    return;
+  }
+  const idx = Number.isInteger(state.currentIdx) && state.currentIdx >= 0 && state.currentIdx < state.lessons.length
+    ? state.currentIdx
+    : 0;
+  openLesson(idx, 'dictation');
+}
+
+/** Keeps the hero in sync with the auth state: guests get a focused
+ *  single-column value proposition + CTAs; members also see their live stats
+ *  and the resume ticket (two-column layout via `.hero.is-member`). */
+function syncHeroMode() {
+  const loggedIn = Boolean(state.token);
+  const hero = document.querySelector('.hero');
+  if (hero) hero.classList.toggle('is-member', loggedIn);
+  const stats = $id('heroStats');
+  if (stats) stats.hidden = !loggedIn;
+  const card = $id('continueCard');
+  if (card) card.hidden = !loggedIn;
+}
+
+async function addCustomLesson() {
+  const text = $id('customText').value.trim();
+  const translation = $id('customTrans').value.trim();
+  const difficulty = $id('customDiff').value;
+  const category = $id('customCat').value.trim() || '自定义练习';
+  const btn = $id('addLessonBtn');
+  if (text.length < 3) { setStatus('请输入至少 3 个字符的英文句子', true, 'customLessonStatus'); return; }
+  setLoading(btn, true);
+  try {
+    if (!state.token) {
+      state.lessons.push({ id: 'guest_' + Date.now(), text, translation: translation || '自定义练习句', ipa: '', difficulty, category, cues: [] });
+      openLesson(state.lessons.length - 1, 'dictation');
+      setStatus('已添加到当前会话（登录后可永久保存到云端）', false, 'customLessonStatus');
+    } else {
+      await api('/api/lessons', { method: 'POST', body: { text, translation, difficulty, category } });
+      $id('customText').value = '';
+      $id('customTrans').value = '';
+      setStatus('已保存到云端个人句库！', false, 'customLessonStatus');
+      toast('自定义句子已同步到云端', 'ok');
+      await loadLessons();
+      openLesson(state.lessons.length - 1, 'dictation');
+    }
+  } catch (err) {
+    setStatus(err.message, true, 'customLessonStatus');
+  } finally {
+    setLoading(btn, false);
+  }
+}
+
+async function uploadAttempt(att) {
+  try {
+    const data = await api('/api/sync/upload', { method: 'POST', body: { attempts: [att] } });
+    if (data.level) { applyLevelView(data.level); fetchLevelAndHistory(); }
+  } catch (err) {
+    toast('云端同步失败：' + err.message, 'err');
+  }
+}
+
+/* ---------- Auth & profile ---------- */
+const AUTH_PAGE_COPY = {
+  login: {
+    title: '登录 LinguaPulse',
+    sub: '登录后同步你的 CEFR 档案、训练历史与个人句库。',
+    hint: '还没有账号？',
+    switchLabel: '立即注册',
+  },
+  register: {
+    title: '创建 LinguaPulse 账号',
+    sub: '注册后即可云端保存学习档案，并与手机端实时同步。',
+    hint: '已有账号？',
+    switchLabel: '直接登录',
+  },
+};
+let authMode = 'login';
+
+/** Registration can be switched off from the admin site policy. */
+function isRegistrationOpen() {
+  return document.documentElement.dataset.registration !== 'closed';
+}
+
+/** Canonical route paths a post-login `next` target may point to. */
+function authRoutePaths() {
+  return TAB_ORDER.map((tab) => routePathForTab(tab));
+}
+
+/**
+ * Validates a `next` query value. Only same-origin portal routes are accepted,
+ * and the sign-in page itself is never a valid return destination.
+ */
+function normalizeAuthNext(raw) {
+  const value = typeof raw === 'string' ? raw.trim() : '';
+  if (!value || value.charAt(0) !== '/' || value.charAt(1) === '/' || value.includes('\\')) return '';
+  if (/[\u0000-\u001F\u007F]/.test(value)) return '';
+  let url;
+  try {
+    url = new URL(value, window.location.origin);
+  } catch (err) {
+    console.warn('[auth] Ignoring invalid next target:', err);
+    return '';
+  }
+  if (url.origin !== window.location.origin) return '';
+  const cleanPath = url.pathname.replace(/\/+$/, '') || '/';
+  const canonical = authRoutePaths().find((path) => path === cleanPath);
+  if (!canonical || canonical === '/login') return '';
+  return canonical + (url.search || '');
+}
+
+/** Resolves a `next` value into a workspace tab plus its query string. */
+function authNextTarget(rawNext) {
+  const next = normalizeAuthNext(rawNext);
+  if (!next) return { tab: 'overview', search: '' };
+  let url;
+  try {
+    url = new URL(next, window.location.origin);
+  } catch (err) {
+    console.warn('[auth] Failed to resolve next target:', err);
+    return { tab: 'overview', search: '' };
+  }
+  return { tab: tabFromPathname(url.pathname), search: url.search || '' };
+}
+
+/** Reads the `next` value from an already-formatted query string. */
+function readAuthNextFromSearch(search) {
+  try {
+    return normalizeAuthNext(new URLSearchParams(search || '').get('next'));
+  } catch (err) {
+    console.warn('[auth] Failed to parse next query:', err);
+    return '';
+  }
+}
+
+/** Reads the mode and return target carried by the current /login URL. */
+function readAuthQuery() {
+  const params = new URLSearchParams(window.location.search);
+  return {
+    mode: params.get('mode') === 'register' ? 'register' : 'login',
+    next: normalizeAuthNext(params.get('next')),
+  };
+}
+
+/** Builds the canonical `/login` URL for a mode and optional return target. */
+function authPageUrl(mode, next) {
+  const params = new URLSearchParams();
+  if (mode === 'register') params.set('mode', 'register');
+  const safeNext = normalizeAuthNext(next);
+  if (safeNext) params.set('next', safeNext);
+  const qs = params.toString();
+  return '/login' + (qs ? '?' + qs : '');
+}
+
+/** Keeps the /login URL in sync when the sign-in / registration mode changes. */
+function syncAuthUrl(historyMode = 'replace') {
+  if (tabFromPathname(window.location.pathname) !== 'login') return;
+  const next = readAuthQuery().next;
+  const url = authPageUrl(authMode, next);
+  if (url === window.location.pathname + window.location.search) return;
+  try {
+    if (historyMode === 'push') window.history.pushState({ tab: 'login' }, '', url);
+    else window.history.replaceState({ tab: 'login' }, '', url);
+  } catch (err) {
+    console.warn('[auth] Failed to sync sign-in URL:', err);
+  }
+}
+
+/** Applies mode copy, control visibility and ARIA state to the login page. */
+function syncAuthPageMode() {
+  const wasRegister = authMode === 'register';
+  if (authMode === 'register' && !isRegistrationOpen()) authMode = 'login';
+  const isRegister = authMode === 'register';
+  const copy = AUTH_PAGE_COPY[authMode] || AUTH_PAGE_COPY.login;
+  const setText = (id, text) => { const el = $id(id); if (el) el.textContent = text; };
+  const setHidden = (id, hidden) => { const el = $id(id); if (el) el.hidden = hidden; };
+  setText('authPageTitle', copy.title);
+  setText('authPageSub', copy.sub);
+  setText('authSwitchHint', copy.hint);
+  setText('authSwitchBtn', copy.switchLabel);
+  const registrationOpen = isRegistrationOpen();
+  setHidden('authPageTabs', !registrationOpen);
+  setHidden('authPageFoot', !registrationOpen);
+  setHidden('authConfirmField', !isRegister);
+  setHidden('loginBtn', isRegister);
+  setHidden('registerBtn', !isRegister);
+  const loginTab = $id('authTabLogin');
+  if (loginTab) loginTab.setAttribute('aria-selected', String(!isRegister));
+  const registerTab = $id('authTabRegister');
+  if (registerTab) registerTab.setAttribute('aria-selected', String(isRegister));
+  const password = $id('passwordInput');
+  if (password) password.setAttribute('autocomplete', isRegister ? 'new-password' : 'current-password');
+  const panel = $id('tab-login');
+  if (panel) panel.dataset.mode = authMode;
+  // A late site-policy response may close registration while /login?mode=register
+  // is open: drop the stale mode from the URL once we fall back to login.
+  if (wasRegister && !isRegister && tabFromPathname(window.location.pathname) === 'login') {
+    syncAuthUrl('replace');
+  }
+}
+
+/** Restores the password inputs and feedback to their neutral state. */
+function resetAuthForm() {
+  ['usernameInput', 'passwordInput', 'passwordConfirmInput'].forEach((id) => {
+    const input = $id(id);
+    if (input) input.value = '';
+  });
+  const password = $id('passwordInput');
+  const eye = $id('authTogglePassword');
+  if (password && password.type !== 'password') password.type = 'password';
+  if (eye) {
+    eye.setAttribute('aria-pressed', 'false');
+    eye.setAttribute('aria-label', '显示密码');
+  }
+  setStatus('', false);
+}
+
+/**
+ * Navigates to the standalone sign-in page. `next` is a same-origin portal
+ * path the visitor should land on after a successful sign-in.
+ */
+function goToAuthPage(mode = 'login', next = '') {
+  const requested = mode === 'register' && isRegistrationOpen() ? 'register' : 'login';
+  const search = authPageUrl(requested, next).slice('/login'.length);
+  switchTab('login', null, { search });
+}
+
+/** Applies the URL mode/next when the login page becomes visible, then focuses. */
+function enterAuthPage(options = {}) {
+  const query = readAuthQuery();
+  const requestedMode = query.mode;
+  const nextMode = requestedMode === 'register' && isRegistrationOpen() ? 'register' : 'login';
+  const modeChanged = nextMode !== authMode;
+  authMode = nextMode;
+  if (options.fresh || modeChanged) resetAuthForm();
+  syncAuthPageMode();
+  if (requestedMode === 'register' && nextMode !== 'register') syncAuthUrl('replace');
+  focusAuthUsername();
+}
+
+/** Focuses the username field unless a modal (e.g. onboarding) owns focus. */
+function focusAuthUsername() {
+  const onboarding = $id('onboardingOverlay');
+  if (onboarding && !onboarding.hidden) return;
+  const input = $id('usernameInput');
+  if (!input || !input.getClientRects().length) return;
+  try {
+    input.focus({ preventScroll: true });
+  } catch (err) {
+    console.warn('[auth] Failed to focus username field:', err);
+  }
+}
+
+/** Switches between sign-in and registration on the login page. */
+function setAuthMode(mode) {
+  const next = mode === 'register' ? 'register' : 'login';
+  if (next === 'register' && !isRegistrationOpen()) {
+    setStatus('当前站点已关闭新用户注册，请联系管理员', true);
+    return;
+  }
+  if (authMode === next) {
+    syncAuthUrl('replace');
+    return;
+  }
+  authMode = next;
+  const usernameEl = $id('usernameInput');
+  const keptUsername = usernameEl ? usernameEl.value : '';
+  resetAuthForm();
+  if (usernameEl) usernameEl.value = keptUsername;
+  syncAuthPageMode();
+  syncAuthUrl('replace');
+  focusAuthUsername();
+}
+
+/** Footer link: toggles between the sign-in and registration tabs. */
+function toggleAuthMode() {
+  setAuthMode(authMode === 'register' ? 'login' : 'register');
+}
+
+/** Shows or masks the password field inside the dialog. */
+function toggleAuthPassword() {
+  const input = $id('passwordInput');
+  const eye = $id('authTogglePassword');
+  if (!input || !eye) return;
+  const reveal = input.type === 'password';
+  input.type = reveal ? 'text' : 'password';
+  eye.setAttribute('aria-pressed', String(reveal));
+  eye.setAttribute('aria-label', reveal ? '隐藏密码' : '显示密码');
+}
+
+/** The form's primary action routes to the active tab's request. */
+function submitAuthForm() {
+  if (authMode === 'register') registerAccount();
+  else loginAccount();
+}
+
+async function loginAccount() { await authRequest('/api/auth/login', 'login'); }
+async function registerAccount() { await authRequest('/api/auth/register', 'register'); }
+
+async function authRequest(path, mode = authMode) {
+  const isRegister = mode === 'register';
+  if (isRegister && !isRegistrationOpen()) {
+    setStatus('当前站点已关闭新用户注册，请联系管理员', true);
+    return;
+  }
+  const usernameEl = $id('usernameInput');
+  const passwordEl = $id('passwordInput');
+  if (!usernameEl || !passwordEl) return;
+  const u = usernameEl.value.trim();
+  const p = passwordEl.value;
+  if (u.length < 2) { setStatus('用户名至少 2 位', true); usernameEl.focus(); return; }
+  if (p.length < 8) { setStatus('密码至少 8 位', true); passwordEl.focus(); return; }
+  if (isRegister) {
+    const confirmEl = $id('passwordConfirmInput');
+    if (confirmEl && confirmEl.value !== p) {
+      setStatus('两次输入的密码不一致', true);
+      confirmEl.focus();
+      return;
+    }
+  }
+  const loginBtn = $id('loginBtn');
+  const registerBtn = $id('registerBtn');
+  setLoading(loginBtn, true);
+  setLoading(registerBtn, true);
+  setStatus(isRegister ? '正在创建账号…' : '正在登录…', false);
+  try {
+    const data = await api(path, { method: 'POST', body: { username: u, password: p } });
+    const returnTarget = authNextTarget(readAuthQuery().next);
+    state.token = data.token;
+    state.username = data.user.username;
+    localStorage.setItem('lp_token', state.token);
+    localStorage.setItem('lp_username', state.username);
+    setRole(data.user.role || 'user');
+    toast(isRegister ? '注册成功，已自动登录' : '登录成功', 'ok');
+    updateAuthUi();
+    if (data.level) applyLevelView(data.level);
+    await Promise.all([loadLessons(), fetchLevelAndHistory()]);
+    if (typeof renderOverviewBriefing === 'function') renderOverviewBriefing();
+    if (typeof loadLeaderboard === 'function') loadLeaderboard();
+    // Leave the sign-in page for the requested workspace (or home by default).
+    switchTab(returnTarget.tab, null, { history: 'replace', search: returnTarget.search });
+  } catch (err) {
+    setStatus(err.message || (isRegister ? '注册失败，请稍后重试' : '登录失败，请稍后重试'), true);
+  } finally {
+    setLoading(loginBtn, false);
+    setLoading(registerBtn, false);
+  }
+}
+
+function logoutAccount(options = {}) {
+  const wasOnProfile = tabFromPathname(window.location.pathname) === 'profile';
+  state.token = ''; state.username = ''; state.role = ''; state.history = []; state.progress = null;
+  localStorage.removeItem('lp_token');
+  localStorage.removeItem('lp_username');
+  localStorage.removeItem('lp_role');
+  ['heroCefr', 'heroScore'].forEach((id) => { $id(id).textContent = '--'; });
+  $id('heroCount').textContent = '0';
+  updateAuthUi();
+  renderPathHero();
+  if (typeof renderOverviewBriefing === 'function') renderOverviewBriefing();
+  if (typeof loadLeaderboard === 'function') loadLeaderboard();
+  loadLessons();
+  // The archive is member-only: signing out there returns to the login page.
+  if (options.redirect !== false && wasOnProfile) {
+    switchTab('login', null, {
+      history: 'replace',
+      search: '?next=' + encodeURIComponent('/profile'),
+    });
+  }
+}
+
+function handleInvalidToken() {
+  if (!state.token) return;
+  const currentTab = tabFromPathname(window.location.pathname);
+  const returnPath = currentTab !== 'login' && currentTab !== 'overview'
+    ? window.location.pathname + window.location.search
+    : '';
+  logoutAccount({ redirect: false });
+  const search = authPageUrl('login', returnPath).slice('/login'.length);
+  switchTab('login', null, { history: 'replace', search });
+  setStatus('登录令牌已失效，请重新登录。', true);
+}
+
+async function fetchLevelAndHistory() {
+  if (!state.token) return;
+  const btn = $id('refreshBtn');
+  setLoading(btn, true);
+  try {
+    const [lvlData, histData] = await Promise.all([api('/api/users/me/level'), api('/api/users/me/history')]);
+    if (lvlData.level) applyLevelView(lvlData.level);
+    if (lvlData.progress) renderCloudProgress(lvlData.progress);
+    state.history = Array.isArray(histData.attempts) ? histData.attempts : [];
+    renderHistory();
+    renderPathHero();
+    if (state.lessons.length) renderLessonList();
+  } catch (err) {
+    toast('加载云端档案失败：' + err.message, 'err');
+  } finally {
+    setLoading(btn, false);
+  }
+}
+
+function countUp(el, target, decimals = 0) {
+  const start = performance.now();
+  const dur = 700;
+  const step = (now) => {
+    const t = clamp((now - start) / dur, 0, 1);
+    const eased = 1 - Math.pow(1 - t, 3);
+    el.textContent = (target * eased).toFixed(decimals);
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/// Renders the cloud-authoritative learning progress ("what has been done").
+/// The cloud derives this from the attempt log, so every device shows the
+/// exact same numbers.
+function renderCloudProgress(progress) {
+  state.progress = progress || null;
+  const box = $id('cloudProgressBox');
+  if (!box) return;
+  const mastered = Array.isArray(progress.completedSentenceIds)
+    ? progress.completedSentenceIds.length : 0;
+  const review = Array.isArray(progress.reviewSentenceIds)
+    ? progress.reviewSentenceIds.length : 0;
+  const bestCount = Object.keys(progress.bestScoresBySentence || {}).length;
+  const quests = Array.isArray(progress.dailyQuests) ? progress.dailyQuests : [];
+
+  const stat = (label, value, accent) =>
+    '<div class="metric-box"><div class="m-val"' + (accent ? ' style="color:' + accent + '"' : '') +
+    '>' + value + '</div><div class="m-lbl">' + label + '</div></div>';
+
+  box.innerHTML =
+    '<div class="small" style="font-weight:800; margin-bottom:6px; display:flex; align-items:center; gap:6px;">' +
+      '<span class="dot"></span>云端学习进度（唯一数据源）</div>' +
+    '<div class="metrics-grid" style="grid-template-columns:repeat(4,1fr);">' +
+      stat('累计 XP', progress.totalXp ?? 0, 'var(--blue)') +
+      stat('今日 XP', (progress.todayXp ?? 0) + ' / ' + (progress.dailyGoalXp ?? 0), 'var(--emerald)') +
+      stat('连续打卡', (progress.streakDays ?? 0) + ' 天', 'var(--amber)') +
+      stat('已掌握句子', mastered, 'var(--indigo)') +
+    '</div>' +
+    '<div class="metrics-grid" style="grid-template-columns:repeat(4,1fr);">' +
+      stat('待复习', review, 'var(--coral)') +
+      stat('最佳成绩', bestCount + ' 条') +
+      stat('提示卡', progress.hintTokens ?? 0) +
+      stat('冻结卡', progress.freezeCards ?? 0) +
+    '</div>' +
+    (quests.length
+      ? '<div class="small" style="font-weight:800; margin:10px 0 4px;">今日任务（云端结算）</div>' +
+        quests.map((q) => {
+          const done = q.currentCount >= q.targetCount;
+          return '<div class="row" style="gap:8px; margin-bottom:4px; font-size:13px;">' +
+            '<span class="chip ' + (done ? 'chip-ok' : 'chip-idle') + '">' + (done ? lpIcon('check', 12) : lpIcon('dot', 12)) + '</span>' +
+            '<span>' + esc(q.title) + '</span>' +
+            '<span class="muted small">' + q.currentCount + '/' + q.targetCount + '</span>' +
+            '<span class="small" style="color:var(--amber); font-weight:800;">+' + q.rewardXp + ' XP</span>' +
+          '</div>';
+        }).join('')
+      : '');
+  if (typeof renderOverviewBriefing === 'function') renderOverviewBriefing();
+}
+
+function applyLevelView(lvl) {
+  countUp($id('heroScore'), Number(lvl.calibratedScore || 0), 1);
+  countUp($id('heroCount'), Number(lvl.totalAttempts || 0), 0);
+  $id('heroCefr').textContent = lvl.cefrLevel || 'A2';
+  $id('cefrLevelText').textContent = 'CEFR ' + (lvl.cefrLevel || 'A2');
+  const conf = Math.round((lvl.confidence || 0) * 100);
+  $id('confidenceText').textContent = '置信度 ' + conf + '% · 共 ' + (lvl.totalAttempts || 0) + ' 次训练';
+  $id('mCalibrated').textContent = Number(lvl.calibratedScore || 0).toFixed(1);
+  $id('mListening').textContent = Number(lvl.listeningScore || 0).toFixed(1);
+  $id('mSpeaking').textContent = Number(lvl.speakingScore || 0).toFixed(1);
+  $id('recommendationBox').textContent = lvl.recommendation || '';
+  renderProfileRing(Number(lvl.calibratedScore || 0));
+  renderCefrLadder(lvl.cefrLevel || 'A2');
+  renderPathHero();
+  if (typeof renderOverviewBriefing === 'function') renderOverviewBriefing();
+
+  const wp = lvl.weakPhonemes || [];
+  $id('weakPhonemesBox').innerHTML = wp.length === 0 ? '' :
+    '<div class="small" style="font-weight:800; margin-bottom:6px;">薄弱音素重点</div><div class="diff-wrap" style="margin-top:0;">' +
+    wp.map((p, i) => '<span class="chip ' + (i < 2 ? 'chip-bad' : 'chip-warn') + '">' + esc(p) + '</span>').join('') + '</div>';
+
+  const bd = lvl.breakdownByDifficulty || {};
+  const keys = Object.keys(bd).sort((a, b) => CEFR_ORDER.indexOf(a) - CEFR_ORDER.indexOf(b));
+  $id('diffBreakdownBox').innerHTML = keys.length === 0 ? '' :
+    '<div class="small" style="font-weight:800; margin-bottom:6px;">分难度表现</div>' +
+    keys.map((k) => barRow(k + ' (' + bd[k].attempts + ' 次)', bd[k].averageScore)).join('');
+}
+
+function barRow(label, value, width = 96) {
+  const v = Number(value) || 0;
+  return '<div class="bar-row"><span class="lbl" style="width:' + width + 'px;">' + esc(label) + '</span>' +
+    '<div class="bar-track"><div class="bar-fill" data-w="' + Math.round(v) + '" style="background:' + scoreColor(v) + ';"></div></div>' +
+    '<span class="num">' + Math.round(v) + '</span></div>';
+}
+function animateBars(root) {
+  (root || document).querySelectorAll('.bar-fill[data-w]').forEach((el) => {
+    requestAnimationFrame(() => { el.style.width = el.dataset.w + '%'; });
+  });
+}
+
+function renderCefrLadder(level) {
+  const idx = Math.max(0, CEFR_ORDER.indexOf(level));
+  $id('cefrLadder').innerHTML = CEFR_ORDER.map((l, i) =>
+    '<span class="' + (i < idx ? 'done' : i === idx ? 'now' : '') + '">' + l + '</span>').join('');
+}
+
+function renderProfileRing(score) {
+  const wrap = $id('profileRing');
+  const r = 56, c = 2 * Math.PI * r, pct = clamp(score, 0, 100);
+  wrap.innerHTML = '<svg width="132" height="132" viewBox="0 0 132 132">' +
+    '<circle class="ring-track" cx="66" cy="66" r="' + r + '" fill="none" stroke-width="10"/>' +
+    '<circle class="ring-val" cx="66" cy="66" r="' + r + '" fill="none" stroke-width="10" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + c.toFixed(1) + '" data-off="' + (c * (1 - pct / 100)).toFixed(1) + '"/></svg>' +
+    '<div class="ring-center"><div><div class="n" style="color:' + scoreColor(score) + '">' + Math.round(score) + '</div><div class="t">校准分</div></div></div>';
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const ring = wrap.querySelector('.ring-val');
+    ring.style.stroke = scoreColor(score);
+    ring.style.strokeDashoffset = ring.dataset.off;
+  }));
+}
+
+/** Records the signed-in role and persists it for reloads. */
+function setRole(role) {
+  state.role = role === 'admin' ? 'admin' : (role || 'user');
+  try {
+    if (state.token) localStorage.setItem('lp_role', state.role);
+    else localStorage.removeItem('lp_role');
+  } catch (err) {
+    console.error('[auth] Failed to persist role:', err);
+  }
+  syncAdminNav();
+}
+
+/** True only for a signed-in administrator. */
+function isAdmin() {
+  return Boolean(state.token) && state.role === 'admin';
+}
+
+/** Shows the admin console tab only to administrators. */
+function syncAdminNav() {
+  const admin = isAdmin();
+  const tab = $id('adminNavTab');
+  if (tab) tab.style.display = admin ? '' : 'none';
+  const menuEntry = $id('userMenuAdmin');
+  if (menuEntry) menuEntry.hidden = !admin;
+}
+
+/** Opens the signed-in account dropdown. */
+function openUserMenu() {
+  const pop = $id('userMenuPop');
+  if (!pop || !state.token) return;
+  pop.hidden = false;
+  const trigger = $id('navUserPill');
+  if (trigger) {
+    trigger.setAttribute('aria-expanded', 'true');
+    trigger.classList.add('is-open');
+  }
+  const first = pop.querySelector('.user-menu-item:not([hidden])');
+  if (first && typeof first.focus === 'function') first.focus();
+}
+
+/** Closes the account dropdown and optionally restores focus to its trigger. */
+function closeUserMenu(restoreFocus) {
+  const pop = $id('userMenuPop');
+  if (!pop || pop.hidden) return;
+  pop.hidden = true;
+  const trigger = $id('navUserPill');
+  if (trigger) {
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.classList.remove('is-open');
+    if (restoreFocus) trigger.focus();
+  }
+}
+
+/** Trigger handler: guests open the sign-in page, members open the menu. */
+function toggleUserMenu(event) {
+  if (!state.token) {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    const tab = tabFromPathname(window.location.pathname);
+    const next = tab !== 'login' && tab !== 'overview'
+      ? window.location.pathname + window.location.search
+      : '';
+    goToAuthPage('login', next);
+    return;
+  }
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  const pop = $id('userMenuPop');
+  if (pop && pop.hidden) openUserMenu(); else closeUserMenu(false);
+}
+
+/** Inline handler for account dropdown links; keeps SPA navigation + URL sync. */
+function handleUserMenuLink(event, name) {
+  closeUserMenu(false);
+  return handleTabLink(event, name);
+}
+
+/** Signs out from the dropdown and refreshes the current personal workspace. */
+function logoutFromMenu() {
+  closeUserMenu(false);
+  const current = document.body.dataset.tab;
+  logoutAccount();
+  if (current === 'account' && typeof loadAccount === 'function') loadAccount();
+  if (current === 'admin' && !isAdmin()) switchTab('overview', null, { history: 'replace' });
+}
+
+/** Wires global dismissal + keyboard navigation for the account dropdown. */
+function initUserMenuEvents() {
+  document.addEventListener('click', (event) => {
+    const menu = $id('userMenu');
+    if (menu && !menu.contains(event.target)) closeUserMenu(false);
+  });
+  const pop = $id('userMenuPop');
+  if (pop) {
+    pop.addEventListener('keydown', (event) => {
+      const items = Array.from(pop.querySelectorAll('.user-menu-item:not([hidden])'));
+      if (!items.length) return;
+      const current = items.indexOf(document.activeElement);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeUserMenu(true);
+      } else if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        items[(current + 1) % items.length].focus();
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        items[(current - 1 + items.length) % items.length].focus();
+      } else if (event.key === 'Home') {
+        event.preventDefault();
+        items[0].focus();
+      } else if (event.key === 'End') {
+        event.preventDefault();
+        items[items.length - 1].focus();
+      }
+    });
+  }
+}
+
+function updateAuthUi() {
+  const loggedIn = Boolean(state.token);
+  const profileBox = $id('profileBox');
+  if (profileBox) profileBox.style.display = loggedIn ? 'block' : 'none';
+  const pill = $id('navUserPill');
+  const firstChar = String(state.username || '').trim().charAt(0).toUpperCase();
+  document.querySelectorAll('.user-menu-avatar').forEach((node) => {
+    node.textContent = loggedIn ? (firstChar || '用') : '';
+  });
+  if (pill) {
+    pill.classList.toggle('is-in', loggedIn);
+    pill.setAttribute('aria-haspopup', loggedIn ? 'true' : 'false');
+    pill.setAttribute('aria-expanded', 'false');
+    pill.classList.remove('is-open');
+    pill.title = loggedIn ? '打开账号菜单' : '登录 / 注册账号';
+    pill.setAttribute('aria-label', loggedIn ? ('账号菜单：' + state.username) : '登录或注册账号');
+  }
+  const label = $id('navUserLabel');
+  if (label) label.textContent = loggedIn ? (state.username || '账号') : '登录';
+  const nameEl = $id('userMenuName');
+  if (nameEl) nameEl.textContent = loggedIn ? (state.username || '用户') : '用户';
+  const roleEl = $id('userMenuRole');
+  if (roleEl) roleEl.textContent = isAdmin() ? '管理员' : '普通用户';
+  if (!loggedIn) closeUserMenu(false);
+  syncHeroMode();
+  syncAdminNav();
+}
+
+/* ---------- History ---------- */
+function setHistFilter(mode) {
+  state.histMode = mode;
+  document.querySelectorAll('#histFilter button').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+  renderHistory();
+}
+
+function relTime(iso) {
+  const t = new Date(iso).getTime();
+  if (!Number.isFinite(t)) return '';
+  const diff = Date.now() - t;
+  const m = Math.round(diff / 60000);
+  if (m < 1) return '刚刚';
+  if (m < 60) return m + ' 分钟前';
+  const h = Math.round(m / 60);
+  if (h < 24) return h + ' 小时前';
+  return Math.round(h / 24) + ' 天前';
+}
+
+function renderHistory() {
+  const list = $id('historyList');
+  const items = state.history.filter((a) => !state.histMode || a.mode === state.histMode).slice(0, 20);
+  if (!state.token) {
+    list.innerHTML = '<div class="empty-state">登录后可查看完整云端训练历史。</div>';
+    $id('historySpark').innerHTML = '';
+    $id('historyStats').innerHTML = '';
+    $id('weekStrip').innerHTML = '';
+    return;
+  }
+  if (items.length === 0) {
+    list.innerHTML = '<div class="empty-state">暂无' + (state.histMode ? '该类型' : '') + '云端训练记录。</div>';
+    $id('historySpark').innerHTML = '';
+    $id('historyStats').innerHTML = '';
+    $id('weekStrip').innerHTML = '';
+    return;
+  }
+  const scores = items.map((a) => Number(a.overallScore) || 0);
+  const avg = scores.reduce((s, v) => s + v, 0) / scores.length;
+  $id('historyStats').innerHTML =
+    '<span class="pill">平均 <b style="margin-left:4px; color:' + scoreColor(avg) + '">' + avg.toFixed(1) + '</b></span>' +
+    '<span class="pill">最佳 <b style="margin-left:4px; color:var(--emerald)">' + Math.max(...scores) + '</b></span>' +
+    '<span class="pill">共 <b style="margin-left:4px">' + scores.length + '</b> 次</span>';
+  renderSpark([...scores].reverse());
+  renderWeekStrip();
+  list.innerHTML = items.map((a) => {
+    const isDic = a.mode === 'dictation';
+    const score = Math.round(Number(a.overallScore) || 0);
+    return '<div class="history-item">' +
+      '<div class="row" style="gap:10px; min-width:0;">' +
+        '<span class="mode-ico ' + (isDic ? 'mode-dictation' : 'mode-pronunciation') + '">' + (isDic ? lpIcon('edit', 15) : lpIcon('mic', 15)) + '</span>' +
+        '<div style="min-width:0;"><div style="font-weight:700;">' + (isDic ? '精听听写' : '口音评测') + ' · <span class="badge diff-' + esc(a.difficulty) + '">' + esc(a.difficulty) + '</span></div>' +
+        '<div class="small muted" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:260px;">' + esc(a.referenceText || a.sentenceId) + ' · ' + relTime(a.createdAt) + '</div></div>' +
+      '</div>' +
+      '<span class="score-pill" style="background:color-mix(in srgb, ' + scoreColor(score) + ' 14%, transparent); color:' + scoreColor(score) + '">' + score + '</span>' +
+    '</div>';
+  }).join('');
+}
+
+/// Renders the last 7 days of training activity as a heat strip.
+function renderWeekStrip() {
+  const wrap = $id('weekStrip');
+  if (!wrap) return;
+  const labels = ['一', '二', '三', '四', '五', '六', '日'];
+  const days = [];
+  const now = new Date();
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+    days.push(d);
+  }
+  const counts = days.map((d) => {
+    const key = dayKey(d);
+    return state.history.filter((a) => dayKey(new Date(a.createdAt)) === key).length;
+  });
+  const max = Math.max(1, ...counts);
+  // Screen-reader summary: the strip itself is visual-only.
+  wrap.setAttribute('role', 'img');
+  wrap.setAttribute('aria-label', '最近 7 天训练次数：' + days.map((d, i) =>
+    (d.getMonth() + 1) + '/' + d.getDate() + ' ' + counts[i] + ' 次').join('，'));
+  wrap.innerHTML = days.map((d, i) => {
+    const ratio = counts[i] / max;
+    const bg = counts[i] === 0
+      ? 'var(--surface-2)'
+      : 'color-mix(in srgb, var(--blue) ' + Math.round(25 + ratio * 75) + '%, var(--surface))';
+    return '<div class="week-cell' + (i === days.length - 1 ? ' today' : '') + '" title="' +
+      (d.getMonth() + 1) + '/' + d.getDate() + ' · ' + counts[i] + ' 次训练">' +
+      '<div class="week-bar" style="background:' + bg + '">' + (counts[i] === 0 ? '' : counts[i]) + '</div>' +
+      '<div class="week-day">' + labels[(d.getDay() + 6) % 7] + '</div></div>';
+  }).join('');
+}
+
+function dayKey(d) {
+  if (!d || Number.isNaN(d.getTime())) return '';
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getDate()).padStart(2, '0');
+}
+
+function renderSpark(scores) {
+  const wrap = $id('historySpark');
+  if (scores.length < 2) {
+    wrap.removeAttribute('role');
+    wrap.removeAttribute('aria-label');
+    wrap.innerHTML = '<div class="small muted">再完成 1 次训练即可生成趋势线。</div>';
+    return;
+  }
+  const w = 420, h = 72, pad = 6;
+  const lo = Math.min(...scores) - 5, hi = Math.max(...scores) + 5;
+  const x = (i) => pad + (i / (scores.length - 1)) * (w - pad * 2);
+  const y = (v) => h - pad - ((v - lo) / Math.max(1, hi - lo)) * (h - pad * 2);
+  const pts = scores.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
+  const area = pad + ',' + h + ' ' + pts + ' ' + (w - pad) + ',' + h;
+  const last = scores[scores.length - 1];
+  wrap.setAttribute('role', 'img');
+  wrap.setAttribute('aria-label', '最近 ' + scores.length + ' 次训练成绩趋势：最低 ' + Math.min(...scores) +
+    ' 分，最高 ' + Math.max(...scores) + ' 分，最近 ' + last + ' 分');
+  wrap.innerHTML = '<svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
+    '<polygon class="spark-area" points="' + area + '"/><polyline class="spark-line" points="' + pts + '"/>' +
+    '<circle class="spark-dot" cx="' + x(scores.length - 1).toFixed(1) + '" cy="' + y(last).toFixed(1) + '" r="4" style="fill:' + scoreColor(last) + '"/></svg>';
+}

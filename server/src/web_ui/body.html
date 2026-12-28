@@ -1,0 +1,1377 @@
+<div class="app-boot" id="appBoot" role="status" aria-live="polite" aria-label="正在加载 LinguaPulse">
+  <div class="app-boot-core">
+    <div class="app-boot-mark" aria-hidden="true">LP</div>
+    <div class="app-boot-word">Lingua<span>Pulse</span></div>
+    <div class="app-boot-tag" id="appBootStatus">正在准备你的学习工作区</div>
+    <div class="app-boot-track" aria-hidden="true"><i></i></div>
+  </div>
+</div>
+
+<a class="skip-link" href="#mainContent">跳到主内容</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/" data-home data-tab="overview" onclick="return handleTabLink(event, 'overview')" aria-label="LinguaPulse 首页">
+      <div class="brand-icon">LP</div>
+      <span id="brandName">LinguaPulse</span>
+    </a>
+  <nav class="nav-tabs" id="navTabs" aria-label="主导航">
+      <a class="nav-tab" data-tab="daily" href="/daily" onclick="return handleTabLink(event, 'daily')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 15l2 2 4-4"/></svg>
+        <span>每日一练</span>
+      </a>
+      <a class="nav-tab" data-tab="curriculum" href="/curriculum" onclick="return handleTabLink(event, 'curriculum')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span>课程</span>
+      </a>
+      <a class="nav-tab" data-tab="vocabulary" href="/vocabulary" onclick="return handleTabLink(event, 'vocabulary')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7h8M8 11h6"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span>词汇</span>
+      </a>
+      <a class="nav-tab" data-tab="wordlists" href="/wordlists" onclick="return handleTabLink(event, 'wordlists')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M10 7h6M10 11h6M10 15h4"/></svg>
+        <span>词表</span>
+      </a>
+      <a class="nav-tab" data-tab="stories" href="/stories" onclick="return handleTabLink(event, 'stories')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a4 4 0 0 0-4 4 4 4 0 0 0-4-4z"/></svg>
+        <span>绘本</span>
+      </a>
+      <a class="nav-tab" data-tab="dictation" href="/dictation" onclick="return handleTabLink(event, 'dictation')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+        <span>精听</span>
+      </a>
+      <a class="nav-tab" data-tab="speaking" href="/speaking" onclick="return handleTabLink(event, 'speaking')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>
+        <span>评测</span>
+      </a>
+      <a class="nav-tab" data-tab="download" href="/download" onclick="return handleTabLink(event, 'download')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+        <span>下载</span>
+      </a>
+      <a class="nav-tab" data-tab="admin" id="adminNavTab" href="/admin" style="display:none;" onclick="return handleTabLink(event, 'admin')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        <span>后台</span>
+      </a>
+    </nav>
+    <div class="topbar-tools">
+      <div class="user-menu" id="userMenu">
+        <button type="button" id="navUserPill" class="pill nav-user-btn user-menu-trigger" onclick="toggleUserMenu(event)" title="登录 / 注册账号" aria-label="登录或注册账号" aria-haspopup="false" aria-expanded="false" aria-controls="userMenuPop">
+          <span class="user-menu-avatar" aria-hidden="true"></span>
+          <span class="user-menu-label" id="navUserLabel">登录</span>
+          <svg class="user-menu-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="user-menu-pop" id="userMenuPop" role="menu" aria-labelledby="navUserPill" hidden>
+          <div class="user-menu-head">
+            <span class="user-menu-avatar is-lg" id="userMenuAvatar" aria-hidden="true"></span>
+            <div class="user-menu-id">
+              <strong id="userMenuName">用户</strong>
+              <span class="user-menu-role" id="userMenuRole">普通用户</span>
+            </div>
+          </div>
+          <a class="user-menu-item" data-tab="profile" href="/profile" role="menuitem" onclick="return handleUserMenuLink(event, 'profile')">
+            <span class="user-menu-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </span>
+            <span class="user-menu-text"><strong>档案</strong><small>CEFR 等级 · 训练历史</small></span>
+          </a>
+          <a class="user-menu-item" data-tab="account" href="/account" role="menuitem" onclick="return handleUserMenuLink(event, 'account')">
+            <span class="user-menu-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>
+            </span>
+            <span class="user-menu-text"><strong>我的</strong><small>学习分析 · 账号与安全</small></span>
+          </a>
+          <a class="user-menu-item" id="userMenuAdmin" data-tab="admin" href="/admin" role="menuitem" hidden onclick="return handleUserMenuLink(event, 'admin')">
+            <span class="user-menu-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+            </span>
+            <span class="user-menu-text"><strong>管理后台</strong><small>用户、内容、追踪与系统管理</small></span>
+          </a>
+          <div class="user-menu-sep" role="separator"></div>
+          <button type="button" class="user-menu-item is-danger" id="userMenuLogout" role="menuitem" onclick="logoutFromMenu()">
+            <span class="user-menu-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            </span>
+            <span class="user-menu-text"><strong>退出登录</strong></span>
+          </button>
+        </div>
+      </div>
+      <button class="icon-btn" id="themeToggle" onclick="toggleTheme()" title="切换明暗主题" aria-label="切换明暗主题">
+        <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div id="maintenanceBanner" class="maintenance-banner" hidden role="status"></div>
+
+<main class="container" id="mainContent">
+  <section class="hero" id="heroSection">
+    <div class="hero-copy">
+      <h1><span class="hero-line">输入精听 × 输出口音，</span><span class="hero-line">严谨评估你的真实 CEFR 水平</span></h1>
+      <p id="heroStatText">覆盖成人/TOEFL/GRE 精听课程、CEFR 分级词汇与双语插画绘本 · 14 天时间衰减与难度校准的云端能力档案。</p>
+      <div class="hero-actions">
+        <button class="btn-primary hero-cta" id="heroStartBtn" onclick="startHeroPractice()">开始 3 分钟诊断</button>
+        <button class="hero-cta-secondary" id="heroDailyBtn" onclick="switchTabByName('daily')">今日一练</button>
+      </div>
+      <button class="continue-card" id="continueCard" onclick="resumeLesson()" aria-label="继续上次学习" hidden>
+        <div class="continue-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3" fill="#fff"/></svg>
+        </div>
+        <div class="continue-body">
+          <div class="continue-kicker">继续学习</div>
+          <div class="continue-text" id="continueText">选择一句课程开始今天的训练</div>
+          <div class="continue-meta" id="continueMeta">听写 → 口音评测，形成输入输出闭环</div>
+        </div>
+        <div class="continue-arrow">→</div>
+      </button>
+    </div>
+    <div class="hero-right" id="heroStats" hidden>
+      <div class="hero-stats">
+        <div class="hero-stat"><div class="val" id="heroCefr">--</div><div class="lbl">云端 CEFR 等级</div></div>
+        <div class="hero-stat"><div class="val" id="heroScore">--</div><div class="lbl">综合校准分</div></div>
+        <div class="hero-stat"><div class="val" id="heroCount">0</div><div class="lbl">累计训练次数</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 0: OVERVIEW (default page) ===================== -->
+  <section id="tab-overview" class="tab-panel">
+    <div class="biz-briefing" id="overviewBriefing">
+      <div class="biz-briefing-head">
+        <span class="biz-eyebrow">WORKSPACE BRIEFING · 学习工作台</span>
+        <h2>商务英语能力总览</h2>
+        <p class="sub" id="ovBriefHint">登录后自动汇总你的 CEFR 等级、累计 XP、连续打卡与已掌握句子；未登录也可直接开始今日一练。</p>
+        <div class="biz-briefing-actions">
+          <button type="button" class="btn-primary btn-sm" onclick="switchTabByName('daily')">进入今日一练</button>
+          <button type="button" class="btn-outline btn-sm" onclick="openTrackFromHome('business')">商务专项训练</button>
+          <button type="button" class="btn-ghost btn-sm" onclick="scrollToLeaderboard()">查看排行榜</button>
+        </div>
+      </div>
+      <div class="biz-kpi-grid" id="overviewKpis">
+        <div class="biz-kpi">
+          <span class="biz-kpi-label">云端 CEFR 等级</span>
+          <strong class="biz-kpi-value" id="ovCefr">—</strong>
+          <span class="biz-kpi-note">按训练表现评定</span>
+        </div>
+        <div class="biz-kpi">
+          <span class="biz-kpi-label">累计 XP</span>
+          <strong class="biz-kpi-value" id="ovXp">—</strong>
+          <span class="biz-kpi-note">云端唯一数据源</span>
+        </div>
+        <div class="biz-kpi">
+          <span class="biz-kpi-label">连续打卡</span>
+          <strong class="biz-kpi-value" id="ovStreak">—</strong>
+          <span class="biz-kpi-note">按自然日结算</span>
+        </div>
+        <div class="biz-kpi">
+          <span class="biz-kpi-label">已掌握句子</span>
+          <strong class="biz-kpi-value" id="ovMastered">—</strong>
+          <span class="biz-kpi-note">评测分数 ≥ 80</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="overviewAnnouncements" class="overview-announcements" hidden></div>
+
+    <div class="biz-grid">
+      <div class="card biz-spotlight" id="overviewBusiness">
+        <div class="row between biz-card-head">
+          <div class="row" style="gap:10px; align-items:center;">
+            <span class="sec-badge is-accent" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 12h18"/></svg>
+            </span>
+            <div>
+              <h2 style="margin:0;">商务专精 · Business Track</h2>
+              <p class="sub" style="margin:2px 0 0;" id="overviewBusinessMeta">13 句商务课程 · B2–C1 · 谈判 / 评审 / 高管沟通</p>
+            </div>
+          </div>
+          <span class="badge biz-tag">B2–C1</span>
+        </div>
+        <p class="biz-lead">把高频商务场景拆成可跟读、可听写的短句：先对齐术语与数字，再练习语气、分寸与异议处理。</p>
+        <ul class="biz-stage-list">
+          <li>
+            <span class="biz-stage-code">01</span>
+            <div>
+              <strong>职场礼貌 · B1</strong>
+              <span>I really appreciate you taking the time to review this.</span>
+            </div>
+          </li>
+          <li>
+            <span class="biz-stage-code">02</span>
+            <div>
+              <strong>商务谈判 · B2</strong>
+              <span>We are prepared to offer a ten percent volume discount for an annual commitment.</span>
+            </div>
+          </li>
+          <li>
+            <span class="biz-stage-code">03</span>
+            <div>
+              <strong>高管沟通 · C1</strong>
+              <span>Could you clarify which stakeholders hold final veto power on this proposal?</span>
+            </div>
+          </li>
+        </ul>
+        <div class="biz-spotlight-actions">
+          <button type="button" class="btn-primary btn-sm" onclick="openTrackFromHome('business')">进入商务对话</button>
+          <button type="button" class="btn-outline btn-sm" onclick="openBusinessVocab()">刷商务词汇</button>
+        </div>
+      </div>
+
+      <div class="card biz-board" id="overviewLeaderboard">
+        <div class="row between biz-card-head">
+          <div class="row" style="gap:10px; align-items:center;">
+            <span class="sec-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="m8.5 12.5-1.5 9 5-3 5 3-1.5-9"/></svg>
+            </span>
+            <div>
+              <h2 style="margin:0;">学习排行榜</h2>
+              <p class="sub" style="margin:2px 0 0;" id="overviewLeaderboardMeta">按云端训练数据实时统计</p>
+            </div>
+          </div>
+          <div class="seg" id="ovLeaderboardSeg" role="group" aria-label="排行榜维度">
+            <button type="button" data-metric="xp" class="active" onclick="setLeaderboardMetric('xp')">XP 榜</button>
+            <button type="button" data-metric="streak" onclick="setLeaderboardMetric('streak')">连续打卡</button>
+          </div>
+        </div>
+        <div id="overviewLeaderboardList" class="biz-board-list" aria-live="polite">
+          <div class="skeleton" style="height:44px; margin-bottom:8px;"></div>
+          <div class="skeleton" style="height:44px; margin-bottom:8px;"></div>
+          <div class="skeleton" style="height:44px;"></div>
+        </div>
+        <p class="biz-board-note">排行榜只展示公开学习数据（显示名、等级、XP、打卡与掌握句数），不包含邮箱等隐私信息。</p>
+      </div>
+    </div>
+
+    <div class="sec-head">
+      <span class="sec-badge is-accent" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+      </span>
+      <div>
+        <h2>成人与备考专精赛道</h2>
+        <p class="sub">按目标场景直达：日常交流、职场商务、TOEFL 学术或 GRE 长难句。</p>
+      </div>
+    </div>
+    <div class="track-grid" id="overviewTracks"></div>
+
+    <div class="sec-head">
+      <span class="sec-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a4 4 0 0 0-4 4 4 4 0 0 0-4-4z"/></svg>
+      </span>
+      <div>
+        <h2>精选双语绘本</h2>
+        <p class="sub">点击封面直接开读 · 支持逐词发音与页内跟读。</p>
+      </div>
+    </div>
+    <div class="featured-stories" id="overviewStories"></div>
+
+    <div class="sec-head">
+      <span class="sec-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 15h3M8 18h6"/></svg>
+      </span>
+      <div>
+        <h2>今日计划</h2>
+        <p class="sub">先完成今日「听 → 写 → 说」三步闭环，再探索资源库。</p>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>今日学习建议</h2>
+        <p class="sub">基于云端能力画像与资源库生成。</p>
+        <div id="overviewSuggestion"></div>
+      </div>
+      <div class="card">
+        <h2>继续探索</h2>
+        <p class="sub">从任意入口进入「听 → 说」闭环。</p>
+        <div class="stack">
+          <button class="quick-entry" onclick="switchTabByName('vocabulary')">
+            <span class="qi-ico is-teal" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 10h6M9 14h4"/></svg>
+            </span>
+            <span class="qi-text">
+              <span class="qi-title">按等级/赛道背词</span>
+              <span class="qi-sub" id="overviewVocabSub">音标释义 + 听音默写训练</span>
+            </span>
+            <span class="qi-arrow" aria-hidden="true">→</span>
+          </button>
+          <button class="quick-entry" onclick="switchTabByName('stories')">
+            <span class="qi-ico is-amber" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a4 4 0 0 0-4 4 4 4 0 0 0-4-4z"/></svg>
+            </span>
+            <span class="qi-text">
+              <span class="qi-title">读一篇分级绘本</span>
+              <span class="qi-sub" id="overviewStoriesSub">双语插画绘本 · 点词查义 + 页内跟读</span>
+            </span>
+            <span class="qi-arrow" aria-hidden="true">→</span>
+          </button>
+          <button class="quick-entry" onclick="switchTabByName('curriculum')">
+            <span class="qi-ico is-blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+            </span>
+            <span class="qi-text">
+              <span class="qi-title">进入完整课程库</span>
+              <span class="qi-sub">日常口语 · 商务对话 · TOEFL · GRE</span>
+            </span>
+            <span class="qi-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec-head">
+      <span class="sec-badge" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+      </span>
+      <div>
+        <h2>学习资源</h2>
+        <p class="sub">课程、词汇、绘本与每日一练 · 点击卡片直达。</p>
+      </div>
+    </div>
+    <div class="resource-grid" id="resourceOverview"></div>
+  </section>
+
+  <!-- ===================== TAB: VOCABULARY ===================== -->
+  <section id="tab-vocabulary" class="tab-panel">
+    <div class="card">
+      <div class="section-head">
+        <div>
+          <h2>CEFR 分级词汇库</h2>
+          <p class="sub" style="margin-bottom:0;">每个词条含音标、词性、释义、例句与中文对照。<span id="vocabCount" class="muted"></span></p>
+        </div>
+        <div class="seg" id="vocabModeSeg" role="group" aria-label="词汇学习模式">
+          <button class="active" data-vmode="browse" onclick="setVocabMode('browse')">浏览模式</button>
+          <button data-vmode="drill" onclick="setVocabMode('drill')">默写训练</button>
+        </div>
+      </div>
+      <div class="row" style="margin-bottom:14px;">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="vocabSearch" type="search" placeholder="搜索单词、释义或主题…" oninput="debounceVocab()" aria-label="搜索词汇" />
+        </div>
+        <div class="seg" id="vocabLevelSeg">
+          <button class="active" data-level="" onclick="setVocabLevel('')">全部</button>
+          <button data-level="A2" onclick="setVocabLevel('A2')">A2</button>
+          <button data-level="B1" onclick="setVocabLevel('B1')">B1</button>
+          <button data-level="B2" onclick="setVocabLevel('B2')">B2</button>
+          <button data-level="C1" onclick="setVocabLevel('C1')">C1</button>
+        </div>
+        <select id="vocabTrackSelect" onchange="setVocabTrack(this.value)" aria-label="成人与考试赛道">
+          <option value="">全部赛道</option>
+          <option value="daily_spoken">日常口语</option>
+          <option value="business">商务对话</option>
+          <option value="toefl">TOEFL 学术</option>
+          <option value="gre">GRE 高阶</option>
+        </select>
+        <button class="btn-outline" id="vocabExBtn" onclick="toggleVocabExamples()">显示 / 隐藏例句</button>
+      </div>
+      <div id="vocabDrillPanel" class="vocab-drill" style="display:none;"></div>
+      <div id="vocabList">
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+      </div>
+      <div class="pagination">
+        <button class="btn-outline btn-sm" id="vocabPrev" onclick="vocabPage(-1)">← 上一页</button>
+        <span class="small muted" id="vocabPageLabel">1</span>
+        <button class="btn-outline btn-sm" id="vocabNext" onclick="vocabPage(1)">下一页 →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB: WORD LISTS (初高中词表) ===================== -->
+  <section id="tab-wordlists" class="tab-panel">
+    <div class="wordlist-shell">
+      <div class="card wordlist-head">
+        <div class="wordlist-head-copy">
+          <span class="wordlist-eyebrow">WORD LISTS · 初高中词表</span>
+          <h2>初中英语 3000 词 · 高中英语 5000 词</h2>
+          <p class="sub">按课标学段整理的核心词表：英美音标、词性释义、常用搭配与例句，支持按字母浏览与关键词检索。</p>
+        </div>
+        <button type="button" id="wordListRefreshBtn" class="btn-outline btn-sm" onclick="loadWordListCatalog(true)">
+          <svg class="lp-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3"/><path d="M20 20v-4h-4"/></svg>
+          刷新词表
+        </button>
+      </div>
+      <div id="wordListNotice" class="wordlist-notice" role="status" aria-live="polite" hidden></div>
+      <div id="wordListCatalog" class="wordlist-catalog" aria-live="polite">
+        <div class="skeleton wordlist-skeleton"></div>
+        <div class="skeleton wordlist-skeleton"></div>
+      </div>
+      <div id="wordListBrowser" class="card wordlist-browser" hidden>
+        <div class="section-head">
+          <div>
+            <h3 id="wordListTitle">词表</h3>
+            <p class="sub au-mb-0" id="wordListMeta"></p>
+          </div>
+          <button type="button" class="btn-ghost btn-sm" onclick="closeWordListBrowser()">返回词表列表</button>
+        </div>
+        <div class="row wordlist-toolbar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="wordListSearch" type="search" placeholder="搜索单词或中文释义…" oninput="onWordListSearchInput()" aria-label="搜索词表" />
+          </div>
+          <div id="wordListLetters" class="wordlist-letters" role="group" aria-label="按首字母筛选"></div>
+        </div>
+        <div id="wordListResults" class="wordlist-results" aria-live="polite">
+          <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+        </div>
+        <div class="pagination">
+          <button class="btn-outline btn-sm" id="wordListPrev" onclick="gotoWordListPage(-1)">← 上一页</button>
+          <span class="small muted" id="wordListPageLabel">1</span>
+          <button class="btn-outline btn-sm" id="wordListNext" onclick="gotoWordListPage(1)">下一页 →</button>
+        </div>
+      </div>
+      <div class="card wordlist-help">
+        <h3>词表说明</h3>
+        <div class="download-help-grid">
+          <div>
+            <strong>词表来源</strong>
+            <p class="small muted">词条整理自开源词库项目 KyleBing/english-vocabulary（BSD-3-Clause 许可），收录词表含英美音标、词性释义、常用搭配与例句。</p>
+          </div>
+          <div>
+            <strong>如何使用</strong>
+            <p class="small muted">点击单词朗读标准发音，可先按首字母定位，再输入英文或中文释义检索；精确学习计划可在「每日一练」与「精听听写」中继续。</p>
+          </div>
+          <div>
+            <strong>数据更新</strong>
+            <p class="small muted">词表文件随服务端一起发布，管理员可通过导入脚本在离线环境重建，无需联网。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB: STORIES ===================== -->
+  <section id="tab-stories" class="tab-panel">
+    <div id="storyLibrary">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2>分级绘本阅读馆</h2>
+            <p class="sub" style="margin-bottom:0;">公有领域与开源授权分级绘本，逐句朗读、点词查义、跟读与精听。<span id="storyCount" class="muted"></span></p>
+          </div>
+          <div class="seg" id="storyLevelSeg">
+            <button class="active" data-level="" onclick="setStoryLevel('')">全部</button>
+            <button data-level="A2" onclick="setStoryLevel('A2')">A2</button>
+            <button data-level="B1" onclick="setStoryLevel('B1')">B1</button>
+            <button data-level="B2" onclick="setStoryLevel('B2')">B2</button>
+            <button data-level="C1" onclick="setStoryLevel('C1')">C1</button>
+          </div>
+        </div>
+        <div class="row" style="margin-bottom:14px;">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="storySearch" type="search" placeholder="搜索绘本标题、中文名或摘要…" oninput="debounceStorySearch()" aria-label="搜索绘本" />
+          </div>
+          <select id="storyTopicSelect" onchange="setStoryTopic(this.value)" aria-label="绘本主题筛选">
+            <option value="">全部主题</option>
+          </select>
+        </div>
+        <div class="story-grid" id="storyGrid"></div>
+        <div class="story-pager" id="storyPager" aria-live="polite"></div>
+      </div>
+    </div>
+    <div id="storyReader" style="display:none;">
+      <div class="card">
+        <div class="reader-toolbar">
+          <div class="row between">
+            <button class="btn-ghost btn-sm" onclick="closeStory()">← 返回绘本馆</button>
+            <div class="row">
+              <div class="seg" id="storyRateSeg" role="group" aria-label="绘本朗读语速">
+                <button data-srate="0.75" onclick="setStoryRate(0.75)">0.75x</button>
+                <button class="active" data-srate="0.95" onclick="setStoryRate(0.95)">1.0x</button>
+                <button data-srate="1.15" onclick="setStoryRate(1.15)">1.15x</button>
+              </div>
+              <button class="btn-outline btn-sm" onclick="toggleStoryTranslation()">中 / 英</button>
+              <button class="btn-outline btn-sm" id="storyEditBtn" style="display:none;" onclick="openStoryEditor()"><svg class="lp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> 校对</button>
+              <button class="btn-primary btn-sm" id="storyPlayAll" onclick="playStoryAll()"><svg class="lp-ico" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg> 自动翻页朗读</button>
+              <button class="btn-outline btn-sm" onclick="stopStorySpeech()"><svg class="lp-ico" viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/></svg> 停止</button>
+            </div>
+          </div>
+          <div class="reader-progress" id="storyProgress"></div>
+        </div>
+        <div id="storyContent"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB: DAILY PRACTICE ===================== -->
+  <section id="tab-daily" class="tab-panel">
+    <div class="grid-2">
+      <div class="card">
+        <div class="row between" style="margin-bottom:12px;">
+          <div>
+            <h2>每日一练</h2>
+            <p class="sub" style="margin-bottom:0;" id="dailySubtitle">云端每天自动为你生成精选练习，无需手动同步。</p>
+          </div>
+        </div>
+        <div id="dailyList" aria-live="polite">
+          <div class="skeleton" style="height:84px; margin-bottom:10px;"></div>
+          <div class="skeleton" style="height:84px; margin-bottom:10px;"></div>
+          <div class="skeleton" style="height:84px;"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>如何完成今日一练</h2>
+        <p class="sub">每句都要走完「听 → 写 → 说」三步，才算真正掌握。</p>
+        <div class="cue-item"><strong>1. 盲听</strong>：不看原文听 2 遍，抓大意。</div>
+        <div class="cue-item"><strong>2. 精听写</strong>：逐词写下，用连读锦囊校对。</div>
+        <div class="cue-item"><strong>3. 跟读评测</strong>：拿到 80+ 分，句子计入「已掌握」。</div>
+        <div class="callout tip" id="dailyTip">点击任意句子即可进入精听或评测，完成练习后今日进度会自动刷新。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB: ACCOUNT (个人中心) ===================== -->
+  <section id="tab-account" class="tab-panel">
+    <div id="accountGuest" class="card">
+      <div class="empty-state">
+        <div style="font-size:15px; font-weight:700; margin-bottom:8px;">登录后即可使用个人中心</div>
+        <div class="small muted" style="margin-bottom:12px;">查看个人资料、使用情况、修改设置与密码。</div>
+        <button class="btn-primary" onclick="goToAuthPage('login', '/account')">前往登录 / 注册</button>
+      </div>
+    </div>
+
+    <div id="accountContent" style="display:none;">
+      <!-- 页内分段导航：吸顶 chips，滚动时自动高亮当前分区 -->
+      <nav class="account-section-nav" id="accountSectionNav" aria-label="个人中心分区导航">
+        <button type="button" class="account-section-chip active" data-account-section="accountSecOverview" aria-current="true" onclick="scrollToAccountSection(event, 'accountSecOverview')">概览</button>
+        <button type="button" class="account-section-chip" data-account-section="accountSecAnalysis" onclick="scrollToAccountSection(event, 'accountSecAnalysis')">学习分析</button>
+        <button type="button" class="account-section-chip" data-account-section="accountSecContent" onclick="scrollToAccountSection(event, 'accountSecContent')">内容记录</button>
+        <button type="button" class="account-section-chip" data-account-section="accountSecTimeline" onclick="scrollToAccountSection(event, 'accountSecTimeline')">时间线</button>
+        <button type="button" class="account-section-chip" data-account-section="accountSecMcp" onclick="scrollToAccountSection(event, 'accountSecMcp')">AI 接入</button>
+        <button type="button" class="account-section-chip" data-account-section="accountSecSettings" onclick="scrollToAccountSection(event, 'accountSecSettings')">账号与安全</button>
+      </nav>
+
+      <!-- 顶部：资料卡 + 使用概览 -->
+      <div class="card account-profile-card" id="accountSecOverview">
+        <div class="row between account-profile-head">
+          <div class="row" style="gap:14px; align-items:center; min-width:0;">
+            <div class="avatar" id="accountAvatar">U</div>
+            <div style="min-width:0;">
+              <div class="row" style="gap:8px; flex-wrap:wrap;">
+                <h2 style="margin:0;" id="accountDisplayName">用户</h2>
+                <span class="role-badge role-user" id="accountRole">user</span>
+              </div>
+              <div class="small muted" id="accountUsernameLine">@username</div>
+              <div class="small muted" id="accountCreatedLine"></div>
+            </div>
+          </div>
+          <button class="btn-outline btn-sm" onclick="logoutAccount()">退出登录</button>
+        </div>
+
+        <div class="stat-strip" id="accountStats"></div>
+        <div class="account-level-line" id="accountLevelLine"></div>
+      </div>
+
+      <!-- 全宽：学习档案与详细分析 -->
+      <div class="card account-archive-card" id="accountRecordCard">
+        <div class="row between account-archive-head">
+          <div>
+            <h3 class="account-section-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>
+              学习档案与详细分析
+            </h3>
+            <p class="sub" style="margin-bottom:0;">完整记录每一次听写、口语评测、绘本阅读与词汇练习，并按内容聚合给出可执行的学习建议。</p>
+          </div>
+          <div class="row account-archive-tools">
+            <span class="small muted" id="accountRecordUpdated"></span>
+            <div class="seg-filter" id="accountDaysSeg" role="group" aria-label="趋势统计天数">
+              <button type="button" data-days="7" onclick="setAccountRecordDays(7)">7 天</button>
+              <button type="button" data-days="30" class="active" onclick="setAccountRecordDays(30)">30 天</button>
+              <button type="button" data-days="90" onclick="setAccountRecordDays(90)">90 天</button>
+            </div>
+            <button class="btn-outline btn-sm" type="button" onclick="refreshAccountRecords({ focus: false })"><svg class="lp-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3"/><path d="M20 20v-4h-4"/></svg> 刷新档案</button>
+          </div>
+        </div>
+
+        <div id="accountRecordSummary" class="account-metric-grid">
+          <div class="empty-state">加载学习档案…</div>
+        </div>
+        <div id="accountRecordWeek" class="acct-week-strip"></div>
+
+        <div class="account-analysis-grid" id="accountSecAnalysis">
+          <div class="account-analysis-panel">
+            <h4 class="account-sub-title">学习趋势 <span class="small muted" id="accountTrendRange"></span></h4>
+            <div id="accountRecordTrend"></div>
+          </div>
+          <div class="account-analysis-panel">
+            <h4 class="account-sub-title">能力维度 <span class="small muted">准确度 / 流利度 / 完整度 / 韵律语调</span></h4>
+            <div id="accountRecordSkills"></div>
+          </div>
+        </div>
+
+        <div class="account-analysis-grid">
+          <div class="account-analysis-panel">
+            <h4 class="account-sub-title">模式与难度分布</h4>
+            <div id="accountRecordModes"></div>
+          </div>
+          <div class="account-analysis-panel">
+            <h4 class="account-sub-title">成就徽章 <span class="small muted" id="accountAchievementCount"></span></h4>
+            <div id="accountRecordAchievements"></div>
+          </div>
+        </div>
+
+        <h4 class="account-sub-title">个人学习建议</h4>
+        <div id="accountRecordSuggestions" class="account-suggestion-grid"></div>
+
+        <div class="row between account-sub-head" id="accountSecContent">
+          <h4 class="account-sub-title" style="margin:0;">内容档案 <span class="small muted" id="accountContentCount"></span></h4>
+          <div class="small muted">按句子聚合全部听写 / 口语记录，可筛选与分页查看</div>
+        </div>
+        <div class="account-content-toolbar">
+          <input id="accountContentSearch" type="search" maxlength="80" placeholder="搜索句子文本或 ID" oninput="debounceAccountContentSearch()" aria-label="搜索内容档案" />
+          <select id="accountContentMode" onchange="applyAccountContentFilters()" aria-label="按训练模式筛选">
+            <option value="">全部模式</option>
+            <option value="dictation">精听听写</option>
+            <option value="pronunciation">口音评测</option>
+          </select>
+          <select id="accountContentStatus" onchange="applyAccountContentFilters()" aria-label="按掌握状态筛选">
+            <option value="">全部状态</option>
+            <option value="mastered">已掌握</option>
+            <option value="review">待复习</option>
+            <option value="learning">学习中</option>
+          </select>
+          <button type="button" class="btn-outline btn-sm" onclick="applyAccountContentFilters()">筛选</button>
+          <button type="button" class="btn-ghost btn-sm" onclick="resetAccountContentFilters()">重置</button>
+        </div>
+        <div id="accountContentList"></div>
+        <div id="accountContentPager" class="account-pager"></div>
+
+        <div class="account-analysis-grid">
+          <div class="account-analysis-panel">
+            <h4 class="account-sub-title">绘本阅读记录</h4>
+            <div id="accountStoriesList"></div>
+          </div>
+          <div class="account-analysis-panel">
+            <h4 class="account-sub-title">词汇练习记录</h4>
+            <div id="accountVocabList"></div>
+          </div>
+        </div>
+
+        <div class="row between account-sub-head" id="accountSecTimeline">
+          <h4 class="account-sub-title" style="margin:0;">完整学习时间线 <span class="small muted" id="accountTimelineCount"></span></h4>
+          <div class="small muted">包含听写、口语、绘本与词汇事件，按时间倒序</div>
+        </div>
+        <div id="accountTimelineList"></div>
+        <div id="accountTimelinePager" class="account-pager"></div>
+      </div>
+
+      <!-- AI 工具 MCP 接入 -->
+      <div class="card account-mcp-card" id="accountSecMcp">
+        <div class="row between account-mcp-head">
+          <div>
+            <h3 class="account-section-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.9 4.9l2.8 2.8"/><path d="M16.3 16.3l2.8 2.8"/><path d="M2 12h4"/><path d="M18 12h4"/><path d="M4.9 19.1l2.8-2.8"/><path d="M16.3 7.7l2.8-2.8"/><circle cx="12" cy="12" r="3"/></svg>
+AI 工具接入（MCP）
+            </h3>
+            <p class="sub" style="margin-bottom:0;">通过标准 MCP 端点把个人学习档案接入支持的 AI 客户端。只读访问、Bearer 令牌鉴权，仅能读取当前账号的数据。</p>
+          </div>
+          <button type="button" class="btn-primary btn-sm" onclick="copyAccountMcpConfig()">复制 MCP 配置</button>
+        </div>
+        <div class="account-mcp-grid">
+          <div><div class="small muted">端点 URL</div><code id="accountMcpEndpoint">/mcp</code></div>
+          <div><div class="small muted">鉴权方式</div><code>Authorization: Bearer &lt;登录令牌&gt;</code></div>
+          <div><div class="small muted">传输协议</div><code>Streamable HTTP · JSON-RPC 2.0</code></div>
+        </div>
+        <pre id="accountMcpSnippet" class="account-mcp-snippet"></pre>
+        <div class="small muted">可用工具：学习总览、完整学习档案、每日趋势、复习计划、能力维度分析（技能 / 周对比 / 薄弱音素 / 成就）、绘本搜索与详情、分级词汇搜索。共 8 个只读工具；复制的配置包含当前登录令牌，请勿分享给他人。</div>
+        <div class="status-msg" id="accountMcpStatus"></div>
+      </div>
+
+      <div class="account-grid" id="accountSecSettings">
+        <!-- 左栏：资料与偏好 -->
+        <div>
+          <div class="card">
+            <h3 class="account-section-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+              个人资料与偏好
+            </h3>
+            <p class="sub">这些设置保存在云端，换设备登录也会保留。</p>
+            <div class="form-row">
+              <label>昵称</label>
+              <input id="profileDisplayName" type="text" maxlength="40" placeholder="给自己起个名字" />
+            </div>
+            <div class="form-row">
+              <label>邮箱（可选）</label>
+              <input id="profileEmail" type="email" placeholder="you@example.com" />
+            </div>
+            <div class="row">
+              <div class="form-row" style="flex:1;">
+                <label>当前学习目标</label>
+                <select id="profileTargetLevel">
+                  <option value="A2">A2 基础</option>
+                  <option value="B1">B1 进阶</option>
+                  <option value="B2">B2 流利</option>
+                  <option value="C1">C1 高阶</option>
+                </select>
+              </div>
+              <div class="form-row" style="flex:1;">
+                <label>每日 XP 目标</label>
+                <input id="profileDailyGoal" type="number" min="10" max="500" step="10" />
+              </div>
+            </div>
+            <div class="form-row">
+              <label>头像颜色</label>
+              <div class="avatar-picker" id="avatarPicker"></div>
+            </div>
+            <button class="btn-primary" id="saveProfileBtn" onclick="saveProfile()">保存资料</button>
+            <div class="status-msg" id="profileSaveStatus"></div>
+          </div>
+        </div>
+
+        <!-- 右栏：安全 + 设置 -->
+        <div>
+          <div class="card">
+            <h3 class="account-section-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              账号安全 · 修改密码
+            </h3>
+            <p class="sub">修改密码后，其它设备的登录状态将失效，需要重新登录。</p>
+            <form onsubmit="event.preventDefault(); changePassword();">
+              <div class="form-row">
+                <label>当前密码</label>
+                <input id="pwdCurrent" type="password" autocomplete="current-password" placeholder="输入当前密码" />
+              </div>
+              <div class="form-row">
+                <label>新密码</label>
+                <input id="pwdNew" type="password" autocomplete="new-password" placeholder="至少 8 位" />
+              </div>
+              <div class="form-row">
+                <label>确认新密码</label>
+                <input id="pwdConfirm" type="password" autocomplete="new-password" placeholder="再次输入新密码" />
+              </div>
+              <button class="btn-primary" type="submit" id="changePwdBtn">更新密码</button>
+              <div class="status-msg" id="pwdStatus"></div>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3 class="account-section-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              我的端云设置
+            </h3>
+            <p class="sub">当前账号在云端保存的接口与同步配置。</p>
+            <div id="accountSettings"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB: CLIENT DOWNLOAD (客户端下载) ===================== -->
+  <section id="tab-download" class="tab-panel">
+    <div class="download-shell">
+      <div class="card download-head">
+        <div class="download-head-copy">
+          <span class="download-eyebrow">CLIENT DOWNLOAD · 客户端下载</span>
+          <h2>下载 LinguaPulse 客户端</h2>
+          <p class="sub">同一账号在手机、平板与 Windows 桌面端实时同步。选择对应平台下载安装包，安装后登录即可继续学习。</p>
+        </div>
+        <button type="button" id="downloadRefreshBtn" class="btn-outline btn-sm" onclick="loadDownloadPage(true)">
+          <svg class="lp-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3"/><path d="M20 20v-4h-4"/></svg>
+          刷新列表
+        </button>
+      </div>
+      <div id="downloadNotice" class="download-notice" role="status" aria-live="polite" hidden></div>
+      <div id="downloadGrid" class="download-grid" aria-live="polite">
+        <div class="skeleton download-skeleton"></div>
+        <div class="skeleton download-skeleton"></div>
+        <div class="skeleton download-skeleton"></div>
+      </div>
+      <div class="card download-help">
+        <h3>安装说明</h3>
+        <div class="download-help-grid">
+          <div>
+            <strong>Android 手机 / 平板</strong>
+            <p class="small muted">下载 APK 后允许浏览器安装未知来源应用；旧版测试签名包需先卸载再安装正式版。首次启动会按需准备离线语音模型。</p>
+          </div>
+          <div>
+            <strong>Windows 桌面端</strong>
+            <p class="small muted">解压或运行安装包后启动 LinguaPulse；如系统提示未知发布者，请核对页面显示的 SHA-256 校验值。</p>
+          </div>
+          <div>
+            <strong>账号与数据</strong>
+            <p class="small muted">所有客户端共用云端学习档案与评测记录；下载安装不会清除你已同步的课程与练习数据。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB: ADMIN (后台管理) ===================== -->
+  <section id="tab-admin" class="tab-panel">
+    <div class="admin-shell">
+      <div class="card admin-head">
+        <div class="row between">
+          <div>
+            <h2>管理后台</h2>
+            <p class="sub au-mb-0" id="adminSubtitle">用户管理、站点公告、登录日志、绘本内容校对、站点配置与系统审计的统一控制台。</p>
+          </div>
+          <div class="row au-gap-8">
+            <button class="btn-outline btn-sm" type="button" data-admin-action="refreshAdminSection"><svg class="lp-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3"/><path d="M20 20v-4h-4"/></svg> 刷新</button>
+          </div>
+        </div>
+      </div>
+      <div class="admin-layout">
+        <aside class="admin-sidebar" id="adminSidebar" aria-label="管理后台导航">
+          <div class="admin-sidebar-title">控制台导航</div>
+          <nav class="admin-nav" id="adminSectionTabs" role="tablist" aria-label="管理后台分区">
+            <div class="admin-nav-group" data-admin-group="overview">
+              <button type="button" class="admin-nav-group-title" data-admin-nav-group="overview" aria-expanded="true">
+                <span>工作台</span><span class="admin-nav-caret" aria-hidden="true">▾</span>
+              </button>
+              <div class="admin-nav-group-body">
+                <button type="button" id="adminTab-overview" role="tab" aria-controls="adminContent" aria-selected="false" tabindex="-1" class="admin-nav-item" data-admin-section="overview">系统概览</button>
+                <button type="button" id="adminTab-tracking" role="tab" aria-controls="adminContent" aria-selected="false" tabindex="-1" class="admin-nav-item" data-admin-section="tracking">数据追踪</button>
+              </div>
+            </div>
+            <div class="admin-nav-group" data-admin-group="people">
+              <button type="button" class="admin-nav-group-title" data-admin-nav-group="people" aria-expanded="true">
+                <span>用户与安全</span><span class="admin-nav-caret" aria-hidden="true">▾</span>
+              </button>
+              <div class="admin-nav-group-body">
+                <button type="button" id="adminTab-users" role="tab" aria-controls="adminContent" aria-selected="true" tabindex="0" class="admin-nav-item active" data-admin-section="users">用户管理</button>
+                <button type="button" id="adminTab-logs" role="tab" aria-controls="adminContent" aria-selected="false" tabindex="-1" class="admin-nav-item" data-admin-section="logs">登录与注册日志</button>
+              </div>
+            </div>
+            <div class="admin-nav-group" data-admin-group="content">
+              <button type="button" class="admin-nav-group-title" data-admin-nav-group="content" aria-expanded="true">
+                <span>内容与运营</span><span class="admin-nav-caret" aria-hidden="true">▾</span>
+              </button>
+              <div class="admin-nav-group-body">
+                <button type="button" id="adminTab-announcements" role="tab" aria-controls="adminContent" aria-selected="false" tabindex="-1" class="admin-nav-item" data-admin-section="announcements">站点公告</button>
+                <button type="button" id="adminTab-content" role="tab" aria-controls="adminContent" aria-selected="false" tabindex="-1" class="admin-nav-item" data-admin-section="content">内容校对</button>
+              </div>
+            </div>
+            <div class="admin-nav-group" data-admin-group="site">
+              <button type="button" class="admin-nav-group-title" data-admin-nav-group="site" aria-expanded="true">
+                <span>站点</span><span class="admin-nav-caret" aria-hidden="true">▾</span>
+              </button>
+              <div class="admin-nav-group-body">
+                <button type="button" id="adminTab-site" role="tab" aria-controls="adminContent" aria-selected="false" tabindex="-1" class="admin-nav-item" data-admin-section="site">站点配置</button>
+                <button type="button" id="adminTab-releases" role="tab" aria-controls="adminContent" aria-selected="false" tabindex="-1" class="admin-nav-item" data-admin-section="releases">客户端发布</button>
+              </div>
+            </div>
+            <div class="admin-nav-group" data-admin-group="system">
+              <button type="button" class="admin-nav-group-title" data-admin-nav-group="system" aria-expanded="true">
+                <span>系统</span><span class="admin-nav-caret" aria-hidden="true">▾</span>
+              </button>
+              <div class="admin-nav-group-body">
+                <button type="button" id="adminTab-speech" role="tab" aria-controls="adminContent" aria-selected="false" tabindex="-1" class="admin-nav-item" data-admin-section="speech">Azure 语音</button>
+                <button type="button" id="adminTab-system" role="tab" aria-controls="adminContent" aria-selected="false" tabindex="-1" class="admin-nav-item" data-admin-section="system">系统与审计</button>
+              </div>
+            </div>
+          </nav>
+        </aside>
+        <div class="admin-main">
+          <div id="adminContent" role="tabpanel" aria-live="polite" aria-busy="false" aria-labelledby="adminTab-users">
+            <div class="empty-state">加载中…</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 1: CURRICULUM ===================== -->
+  <section id="tab-curriculum" class="tab-panel">
+    <div class="path-hero">
+      <div class="path-hero-copy">
+        <span class="path-eyebrow">LEARNING PATH · 课程路径</span>
+        <h2>按 CEFR 四级递进的分级课程</h2>
+        <p class="sub">每句标注等级、话题与语流现象：先稳定掌握当前等级，再挑战上一阶。</p>
+      </div>
+      <div class="path-now" id="pathNow">
+        <span class="path-now-label">你的云端等级</span>
+        <strong id="pathNowLevel">—</strong>
+        <span class="path-now-note" id="pathNowNote">登录后按训练表现评定</span>
+      </div>
+    </div>
+
+    <div class="level-rail" id="levelRail" role="tablist" aria-label="按 CEFR 等级筛选课程"></div>
+    <p class="level-rail-note" id="levelRailNote">点击等级可筛选下方课程；再次点击恢复全部。</p>
+
+    <div class="path-layout">
+      <div class="card path-list-card">
+        <div class="seg" id="trackSeg" style="margin-bottom:12px;" role="group" aria-label="成人与考试赛道筛选">
+          <button class="active" data-track="" onclick="setLessonTrack('')">全部赛道</button>
+          <button data-track="daily_spoken" onclick="setLessonTrack('daily_spoken')">日常口语</button>
+          <button data-track="business" onclick="setLessonTrack('business')">商务对话</button>
+          <button data-track="toefl" onclick="setLessonTrack('toefl')">TOEFL</button>
+          <button data-track="gre" onclick="setLessonTrack('gre')">GRE</button>
+        </div>
+        <div class="path-toolbar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="lessonSearch" type="search" placeholder="搜索句子、释义或分类…" oninput="debounceSearch()" aria-label="搜索课程" />
+          </div>
+          <select id="catSelect" onchange="renderLessonList()" aria-label="分类筛选"><option value="">全部分类</option></select>
+        </div>
+        <div class="list-meta">
+          <span id="lessonCount" class="muted"></span>
+          <button class="btn-ghost btn-sm" id="clearFilterBtn" onclick="resetLessonFilters()" hidden>清除筛选</button>
+        </div>
+        <div id="lessonList" aria-live="polite">
+          <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+        </div>
+        <div id="lessonListEnd" class="list-end"></div>
+      </div>
+
+      <aside class="path-side">
+        <div class="card">
+          <h3>添加自定义练习句</h3>
+          <p class="sub">登录后保存到你的云端个人句库，与手机端同步；未登录时仅保留在当前会话。</p>
+          <div class="stack">
+            <div class="form-row">
+              <label for="customText">英文句子</label>
+              <textarea id="customText" rows="3" placeholder="例如：Practice makes perfect every single day."></textarea>
+            </div>
+            <div class="form-row">
+              <label for="customTrans">中文释义（可选）</label>
+              <input id="customTrans" type="text" placeholder="可留空，或填写你的理解" />
+            </div>
+            <div class="path-form-grid">
+              <div class="form-row">
+                <label for="customDiff">难度</label>
+                <select id="customDiff">
+                  <option value="A2">A2 · 基础生存</option>
+                  <option value="B1" selected>B1 · 独立表达</option>
+                  <option value="B2">B2 · 流利进阶</option>
+                  <option value="C1">C1 · 高级精准</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label for="customCat">分类</label>
+                <input id="customCat" type="text" value="自定义练习" placeholder="分类" />
+              </div>
+            </div>
+            <button class="btn-primary btn-block" id="addLessonBtn" onclick="addCustomLesson()">+ 添加到课程库</button>
+            <div id="customLessonStatus" class="status-msg"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>分级依据</h3>
+          <p class="sub">四个等级如何界定，内容如何定级。</p>
+          <div id="gradeBasisBox" class="basis-list"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 2: DICTATION ===================== -->
+  <section id="tab-dictation" class="tab-panel">
+    <div class="studio-flow" aria-label="输入输出闭环步骤">
+      <button type="button" class="flow-step is-done" onclick="speakCurrent()" title="先盲听 1-2 遍">
+        <span class="flow-num">1</span><span>盲听理解</span>
+      </button>
+      <span class="flow-sep" aria-hidden="true">→</span>
+      <span class="flow-step is-active" aria-current="step">
+        <span class="flow-num">2</span><span>精听拼写</span>
+      </span>
+      <span class="flow-sep" aria-hidden="true">→</span>
+      <button type="button" class="flow-step" onclick="switchTabByName('speaking')" title="进入口音跟读评测">
+        <span class="flow-num">3</span><span>跟读评测</span>
+      </button>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="row between" style="margin-bottom:10px;">
+          <h2 style="margin:0;">精听听写工作室</h2>
+          <div class="row">
+            <span class="live-stats" id="dicStats"><b>0</b> 词 · <b>0</b> WPM</span>
+            <div class="row au-gap-8">
+              <button class="btn-ghost btn-sm" id="storyBackDic" onclick="returnToStory()" style="display:none;"></button>
+              <button class="btn-outline btn-sm" onclick="nextLesson()">下一句 <svg class="lp-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3"/><path d="M20 20v-4h-4"/></svg></button>
+            </div>
+          </div>
+        </div>
+        <div class="studio-box">
+          <div class="row between" style="margin-bottom:6px;">
+            <span id="dicMeta" class="pill"></span>
+            <label class="toggle-dark" id="dicLoopLabel">
+              <input id="dicLoop" type="checkbox" onchange="this.parentElement.classList.toggle('on', this.checked)" /> 单句循环
+            </label>
+          </div>
+          <div id="dicTrans" class="studio-trans"></div>
+          <div id="dicIpa" class="ipa" style="display:none;"></div>
+          <div id="dicOrig" class="studio-sub" style="margin-top:4px; display:none;"></div>
+          <canvas id="dicWave" class="wave-canvas" aria-hidden="true"></canvas>
+          <div class="row between">
+            <div class="row">
+              <button class="btn-primary" id="playBtn" onclick="toggleSpeak()"><svg class="lp-ico" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg> 朗读</button>
+              <button class="btn-dark" id="slowPlayBtn" onclick="toggleSlowSpeak()" title="0.75x 慢速精听"><svg class="lp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> 0.75x</button>
+              <button class="btn-dark" id="stopBtn" onclick="stopSpeak()"><svg class="lp-ico" viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/></svg> 停止</button>
+              <button class="btn-dark" id="origBtn" onclick="toggleOrig()">原文</button>
+            </div>
+            <div class="speed-seg" id="dicSpeedSeg" role="group" aria-label="语速">
+              <button data-rate="0.5" onclick="setSpeed(0.5)">0.5x</button>
+              <button data-rate="0.75" onclick="setSpeed(0.75)">0.75x</button>
+              <button class="active" data-rate="1" onclick="setSpeed(1)">1.0x</button>
+              <button data-rate="1.25" onclick="setSpeed(1.25)">1.25x</button>
+              <button data-rate="1.5" onclick="setSpeed(1.5)">1.5x</button>
+            </div>
+          </div>
+        </div>
+
+        <textarea id="dicInput" rows="3" placeholder="输入你听到的英文句子…（Ctrl+Enter 提交）" oninput="onDicInput()" aria-label="听写输入"></textarea>
+        <div class="diff-wrap" id="dicLive" style="margin-top:8px;"></div>
+        <div class="row" style="margin-top:12px;">
+          <button class="btn-primary btn-lg" id="submitDicBtn" onclick="submitDictation()">提交校验 & 同步云端</button>
+          <button class="btn-outline" id="hintBtn" onclick="showDicHint()"><svg class="lp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.6c.6.5 1 1.3 1 2.1V17h6v-.3c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2Z"/></svg> 首字母提示</button>
+          <button class="btn-ghost" onclick="switchTabByName('speaking')">下一步：口音评测 →</button>
+        </div>
+        <div id="dicHint" class="status-msg"></div>
+        <div id="dicResult"></div>
+        <div class="shortcuts" style="margin-top:14px;">
+          <span><kbd>←</kbd> <kbd>→</kbd> 切换句子</span>
+          <span><kbd>Space</kbd> 播放 / 停止</span>
+          <span><kbd>Ctrl</kbd>+<kbd>Enter</kbd> 提交</span>
+          <span><kbd>H</kbd> 提示</span>
+          <span><kbd>O</kbd> 原文</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>连读 / 弱读语音锦囊</h2>
+        <p class="sub">听懂母语者语流的关键在于识别以下语音现象：</p>
+        <div id="dicCues"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 3: SPEAKING ===================== -->
+  <section id="tab-speaking" class="tab-panel">
+    <div class="studio-flow" aria-label="输入输出闭环步骤">
+      <button type="button" class="flow-step is-done" onclick="switchTabByName('dictation')">
+        <span class="flow-num">1</span><span>盲听理解</span>
+      </button>
+      <span class="flow-sep" aria-hidden="true">→</span>
+      <button type="button" class="flow-step is-done" onclick="switchTabByName('dictation')">
+        <span class="flow-num">2</span><span>精听拼写</span>
+      </button>
+      <span class="flow-sep" aria-hidden="true">→</span>
+      <span class="flow-step is-active" aria-current="step">
+        <span class="flow-num">3</span><span>跟读评测</span>
+      </span>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="row between" style="margin-bottom:10px;">
+          <h2 style="margin:0;">口音与音素评测工作室</h2>
+          <div class="row au-gap-8">
+            <button class="btn-ghost btn-sm" id="storyBackSpk" onclick="returnToStory()" style="display:none;"></button>
+            <button class="btn-outline btn-sm" onclick="nextLesson()">换一句 <svg class="lp-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3"/><path d="M20 20v-4h-4"/></svg></button>
+          </div>
+        </div>
+        <div class="studio-box">
+          <div class="row between" style="margin-bottom:8px;">
+            <span id="spkMeta" class="pill"></span>
+            <span class="live-stats" id="spkTimer" style="color:rgba(255,255,255,0.7)"></span>
+          </div>
+          <div id="spkText" class="studio-title"></div>
+          <div id="spkIpa" class="ipa"></div>
+          <div id="spkTrans" class="studio-sub"></div>
+          <canvas id="spkWave" class="wave-canvas" aria-hidden="true"></canvas>
+          <div class="level-bar"><div id="spkLevel"></div></div>
+          <div class="row" style="margin-top:12px;">
+            <button class="btn-dark" id="playModelBtn" onclick="speakCurrent()"><svg class="lp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 20 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg> 听示范朗读</button>
+            <button class="btn-primary btn-lg mic-btn" id="micBtn" onclick="toggleWebSpeech()"><svg class="lp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg> 开始跟读</button>
+          </div>
+        </div>
+
+        <label class="small" style="font-weight:700; color:var(--muted);">识别结果 / 手动输入朗读文本（无麦克风时可直接评测）：</label>
+        <textarea id="spkInput" rows="2" style="margin-top:6px;" placeholder="点击「开始跟读」或直接输入朗读文本…"></textarea>
+        <div class="row" style="margin-top:12px;">
+          <button class="btn-primary btn-lg" id="submitSpkBtn" onclick="submitSpeaking()">提交云端音素级评测</button>
+          <button class="btn-outline" id="simSpkBtn" onclick="simulateSpeaking()"><svg class="lp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> 模拟高分跟读</button>
+        </div>
+        <div id="spkStatus" class="status-msg"></div>
+      </div>
+
+      <div class="card">
+        <h2>评测诊断报告</h2>
+        <p class="sub">服务端词汇对齐与音素估算引擎实时生成；登录后自动计入 CEFR 档案。</p>
+        <div id="spkReport">
+          <div class="empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <div>提交评测后，此处将显示总分环、四维雷达、单词红绿灯与音素拆解。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 4: CLOUD PROFILE ===================== -->
+  <section id="tab-profile" class="tab-panel">
+    <div class="grid-2">
+      <div class="card">
+        <h2>云端账号与严谨 CEFR 水平档案</h2>
+        <p class="sub">账号与手机端互通；云端采用 14 天时间衰减、A2–C1 难度校准与样本置信度门控。</p>
+
+        <div id="profileBox" style="display:none;">
+          <div class="cefr-banner">
+            <div class="row" style="gap:14px;">
+              <div class="ring-wrap" id="profileRing"></div>
+              <div>
+                <div class="small muted" style="font-weight:700;">当前云端严谨评估</div>
+                <div class="cefr-badge" id="cefrLevelText">CEFR A2</div>
+                <div class="cefr-ladder" id="cefrLadder"></div>
+                <div class="small muted" id="confidenceText" style="margin-top:6px;">置信度 0%</div>
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <button class="btn-outline btn-sm" id="logoutBtn" onclick="logoutAccount()">退出登录</button>
+            </div>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-box"><div class="m-val" id="mCalibrated">0.0</div><div class="m-lbl">综合校准分</div></div>
+            <div class="metric-box"><div class="m-val" id="mListening">0.0</div><div class="m-lbl">听力输入分</div></div>
+            <div class="metric-box"><div class="m-val" id="mSpeaking">0.0</div><div class="m-lbl">口语输出分</div></div>
+          </div>
+
+          <div id="weakPhonemesBox" style="margin-bottom:12px;"></div>
+          <div id="diffBreakdownBox" style="margin-bottom:12px;"></div>
+          <div id="cloudProgressBox" style="margin-bottom:12px;"></div>
+          <div id="recommendationBox" class="callout tip"></div>
+          <button class="btn-amber" id="refreshBtn" onclick="fetchLevelAndHistory()"><svg class="lp-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3"/><path d="M20 20v-4h-4"/></svg> 刷新云端评估</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row between" style="margin-bottom:4px;">
+          <div>
+            <h2>训练历史与趋势</h2>
+            <p class="sub" style="margin-bottom:0;">最近 50 条跨端同步记录，取最近 20 条绘制趋势。</p>
+          </div>
+          <div class="seg-filter" id="histFilter">
+            <button class="active" data-mode="" onclick="setHistFilter('')">全部</button>
+            <button data-mode="dictation" onclick="setHistFilter('dictation')">听写</button>
+            <button data-mode="pronunciation" onclick="setHistFilter('pronunciation')">口语</button>
+          </div>
+        </div>
+        <div class="week-strip" id="weekStrip" aria-label="近 7 天训练足迹"></div>
+        <div class="spark-wrap" id="historySpark"></div>
+        <div class="row" id="historyStats" style="margin-bottom:6px;"></div>
+        <div class="history-list" id="historyList">
+          <div class="empty-state">登录后可查看完整云端训练历史。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== AUTH PAGE: 独立登录 / 注册页 (/login) ===================== -->
+  <section id="tab-login" class="tab-panel auth-page" aria-labelledby="authPageTitle">
+    <div class="auth-page-shell">
+      <a class="auth-page-home" href="/" data-home data-tab="overview" onclick="return handleTabLink(event, 'overview')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg>
+        <span>返回首页</span>
+      </a>
+      <div class="auth-page-card">
+        <div class="auth-page-brand">
+          <div class="brand-icon">LP</div>
+          <span id="authBrandName">LinguaPulse</span>
+        </div>
+        <h1 class="auth-page-title" id="authPageTitle">登录 LinguaPulse</h1>
+        <p class="auth-page-sub" id="authPageSub">登录后同步你的 CEFR 档案、训练历史与个人句库。</p>
+        <div class="auth-page-tabs" id="authPageTabs" role="tablist" aria-label="登录或注册">
+          <button type="button" class="auth-page-tab" id="authTabLogin" role="tab" aria-selected="true" aria-controls="authForm" onclick="setAuthMode('login')">登录</button>
+          <button type="button" class="auth-page-tab" id="authTabRegister" role="tab" aria-selected="false" aria-controls="authForm" onclick="setAuthMode('register')">注册</button>
+        </div>
+        <form class="auth-form" id="authForm" onsubmit="event.preventDefault(); submitAuthForm();" novalidate>
+          <div class="auth-field">
+            <label for="usernameInput">用户名</label>
+            <input id="usernameInput" type="text" placeholder="请输入用户名（至少 2 位）" autocomplete="username" minlength="2" maxlength="32" required />
+          </div>
+          <div class="auth-field">
+            <label for="passwordInput">密码</label>
+            <div class="auth-password-wrap">
+              <input id="passwordInput" type="password" placeholder="请输入密码（至少 8 位）" autocomplete="current-password" minlength="8" required />
+              <button type="button" class="auth-eye" id="authTogglePassword" onclick="toggleAuthPassword()" aria-label="显示密码" aria-pressed="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path class="auth-eye-open" d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+                  <circle class="auth-eye-open" cx="12" cy="12" r="3"/>
+                  <g class="auth-eye-off">
+                    <path d="M3 3l18 18"/>
+                    <path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.1 4.1"/>
+                    <path d="M6.6 6.6A17.3 17.3 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 4.2-.9"/>
+                    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>
+                  </g>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="auth-field" id="authConfirmField" hidden>
+            <label for="passwordConfirmInput">确认密码</label>
+            <input id="passwordConfirmInput" type="password" placeholder="请再次输入密码" autocomplete="new-password" minlength="8" />
+          </div>
+          <div id="authStatus" role="alert" aria-live="assertive"></div>
+          <button class="btn-primary auth-submit" type="submit" id="loginBtn">登录</button>
+          <button class="btn-primary auth-submit" type="button" id="registerBtn" onclick="registerAccount()" hidden>注册并登录</button>
+        </form>
+        <div class="auth-page-foot" id="authPageFoot">
+          <span id="authSwitchHint">还没有账号？</span>
+          <button type="button" class="auth-link" id="authSwitchBtn" onclick="toggleAuthMode()">立即注册</button>
+        </div>
+        <div class="auth-page-trust">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+          <span>账号与手机端互通 · 云端加密存储密码</span>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <div class="brand">
+        <div class="brand-icon">LP</div>
+        <span>LinguaPulse</span>
+      </div>
+      <p>输入精听 × 输出口音，端云同步的英语学习与严谨 CEFR 评估平台。</p>
+    </div>
+    <nav class="footer-links" aria-label="页脚快捷入口">
+      <a href="/daily" onclick="return handleTabLink(event, 'daily')">每日一练</a>
+      <a href="/curriculum" onclick="return handleTabLink(event, 'curriculum')">课程路径</a>
+      <a href="/vocabulary" onclick="return handleTabLink(event, 'vocabulary')">分级词汇</a>
+      <a href="/stories" onclick="return handleTabLink(event, 'stories')">分级绘本</a>
+      <a href="/dictation" onclick="return handleTabLink(event, 'dictation')">精听</a>
+      <a href="/speaking" onclick="return handleTabLink(event, 'speaking')">评测</a>
+      <a href="/download" onclick="return handleTabLink(event, 'download')">客户端下载</a>
+      <a href="/profile" onclick="return handleTabLink(event, 'profile')">档案</a>
+    </nav>
+    <div class="footer-meta">
+      <span>© 2026 LinguaPulse</span>
+      <span>·</span>
+      <span>云端唯一数据源 · 端云实时同步</span>
+      <span>·</span>
+      <span id="contentVersionMeta">内容库</span>
+    </div>
+  </div>
+</footer>
+
+<nav class="bottom-nav" id="bottomNav" aria-label="底部导航">
+  <a class="bottom-tab" data-tab="overview" href="/" onclick="return handleTabLink(event, 'overview')" aria-label="首页（学习总览）">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+    <span>首页</span>
+  </a>
+  <a class="bottom-tab" data-tab="curriculum" href="/curriculum" onclick="return handleTabLink(event, 'curriculum')" aria-label="课程路径">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+    <span>课程</span>
+  </a>
+  <a class="bottom-tab" data-tab="stories" href="/stories" onclick="return handleTabLink(event, 'stories')" aria-label="分级绘本">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a4 4 0 0 0-4 4 4 4 0 0 0-4-4z"/></svg>
+    <span>绘本</span>
+  </a>
+  <a class="bottom-tab" data-tab="dictation" href="/dictation" onclick="return handleTabLink(event, 'dictation')" aria-label="精听听写">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+    <span>精听</span>
+  </a>
+  <a class="bottom-tab" data-tab="account" href="/account" onclick="return handleTabLink(event, 'account')" aria-label="我的">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>
+    <span>我的</span>
+  </a>
+</nav>
+
+<div class="route-progress" id="routeProgress" aria-hidden="true"><span></span></div>
+<div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+<!-- ===================== 4-PAGE INITIALIZATION ONBOARDING ===================== -->
+<div class="onboard-backdrop" id="onboardingOverlay" role="dialog" aria-modal="true" aria-labelledby="onboardTitle" tabindex="-1" hidden>
+  <div class="onboard-modal">
+    <div class="onboard-top">
+      <div class="onboard-dots" id="onboardDots" aria-label="引导进度">
+        <span class="is-active"></span><span></span><span></span><span></span>
+      </div>
+      <button type="button" class="btn-ghost btn-sm" onclick="finishOnboarding(false)">跳过</button>
+    </div>
+    <div id="onboardBody" class="onboard-body"></div>
+    <div class="onboard-foot">
+      <button type="button" class="btn-outline" id="onboardPrevBtn" onclick="onboardStep(-1)">← 上一步</button>
+      <span class="small muted" id="onboardStepLabel">1 / 4</span>
+      <button type="button" class="btn-primary" id="onboardNextBtn" onclick="onboardStep(1)">下一步 →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== ADMIN: GENERIC MODAL (user detail / edit / reset) ===================== -->
+<div class="onboard-backdrop" id="adminModal" role="dialog" aria-modal="true" tabindex="-1" hidden data-admin-backdrop="close-modal">
+  <div class="onboard-modal admin-modal" id="adminModalBody"></div>
+</div>
+
+<!-- ===================== ADMIN: PICTURE-BOOK CONTENT EDITOR ===================== -->
+<div class="onboard-backdrop" id="storyEditOverlay" role="dialog" aria-modal="true" aria-labelledby="storyEditHeading" tabindex="-1" hidden>
+  <div class="onboard-modal story-edit-modal">
+    <div class="onboard-top">
+      <strong id="storyEditHeading"><svg class="lp-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> 绘本内容校对</strong>
+      <button type="button" class="btn-ghost btn-sm" onclick="closeStoryEditor()">关闭</button>
+    </div>
+    <div class="story-edit-body">
+      <div class="small muted" id="storyEditMeta"></div>
+
+      <h3 class="story-edit-title">当前页句子</h3>
+      <label class="story-edit-field" for="storyEditText">
+        <span>英文原文</span>
+        <textarea id="storyEditText" rows="3"></textarea>
+      </label>
+      <label class="story-edit-field" for="storyEditTranslation">
+        <span>中文翻译</span>
+        <textarea id="storyEditTranslation" rows="2"></textarea>
+      </label>
+      <label class="story-edit-field" for="storyEditImage">
+        <span>插图地址（/assets/... 或 http(s)://，留空则移除）</span>
+        <input id="storyEditImage" type="text" autocomplete="off" />
+      </label>
+      <div class="row" style="justify-content:flex-end; margin-top:8px;">
+        <button type="button" class="btn-primary btn-sm" id="storySentenceSaveBtn" onclick="saveStorySentenceEdit()">保存当前页</button>
+      </div>
+
+      <h3 class="story-edit-title">绘本信息</h3>
+      <div class="story-edit-grid">
+        <label class="story-edit-field" for="storyEditTitleInput">
+          <span>英文标题</span>
+          <input id="storyEditTitleInput" type="text" autocomplete="off" />
+        </label>
+        <label class="story-edit-field" for="storyEditTitleZh">
+          <span>中文标题</span>
+          <input id="storyEditTitleZh" type="text" autocomplete="off" />
+        </label>
+        <label class="story-edit-field" for="storyEditLevel">
+          <span>等级</span>
+          <select id="storyEditLevel">
+            <option value="A2">A2</option>
+            <option value="B1">B1</option>
+            <option value="B2">B2</option>
+            <option value="C1">C1</option>
+          </select>
+        </label>
+        <label class="story-edit-field" for="storyEditTopic">
+          <span>主题</span>
+          <input id="storyEditTopic" type="text" autocomplete="off" />
+        </label>
+        <label class="story-edit-field" for="storyEditCoverEmoji">
+          <span>封面 Emoji</span>
+          <input id="storyEditCoverEmoji" type="text" autocomplete="off" />
+        </label>
+        <label class="story-edit-field" for="storyEditCoverImage">
+          <span>封面图地址</span>
+          <input id="storyEditCoverImage" type="text" autocomplete="off" />
+        </label>
+        <label class="story-edit-field" for="storyEditSource">
+          <span>来源</span>
+          <input id="storyEditSource" type="text" autocomplete="off" />
+        </label>
+        <label class="story-edit-field" for="storyEditLicense">
+          <span>许可协议</span>
+          <input id="storyEditLicense" type="text" autocomplete="off" />
+        </label>
+      </div>
+      <label class="story-edit-field" for="storyEditSummary">
+        <span>摘要</span>
+        <textarea id="storyEditSummary" rows="2"></textarea>
+      </label>
+      <div class="row between" style="gap:10px; margin-top:8px;">
+        <span class="small muted" id="storyEditStatus" role="status"></span>
+        <button type="button" class="btn-primary btn-sm" id="storyInfoSaveBtn" onclick="saveStoryInfoEdit()">保存绘本信息</button>
+      </div>
+    </div>
+  </div>
+</div>

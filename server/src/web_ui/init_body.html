@@ -1,0 +1,246 @@
+<div class="init-shell">
+  <aside class="init-side">
+    <div class="init-brand">
+      <div class="init-logo" aria-hidden="true">L</div>
+      <div>
+        <strong>LinguaPulse</strong>
+        <small>首次安装初始化向导</small>
+      </div>
+    </div>
+    <ol class="init-steps" id="initSteps">
+      <li data-step="1">
+        <span class="init-step-dot">1</span>
+        <div><strong>数据库</strong><small>连接检查与库表设置</small></div>
+      </li>
+      <li data-step="2">
+        <span class="init-step-dot">2</span>
+        <div><strong>环境准备</strong><small>Edge TTS 验证与 Piper 部署</small></div>
+      </li>
+      <li data-step="3">
+        <span class="init-step-dot">3</span>
+        <div><strong>管理员创建</strong><small>站点首个管理员账号</small></div>
+      </li>
+      <li data-step="4">
+        <span class="init-step-dot">4</span>
+        <div><strong>站点设置</strong><small>名称、地址与朗读音色</small></div>
+      </li>
+      <li data-step="5">
+        <span class="init-step-dot">5</span>
+        <div><strong>初始化环境</strong><small>真实执行并查看进度日志</small></div>
+      </li>
+    </ol>
+    <div class="init-side-foot">
+      <span>完成后向导将自动锁定</span>
+      <span id="initPlatformHint"></span>
+    </div>
+  </aside>
+
+  <main class="init-main">
+    <header class="init-top">
+      <div class="init-kicker" id="initKicker">步骤 1 / 5</div>
+      <h1 id="initTitle">数据库</h1>
+      <p id="initSubtitle">配置站点使用的数据存储，并确认连接可用。</p>
+    </header>
+
+    <div id="initAlert" class="init-alert" role="alert" hidden></div>
+
+    <!-- Step 1: Database -->
+    <section class="init-panel" data-panel="1">
+      <div class="init-segmented" role="radiogroup" aria-label="存储类型">
+        <label class="init-seg">
+          <input type="radio" name="storageType" value="mysql" checked />
+          <span>MySQL（推荐用于云端部署）</span>
+        </label>
+        <label class="init-seg">
+          <input type="radio" name="storageType" value="json" />
+          <span>JSON 文件（轻量本地模式）</span>
+        </label>
+      </div>
+
+      <div class="init-grid" id="mysqlFields">
+        <label class="init-field">
+          <span>主机</span>
+          <input id="mysqlHost" type="text" autocomplete="off" placeholder="127.0.0.1" />
+        </label>
+        <label class="init-field init-field-sm">
+          <span>端口</span>
+          <input id="mysqlPort" type="number" min="1" max="65535" placeholder="3306" />
+        </label>
+        <label class="init-field">
+          <span>用户名</span>
+          <input id="mysqlUser" type="text" autocomplete="off" placeholder="root" />
+        </label>
+        <label class="init-field">
+          <span>密码</span>
+          <input id="mysqlPassword" type="password" autocomplete="new-password" placeholder="留空表示无密码" />
+        </label>
+        <label class="init-field">
+          <span>数据库名</span>
+          <input id="mysqlDatabase" type="text" autocomplete="off" placeholder="linguapulse" />
+        </label>
+        <label class="init-check init-grid-full">
+          <input id="mysqlCreateDatabase" type="checkbox" checked />
+          <span>数据库不存在时自动创建（账号需具备 CREATE DATABASE 权限）</span>
+        </label>
+      </div>
+
+      <div class="init-grid" id="jsonFields" hidden>
+        <label class="init-field init-grid-full">
+          <span>JSON 数据文件路径</span>
+          <input id="jsonDbPath" type="text" autocomplete="off" placeholder="data/db.json" />
+        </label>
+        <p class="init-hint init-grid-full">相对路径以 server 目录为基准，适合单机轻量部署。</p>
+      </div>
+
+      <div class="init-result" id="dbTestResult" hidden></div>
+    </section>
+
+    <!-- Step 2: Environment preparation -->
+    <section class="init-panel" data-panel="2" hidden>
+      <div class="init-callout">
+        <label class="init-check">
+          <input id="envInstallPiper" type="checkbox" checked />
+          <span>创建 Python 虚拟环境并部署 Piper 本地降级音色（可选，但推荐）</span>
+        </label>
+        <p class="init-hint">本页会真实验证内置 Edge TTS 可用；启用 Piper 时还会创建虚拟环境、升级 pip、安装 <code>piper-tts</code>、下载音色模型并执行一次本地语音合成验证。验证通过后，配置会立即写入服务器 <code>.env</code> 与数据库配置（<code>site_settings</code>）。</p>
+      </div>
+
+      <div id="envFields">
+        <div class="init-grid">
+          <label class="init-field">
+            <span>Python 可执行文件</span>
+            <input id="envPythonBin" type="text" autocomplete="off" placeholder="python3 / python" />
+          </label>
+          <label class="init-field">
+            <span>Piper 音色模型</span>
+            <input id="envVoiceModel" type="text" autocomplete="off" placeholder="en_US-lessac-medium" />
+          </label>
+          <label class="init-field">
+            <span>虚拟环境目录（venv）</span>
+            <input id="envVenvDir" type="text" autocomplete="off" placeholder="data/piper/venv" />
+          </label>
+          <label class="init-field">
+            <span>音色模型目录</span>
+            <input id="envVoicesDir" type="text" autocomplete="off" placeholder="data/piper/voices" />
+          </label>
+          <label class="init-field init-grid-full">
+            <span>Edge 音色 → Piper 模型映射（可选，逗号分隔）</span>
+            <input id="envVoiceMap" type="text" autocomplete="off" placeholder="en-US-AriaNeural=en_US-lessac-medium" />
+          </label>
+        </div>
+        <p class="init-hint init-grid-full">目录可使用相对路径（以 server 目录为基准，默认 <code>data/piper/...</code>），无需 root 权限；若填写绝对路径，请确保运行 Node 的用户对该目录有写权限。</p>
+
+        <div class="init-checks" id="envDetectResult">
+          <div class="init-check-card" data-env="edge"><strong>Edge TTS</strong><span>尚未检测</span></div>
+          <div class="init-check-card" data-env="python"><strong>Python</strong><span>尚未检测</span></div>
+          <div class="init-check-card" data-env="venv"><strong>Python 虚拟环境</strong><span>尚未检测</span></div>
+          <div class="init-check-card" data-env="piper"><strong>piper-tts</strong><span>尚未检测</span></div>
+          <div class="init-check-card" data-env="voice"><strong>音色模型</strong><span>尚未检测</span></div>
+        </div>
+
+        <div class="init-result" id="envPrepareResult" hidden></div>
+
+        <div class="init-logs" id="envPrepareLogs" hidden>
+          <div class="init-logs-head">
+            <span>环境部署与验证进度</span>
+            <span class="init-job-status" id="envPrepareStatus"></span>
+          </div>
+          <div class="init-log-body" id="envPrepareLogBody"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 3: Administrator -->
+    <section class="init-panel" data-panel="3" hidden>
+      <div class="init-grid">
+        <label class="init-field">
+          <span>管理员用户名</span>
+          <input id="adminUsername" type="text" autocomplete="off" placeholder="admin" />
+        </label>
+        <label class="init-field">
+          <span>显示名称</span>
+          <input id="adminDisplayName" type="text" autocomplete="off" placeholder="系统管理员" />
+        </label>
+        <label class="init-field">
+          <span>邮箱（可选）</span>
+          <input id="adminEmail" type="email" autocomplete="off" placeholder="admin@example.com" />
+        </label>
+        <div class="init-field"></div>
+        <label class="init-field">
+          <span>登录密码（至少 8 位）</span>
+          <input id="adminPassword" type="password" autocomplete="new-password" />
+        </label>
+        <label class="init-field">
+          <span>确认密码</span>
+          <input id="adminConfirmPassword" type="password" autocomplete="new-password" />
+        </label>
+      </div>
+      <p class="init-hint">该账号拥有站点管理权限，请使用强密码并妥善保管。</p>
+    </section>
+
+    <!-- Step 4: Site settings -->
+    <section class="init-panel" data-panel="4" hidden>
+      <div class="init-grid">
+        <label class="init-field">
+          <span>站点名称</span>
+          <input id="siteName" type="text" autocomplete="off" placeholder="LinguaPulse" />
+        </label>
+        <label class="init-field">
+          <span>站点公开地址</span>
+          <input id="sitePublicUrl" type="url" autocomplete="off" placeholder="https://english.docosop.com" />
+        </label>
+        <label class="init-field init-grid-full">
+          <span>站点描述</span>
+          <input id="siteDescription" type="text" autocomplete="off" />
+        </label>
+        <label class="init-field">
+          <span>默认朗读音色</span>
+          <select id="siteDefaultVoice">
+            <option value="en-US-AriaNeural">en-US-AriaNeural（美式女声）</option>
+            <option value="en-US-JennyNeural">en-US-JennyNeural（美式女声）</option>
+            <option value="en-US-GuyNeural">en-US-GuyNeural（美式男声）</option>
+            <option value="en-GB-SoniaNeural">en-GB-SoniaNeural（英式女声）</option>
+            <option value="en-GB-RyanNeural">en-GB-RyanNeural（英式男声）</option>
+          </select>
+        </label>
+        <label class="init-field">
+          <span>Edge TTS 代理密钥（可选）</span>
+          <div class="init-input-row">
+            <input id="siteProxyApiKey" type="text" autocomplete="off" placeholder="留空表示仅接受登录令牌" />
+            <button type="button" class="init-btn init-btn-ghost" id="generateProxyKey">随机生成</button>
+          </div>
+        </label>
+      </div>
+      <p class="init-hint">代理密钥会写入服务器 <code>.env</code>，App 请求云端朗读接口时可作为 <code>Authorization: Bearer</code> 令牌使用。</p>
+    </section>
+
+    <!-- Step 5: Initialize -->
+    <section class="init-panel" data-panel="5" hidden>
+      <div class="init-summary" id="initSummary"></div>
+      <div class="init-result" id="initResult" hidden></div>
+      <div class="init-logs" id="initLogs" hidden>
+        <div class="init-logs-head">
+          <span>初始化进度日志</span>
+          <span class="init-job-status" id="initJobStatus"></span>
+        </div>
+        <div class="init-log-body" id="initLogBody"></div>
+      </div>
+      <div class="init-success" id="initSuccess" hidden>
+        <strong>初始化完成</strong>
+        <p>安装向导已锁定，正在跳转站点首页…</p>
+        <a class="init-btn init-btn-primary" href="/">立即进入站点</a>
+      </div>
+    </section>
+
+    <footer class="init-actions">
+      <button type="button" class="init-btn init-btn-ghost" id="btnPrev" hidden>上一步</button>
+      <div class="init-actions-spacer"></div>
+      <button type="button" class="init-btn init-btn-secondary" id="btnTestDb">测试连接</button>
+      <button type="button" class="init-btn init-btn-secondary" id="btnDetectEnv" hidden>检测环境</button>
+      <button type="button" class="init-btn init-btn-secondary" id="btnPrepareEnv" hidden>创建并完成环境准备</button>
+      <button type="button" class="init-btn init-btn-primary" id="btnNext">下一步</button>
+      <button type="button" class="init-btn init-btn-primary" id="btnStartInit" hidden>开始初始化</button>
+      <a class="init-btn init-btn-primary" id="btnEnterSite" href="/" hidden>进入站点</a>
+    </footer>
+  </main>
+</div>

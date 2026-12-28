@@ -1,0 +1,74 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# Widget Preview related
+.widget_preview/
+
+# Local environment secrets
+.env
+server/.env
+
+# Node.js dependencies
+node_modules/
+**/node_modules/
+
+# Deployment bundle: regenerate with `python scripts/copy-to-up.py`
+# (contains server.rar / APKs / Windows build, over 1 GB)
+/Up/
+
+# Runtime state and local databases
+server/data/db.json
+server/data/init-state.json
+server/releases/
+
+# Regenerable ASR model binaries (fetch with
+# `node scripts/download_asr_model.js`; the manifest is tracked)
+server/assets/models/asr/moonshine-tiny-en-int8/
+
+# Local tooling caches
+.flutter-plugins-dependencies
+*.bak
+*.tmp

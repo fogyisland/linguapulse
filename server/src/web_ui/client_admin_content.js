@@ -1,0 +1,343 @@
+/* ==========================================================================
+   LinguaPulse Cloud Portal — admin console: content proofing & site settings
+   Picture-book list with reader shortcut, site identity/voice settings and
+   registration/maintenance runtime policy forms.
+   ========================================================================== */
+
+/* ---------- Admin: picture-book content ---------- */
+async function loadAdminContentSection() {
+  const box = $id('adminContent');
+  if (!box) return;
+  const st = adminState.content;
+  st.loading = true;
+  const requestId = ++st.requestId;
+  const controller = adminBeginRequest();
+  const signal = controller ? controller.signal : undefined;
+  adminSetContentBusy(true);
+  box.innerHTML = adminStatusHtml('加载内容库…');
+  try {
+    const params = new URLSearchParams({
+      q: st.q,
+      level: st.level,
+      limit: String(st.limit),
+      offset: String(st.offset),
+    });
+    const result = await Promise.all([
+      api('/api/admin/content/status', { signal }),
+      api('/api/admin/content/stories?' + params.toString(), { signal }),
+    ]);
+    if (requestId !== st.requestId) return;
+    st.status = result[0];
+    const data = result[1];
+    st.total = Number(data.total) || 0;
+    st.items = Array.isArray(data.items) ? data.items : [];
+    if (st.offset > 0 && st.items.length === 0 && st.total > 0) {
+      st.offset = Math.max(0, Math.floor((st.total - 1) / st.limit) * st.limit);
+      st.loading = false;
+      return loadAdminContentSection();
+    }
+    renderAdminContentSection();
+  } catch (err) {
+    if (err && err.isAborted) return;
+    if (requestId !== st.requestId) return;
+    box.innerHTML = adminErrorHtml('加载内容库失败', err);
+  } finally {
+    if (requestId === st.requestId) {
+      st.loading = false;
+      adminEndRequest(controller);
+    }
+  }
+}
+
+function adminContentCalloutHtml(status, editable) {
+  return editable
+    ? '<div class="callout tip"><strong>内容校对可用：</strong>点击下方任意绘本的「前往校对」在阅读器中打开，再点工具栏「校对」即可修改当前页句子或绘本信息；保存后立即写入 MySQL 并记录审计日志。</div>'
+    : '<div class="callout warn"><strong>当前内容库为只读种子：</strong>' +
+      esc(status.reason || 'JSON 存储模式下无法在线修改绘本，请切换到 MySQL 存储。') + '</div>';
+}
+
+function adminContentStatsHtml(status, summary, byLevel, editable) {
+  const storageLabel = status.storageType === 'mysql' ? 'MySQL' : 'JSON';
+  const seedText = status.seedInfo && status.seedInfo.contentVersion
+    ? ('种子 v' + status.seedInfo.contentVersion + (status.seedInfo.importedAt ? ' · 导入于 ' + adminFormatDateTime(status.seedInfo.importedAt) : ''))
+    : '未记录种子信息';
+  return '<div class="admin-stat-grid">' +
+    adminStatCard('绘本总数', summary.total ?? 0, 'A2 ' + (byLevel.A2 || 0) + ' · B1 ' + (byLevel.B1 || 0) +
+      ' · B2 ' + (byLevel.B2 || 0) + ' · C1 ' + (byLevel.C1 || 0)) +
+    adminStatCard('绘本句子总数', summary.sentences ?? 0) +
+    adminStatCard('内容库版本', 'v' + (status.contentVersion || '—'), seedText) +
+    adminStatCard('存储引擎', storageLabel, editable ? '可在线校对' : '只读模式') +
+  '</div>';
+}
+
+function adminContentToolbarHtml(st) {
+  return '<div class="admin-toolbar">' +
+    '<div class="search-box admin-search">' + ADMIN_SEARCH_ICON +
+      '<input id="adminContentSearch" type="search" placeholder="搜索绘本标题、中文名或摘要…" value="' + esc(st.q) + '" ' +
+      'data-admin-input="applyAdminContentFilters" data-admin-enter="applyAdminContentFilters" aria-label="搜索绘本" />' +
+    '</div>' +
+    '<select id="adminContentLevel" data-admin-change="applyAdminContentFilters" aria-label="按等级筛选">' +
+      adminOptions([['', '全部等级'], ['A2', 'A2'], ['B1', 'B1'], ['B2', 'B2'], ['C1', 'C1']], st.level) +
+    '</select>' +
+    '<button type="button" class="btn-primary btn-sm" data-admin-action="applyAdminContentFilters">筛选</button>' +
+    '<button type="button" class="btn-ghost btn-sm" data-admin-action="resetAdminContentFilters">重置</button>' +
+  '</div>';
+}
+
+function adminContentStoryCoverHtml(story) {
+  if (story.coverImage) {
+    return '<img class="admin-thumb" src="' + esc(story.coverImage) + '" loading="lazy" alt="" />';
+  }
+  return '<span class="admin-thumb admin-thumb-emoji">' + esc(story.coverEmoji || '📖') + '</span>';
+}
+
+function adminContentRowHtml(story, editable) {
+  return '<tr>' +
+    '<td><div class="admin-story-cell">' + adminContentStoryCoverHtml(story) +
+      '<div class="au-min0"><div class="admin-story-title">' + esc(story.title || '') + '</div>' +
+      '<div class="small muted">' + esc(story.titleZh || '') + '</div></div></div></td>' +
+    '<td><span class="badge diff-' + esc(story.level || 'A2') + '">' + esc(story.level || '') + '</span></td>' +
+    '<td><span class="tag">' + esc(story.topic || '') + '</span></td>' +
+    '<td class="small muted">' + (Number(story.sentenceCount) || 0) + ' 页 · ' + (Number(story.wordCount) || 0) + ' 词</td>' +
+    '<td class="small muted">' + esc(story.source || '') + '</td>' +
+    '<td><button type="button" class="btn-primary btn-sm" data-admin-action="openAdminStory" data-admin-arg="' + esc(story.id) + '">' +
+      (editable ? '前往校对' : '查看绘本') + '</button></td>' +
+  '</tr>';
+}
+
+function adminContentBodyHtml(st, editable) {
+  if (!st.items.length) return '<div class="empty-state">没有匹配的绘本。</div>';
+  const rows = st.items.map(function (story) {
+    return adminContentRowHtml(story, editable);
+  }).join('');
+  return '<div class="admin-table-wrap"><table class="admin-table">' +
+    '<thead><tr><th>绘本</th><th>等级</th><th>主题</th><th>篇幅</th><th>来源</th><th>操作</th></tr></thead>' +
+    '<tbody>' + rows + '</tbody>' +
+  '</table></div>' + adminPagerHtml(st, 'adminContentPage');
+}
+
+function renderAdminContentSection() {
+  const box = $id('adminContent');
+  if (!box) return;
+  const st = adminState.content;
+  const status = st.status || {};
+  const summary = status.summary || {};
+  const byLevel = summary.byLevel || {};
+  const editable = Boolean(status.editable);
+  box.innerHTML = '<div class="card admin-panel">' +
+    adminContentStatsHtml(status, summary, byLevel, editable) +
+    adminContentCalloutHtml(status, editable) +
+    adminContentToolbarHtml(st) +
+    '<div class="small muted au-count">共 ' + st.total + ' 篇匹配绘本' +
+      (st.q || st.level ? ' · 已应用筛选条件' : '') + '</div>' +
+    adminContentBodyHtml(st, editable) + '</div>';
+}
+
+function applyAdminContentFilters() {
+  const st = adminState.content;
+  const search = $id('adminContentSearch');
+  const level = $id('adminContentLevel');
+  st.q = search ? search.value.trim() : '';
+  st.level = level ? level.value : '';
+  st.offset = 0;
+  syncAdminUrl();
+  loadAdminContentSection();
+}
+
+function resetAdminContentFilters() {
+  const st = adminState.content;
+  st.q = '';
+  st.level = '';
+  st.offset = 0;
+  syncAdminUrl();
+  loadAdminContentSection();
+}
+
+function adminContentPage(dir) {
+  const st = adminState.content;
+  const next = st.offset + dir * st.limit;
+  if (next < 0) return;
+  if (dir > 0 && next >= st.total) return;
+  st.offset = next;
+  syncAdminUrl();
+  loadAdminContentSection();
+}
+
+function openAdminStory(storyId) {
+  const editable = Boolean(adminState.content.status && adminState.content.status.editable);
+  switchTab('stories');
+  openStory(storyId);
+  if (editable) {
+    toast('已打开绘本，点击阅读工具栏「校对」开始修改', 'info');
+  }
+}
+
+/* ---------- Admin: site configuration ---------- */
+async function loadAdminSiteSection() {
+  const box = $id('adminContent');
+  if (!box) return;
+  const st = adminState.site;
+  if (st.loading) return;
+  st.loading = true;
+  const controller = adminBeginRequest();
+  adminSetContentBusy(true);
+  box.innerHTML = adminStatusHtml('加载站点配置…');
+  try {
+    const data = await api('/api/admin/site', { signal: controller ? controller.signal : undefined });
+    st.info = data.site || {};
+    st.policy = data.policy || {};
+    st.storageType = data.storageType || 'json';
+    st.updatedAt = data.updatedAt || null;
+    renderAdminSiteSection();
+  } catch (err) {
+    if (err && err.isAborted) return;
+    box.innerHTML = adminErrorHtml('加载站点配置失败', err);
+  } finally {
+    st.loading = false;
+    adminEndRequest(controller);
+  }
+}
+
+function adminSiteIdentityPanelHtml(st, site) {
+  return '<div class="card admin-panel">' +
+    '<h3 class="admin-panel-title">站点身份与音色设置</h3>' +
+    '<p class="small muted au-note">这里的名称、描述与音色配置会同步到门户页眉/标题、公开站点信息接口以及初始化状态文件。音色请填写 Edge TTS 名称（如 en-US-AriaNeural / en-US-GuyNeural）；单句朗读用于词汇、绘本与听写跟读，对话英语用于日常口语与商务对话课程。浏览器会按说话人名称匹配本机音色，匹配不到时使用系统英文音色。</p>' +
+    '<form class="admin-form" data-admin-submit="saveAdminSite">' +
+      '<div class="admin-form-grid">' +
+        '<label class="form-row" for="adminSiteName"><span>站点名称</span>' +
+          '<input id="adminSiteName" type="text" maxlength="80" value="' + esc(site.name || '') + '" required /></label>' +
+        '<label class="form-row" for="adminSiteUrl"><span>站点公开地址（http/https，可留空）</span>' +
+          '<input id="adminSiteUrl" type="url" maxlength="200" placeholder="https://example.com" value="' + esc(site.publicUrl || '') + '" /></label>' +
+        '<label class="form-row" for="adminSiteVoice"><span>默认朗读音色（兜底）</span>' +
+          '<input id="adminSiteVoice" type="text" maxlength="80" placeholder="en-US-AriaNeural" value="' + esc(site.defaultVoice || '') + '" required /></label>' +
+        '<label class="form-row" for="adminSiteReadingVoice"><span>单句朗读音色（可留空）</span>' +
+          '<input id="adminSiteReadingVoice" type="text" maxlength="80" placeholder="留空则使用默认朗读音色" value="' + esc(site.readingVoice || '') + '" /></label>' +
+        '<label class="form-row" for="adminSiteDialogueVoice"><span>对话英语音色（可留空）</span>' +
+          '<input id="adminSiteDialogueVoice" type="text" maxlength="80" placeholder="留空则使用默认朗读音色" value="' + esc(site.dialogueVoice || '') + '" /></label>' +
+      '</div>' +
+      '<label class="form-row" for="adminSiteDesc"><span>站点描述（最多 300 字）</span>' +
+        '<textarea id="adminSiteDesc" rows="3" maxlength="300">' + esc(site.description || '') + '</textarea></label>' +
+      '<div class="admin-kv-grid">' +
+        '<div class="admin-kv"><div class="k">存储引擎</div><div class="v">' + esc(st.storageType === 'mysql' ? 'MySQL' : 'JSON') + '</div></div>' +
+        '<div class="admin-kv"><div class="k">最近更新</div><div class="v">' + esc(adminFormatDateTime(st.updatedAt)) + '</div></div>' +
+        '<div class="admin-kv"><div class="k">初始化状态</div><div class="v">' + (site.initialized ? '已完成' : '未完成') + '</div></div>' +
+      '</div>' +
+      '<div class="row au-end au-mt-10">' +
+        '<button type="submit" class="btn-primary btn-sm" id="adminSiteSaveBtn">保存站点配置</button>' +
+      '</div>' +
+    '</form>' +
+  '</div>';
+}
+
+function adminSitePolicyPanelHtml(st, policy, allowRegistration, maintenanceMode) {
+  return '<div class="card admin-panel" id="adminPolicyPanel">' +
+    '<h3 class="admin-panel-title">站点运行策略</h3>' +
+    '<p class="small muted au-note">关闭注册后新用户无法通过注册接口创建账号（返回 403），已有账号登录不受影响；开启维护模式后所有门户页面顶部会展示维护公告横幅，已登录用户仍可正常使用。策略保存后立即同步到公开站点信息接口。</p>' +
+    '<form class="admin-form" data-admin-submit="saveAdminPolicy">' +
+      '<div class="admin-form-grid">' +
+        '<label class="row admin-policy-toggle" for="adminPolicyAllowRegistration">' +
+          '<input id="adminPolicyAllowRegistration" type="checkbox"' + (allowRegistration ? ' checked' : '') + ' />' +
+          '<span>开放新用户注册</span></label>' +
+        '<label class="row admin-policy-toggle" for="adminPolicyMaintenanceMode">' +
+          '<input id="adminPolicyMaintenanceMode" type="checkbox"' + (maintenanceMode ? ' checked' : '') + ' />' +
+          '<span>开启维护模式（门户显示维护横幅）</span></label>' +
+      '</div>' +
+      '<label class="form-row" for="adminPolicyMaintenanceMessage"><span>维护公告内容（最多 200 字，留空则使用默认维护文案）</span>' +
+        '<input id="adminPolicyMaintenanceMessage" type="text" maxlength="200" placeholder="例如：系统将于今晚 23:00 进行升级维护，预计 30 分钟。" value="' + esc(policy.maintenanceMessage || '') + '" /></label>' +
+      '<div class="admin-kv-grid">' +
+        '<div class="admin-kv"><div class="k">注册状态</div><div class="v">' + (allowRegistration ? '开放注册' : '已关闭注册') + '</div></div>' +
+        '<div class="admin-kv"><div class="k">服务状态</div><div class="v">' + (maintenanceMode ? '维护模式' : '正常服务') + '</div></div>' +
+        '<div class="admin-kv"><div class="k">最近更新</div><div class="v">' + esc(adminFormatDateTime(st.updatedAt)) + '</div></div>' +
+      '</div>' +
+      '<div class="row au-end au-mt-10">' +
+        '<button type="submit" class="btn-primary btn-sm" id="adminPolicySaveBtn">保存运行策略</button>' +
+      '</div>' +
+    '</form>' +
+  '</div>';
+}
+
+function renderAdminSiteSection() {
+  const box = $id('adminContent');
+  if (!box) return;
+  const st = adminState.site;
+  const site = st.info || {};
+  const policy = st.policy || {};
+  const allowRegistration = policy.allowRegistration !== false;
+  const maintenanceMode = Boolean(policy.maintenanceMode);
+  box.innerHTML = adminSiteIdentityPanelHtml(st, site) +
+    adminSitePolicyPanelHtml(st, policy, allowRegistration, maintenanceMode);
+}
+
+async function saveAdminSite() {
+  const name = ($id('adminSiteName').value || '').trim();
+  const publicUrl = ($id('adminSiteUrl').value || '').trim();
+  const description = ($id('adminSiteDesc').value || '').trim();
+  const defaultVoice = ($id('adminSiteVoice').value || '').trim();
+  const readingVoice = ($id('adminSiteReadingVoice').value || '').trim();
+  const dialogueVoice = ($id('adminSiteDialogueVoice').value || '').trim();
+  if (!name) { toast('站点名称不能为空', 'warn'); return; }
+  if (publicUrl && !/^https?:\/\//i.test(publicUrl)) {
+    toast('站点地址必须以 http:// 或 https:// 开头', 'warn');
+    return;
+  }
+  if (!defaultVoice) { toast('默认朗读音色不能为空', 'warn'); return; }
+  if (!/^[A-Za-z0-9._-]+$/.test(defaultVoice)) {
+    toast('默认朗读音色仅允许字母、数字、点、下划线与连字符', 'warn');
+    return;
+  }
+  if (readingVoice && !/^[A-Za-z0-9._-]+$/.test(readingVoice)) {
+    toast('单句朗读音色仅允许字母、数字、点、下划线与连字符', 'warn');
+    return;
+  }
+  if (dialogueVoice && !/^[A-Za-z0-9._-]+$/.test(dialogueVoice)) {
+    toast('对话英语音色仅允许字母、数字、点、下划线与连字符', 'warn');
+    return;
+  }
+  const btn = $id('adminSiteSaveBtn');
+  setLoading(btn, true);
+  try {
+    const data = await api('/api/admin/site', {
+      method: 'PUT',
+      body: {
+        site: { name, publicUrl, description, defaultVoice, readingVoice, dialogueVoice },
+      },
+    });
+    adminState.site.info = data.site || adminState.site.info;
+    adminState.site.policy = data.policy || adminState.site.policy;
+    adminState.site.updatedAt = new Date().toISOString();
+    toast('站点配置已保存', 'ok');
+    await loadPublicSiteInfo();
+    renderAdminSiteSection();
+  } catch (err) {
+    toast('保存失败：' + err.message, 'err');
+  } finally {
+    setLoading(btn, false);
+  }
+}
+
+async function saveAdminPolicy() {
+  const allowRegistration = Boolean($id('adminPolicyAllowRegistration').checked);
+  const maintenanceMode = Boolean($id('adminPolicyMaintenanceMode').checked);
+  const maintenanceMessage = ($id('adminPolicyMaintenanceMessage').value || '').trim();
+  if (maintenanceMessage.length > 200) {
+    toast('维护公告最多 200 个字符', 'warn');
+    return;
+  }
+  const btn = $id('adminPolicySaveBtn');
+  setLoading(btn, true);
+  try {
+    const data = await api('/api/admin/site', {
+      method: 'PUT',
+      body: { policy: { allowRegistration, maintenanceMode, maintenanceMessage } },
+    });
+    adminState.site.policy = data.policy || adminState.site.policy;
+    if (data.site) adminState.site.info = data.site;
+    adminState.site.updatedAt = new Date().toISOString();
+    toast('站点运行策略已保存', 'ok');
+    await loadPublicSiteInfo();
+    renderAdminSiteSection();
+  } catch (err) {
+    toast('保存运行策略失败：' + err.message, 'err');
+    setLoading(btn, false);
+  }
+}

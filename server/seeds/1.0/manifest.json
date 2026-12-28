@@ -1,0 +1,36 @@
+{
+  "version": "1.0",
+  "releaseDate": "2026-12-25",
+  "counts": {
+    "curriculumLessons": 42,
+    "vocabulary": 128,
+    "stories": 604,
+    "storySentences": 7282,
+    "storyTopics": 16
+  },
+  "vocabularyByLevel": {
+    "A2": 26,
+    "B1": 26,
+    "B2": 35,
+    "C1": 41
+  },
+  "storiesByLevel": {
+    "A2": 471,
+    "B1": 88,
+    "B2": 37,
+    "C1": 8
+  },
+  "hashes": {
+    "curriculum": "573f2e3ec5059204373145c9c3736f6abb67f6098359248bf7d1a3a0985471a4",
+    "vocabulary": "9dc4fbfc25697e543abbb3e9c97a2d0be30de27bcbd6f2ad7496c927c119aec9",
+    "levels": "c5fddb42c4f20ad015c0b311593ec3e4fef52e041b487fc8cac42cbb22bdd6e7",
+    "stories": "18f428803d345d2661ed1ae0ecaa990a22adc4d756bcb9235e10ccdf993f55d3",
+    "content": "6addd393662acbb332d0dea2978f9b847eb5b3d6db5995a0f69e84d3f8450c9c"
+  },
+  "files": {
+    "stories": "stories.json",
+    "curriculum": "curriculum.json",
+    "vocabulary": "vocabulary.json",
+    "levels": "levels.json"
+  }
+}
