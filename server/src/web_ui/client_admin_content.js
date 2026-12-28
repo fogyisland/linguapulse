@@ -188,7 +188,7 @@ async function loadAdminSiteSection() {
     st.policy = data.policy || {};
     st.donation = data.donation || st.donation || {};
     st.donationQr = data.donationQr || st.donationQr || { available: false, url: '', bytes: 0 };
-    st.donationLimits = data.donationLimits || st.donationLimits || { maxQrBytes: 1048576 };
+    st.donationLimits = data.donationLimits || st.donationLimits || { maxQrBytes: 10485760, targetQrBytes: 1048576 };
     st.about = data.about || st.about || { projects: [], projectsText: '' };
     st.storageType = data.storageType || 'json';
     st.updatedAt = data.updatedAt || null;
@@ -264,13 +264,15 @@ function adminDonationPanelHtml(st, donation, donationQr, about) {
   const info = donation || {};
   const qr = donationQr || {};
   const projectsText = (about && about.projectsText) || '';
-  const limitKb = Math.floor((Number(st.donationLimits && st.donationLimits.maxQrBytes) || 1048576) / 1024);
+  const limits = st.donationLimits || {};
+  const limitMb = Math.max(1, Math.round((Number(limits.maxQrBytes) || 10485760) / (1024 * 1024)));
+  const targetKb = Math.max(1, Math.round((Number(limits.targetQrBytes) || 1048576) / 1024));
   const preview = qr.available && qr.url
     ? '<img class="admin-donation-preview" src="' + esc(qr.url) + '" alt="当前收款码" />'
     : '<div class="admin-donation-preview is-empty">未配置收款码</div>';
   return '<div class="card admin-panel">' +
     '<h3 class="admin-panel-title">关于页与捐赠设置</h3>' +
-    '<p class="small muted au-note">门户「关于项目」页面展示项目构造方式、作者与联系方式；这里的开关与文案决定是否向访客展示微信收款码。收款码图片保存在服务端 assets/donation 目录（单张不超过 ' + limitKb + ' KB，仅支持 PNG / JPEG / WebP），上传后立即生效。</p>' +
+    '<p class="small muted au-note">门户「关于项目」页面展示项目构造方式、作者与联系方式；这里的开关与文案决定是否向访客展示微信收款码。收款码图片保存在服务端 assets/donation 目录（单张不超过 ' + limitMb + ' MB，仅支持 PNG / JPEG / WebP）；上传前浏览器会自动压缩到约 ' + targetKb + ' KB 以内，避免占用带宽，上传后立即生效。</p>' +
     '<form class="admin-form" data-admin-submit="saveAdminDonation">' +
       '<div class="admin-form-grid">' +
         '<label class="row admin-policy-toggle" for="adminDonationEnabled">' +
@@ -368,15 +370,88 @@ async function saveAdminDonation() {
   }
 }
 
+/** Decodes a picked image file into a drawable source. */
+function adminLoadImageSource(file) {
+  if (typeof createImageBitmap === 'function') {
+    return createImageBitmap(file);
+  }
+  return new Promise(function (resolve, reject) {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = function () {
+      URL.revokeObjectURL(url);
+      resolve(image);
+    };
+    image.onerror = function () {
+      URL.revokeObjectURL(url);
+      reject(new Error('图片解码失败，请换一张图片'));
+    };
+    image.src = url;
+  });
+}
+
+/** Renders the source into a canvas and exports it as a blob. */
+function adminRenderCanvas(source, width, height, type, quality) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(source, 0, 0, width, height);
+  return new Promise(function (resolve) {
+    canvas.toBlob(function (blob) {
+      resolve(blob);
+    }, type, quality);
+  });
+}
+
+/**
+ * Downscales the picked donation image to roughly [targetBytes].
+ *
+ * Large phone photos are several megabytes; the QR code is displayed at
+ * 168 px, so the original pixels are wasted bandwidth. PNG is preferred
+ * (lossless, best for QR codes); when it stays too large the image falls back
+ * to JPEG and keeps shrinking until it fits.
+ */
+async function adminCompressDonationImage(file, targetBytes) {
+  const source = await adminLoadImageSource(file);
+  const originalWidth = source.width || source.naturalWidth || 1;
+  const originalHeight = source.height || source.naturalHeight || 1;
+  const maxSide = 1400;
+  let width = originalWidth;
+  let height = originalHeight;
+  if (Math.max(width, height) > maxSide) {
+    const ratio = maxSide / Math.max(width, height);
+    width = Math.max(1, Math.round(width * ratio));
+    height = Math.max(1, Math.round(height * ratio));
+  }
+  let type = 'image/png';
+  let blob = await adminRenderCanvas(source, width, height, type);
+  if (!blob || blob.size > targetBytes) {
+    type = 'image/jpeg';
+    blob = await adminRenderCanvas(source, width, height, type, 0.9);
+  }
+  while (blob && blob.size > targetBytes && Math.max(width, height) > 320) {
+    width = Math.max(1, Math.round(width * 0.8));
+    height = Math.max(1, Math.round(height * 0.8));
+    blob = await adminRenderCanvas(source, width, height, type, 0.9);
+  }
+  if (source.close) source.close();
+  if (!blob) throw new Error('图片压缩失败，请换一张图片');
+  return { blob: blob, width: width, height: height, type: type };
+}
+
 /** Uploads the WeChat donation QR code with progress feedback. */
 async function uploadAdminDonationQr() {
   const fileEl = $id('adminDonationQrFile');
   const file = fileEl && fileEl.files && fileEl.files[0] ? fileEl.files[0] : null;
   if (!file) { toast('请先选择收款码图片', 'warn'); return; }
-  const limit = Number(adminState.site.donationLimits && adminState.site.donationLimits.maxQrBytes) || 1048576;
+  const limit = Number(adminState.site.donationLimits && adminState.site.donationLimits.maxQrBytes) || 10485760;
+  const target = Number(adminState.site.donationLimits && adminState.site.donationLimits.targetQrBytes) || 1048576;
   if (file.size <= 0) { toast('收款码文件不能为空', 'warn'); return; }
   if (file.size > limit) {
-    toast('收款码不能超过 ' + Math.floor(limit / 1024) + ' KB', 'warn');
+    toast('收款码不能超过 ' + Math.floor(limit / (1024 * 1024)) + ' MB', 'warn');
     return;
   }
   const btn = $id('adminDonationQrUploadBtn');
@@ -386,9 +461,15 @@ async function uploadAdminDonationQr() {
   setLoading(btn, true);
   if (progress) progress.hidden = false;
   if (bar) bar.style.width = '0%';
-  if (status) status.textContent = '正在上传收款码…';
+  if (status) status.textContent = '正在压缩图片…';
   try {
-    const data = await adminUploadDonationQrFile(file, function (percent) {
+    const compressed = await adminCompressDonationImage(file, target);
+    if (status) {
+      status.textContent = '已压缩至 ' + Math.max(1, Math.round(compressed.blob.size / 1024)) +
+        ' KB（' + compressed.width + '×' + compressed.height + '），正在上传…';
+    }
+    if (bar) bar.style.width = '5%';
+    const data = await adminUploadDonationQrFile(compressed.blob, function (percent) {
       if (bar) bar.style.width = percent + '%';
       if (status) status.textContent = '正在上传… ' + percent + '%';
     });

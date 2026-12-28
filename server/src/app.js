@@ -57,6 +57,7 @@ import {
   wordListCatalog,
 } from './word_lists.js';
 import {
+  DONATION_QR_TARGET_BYTES,
   MAX_DONATION_QR_BYTES,
   aboutView,
   deleteDonationQr,
@@ -1056,7 +1057,10 @@ export function createApp(initialStore, options = {}) {
               policy: await resolveSitePolicy(store),
               donation,
               donationQr: donationQrStatus(donation),
-              donationLimits: { maxQrBytes: MAX_DONATION_QR_BYTES },
+              donationLimits: {
+                maxQrBytes: MAX_DONATION_QR_BYTES,
+                targetQrBytes: DONATION_QR_TARGET_BYTES,
+              },
               about: {
                 projects: readAboutSettings(settings).projects,
                 projectsText: formatAboutProjects(readAboutSettings(settings).projects),
@@ -1198,7 +1202,10 @@ export function createApp(initialStore, options = {}) {
             return sendJson(res, 200, {
               donation,
               qr: donationQrStatus(donation),
-              limits: { maxQrBytes: MAX_DONATION_QR_BYTES },
+              limits: {
+                maxQrBytes: MAX_DONATION_QR_BYTES,
+                targetQrBytes: DONATION_QR_TARGET_BYTES,
+              },
               storageType: store.storageType || 'json',
             });
           }
@@ -3388,6 +3395,10 @@ function readJsonBody(req) {
 /**
  * Reads a raw request body (binary upload) with a hard size cap.
  *
+ * When the cap is exceeded the request is *not* destroyed: the remaining
+ * bytes are discarded so the client can still finish its upload and read the
+ * 413 response instead of seeing a connection reset.
+ *
  * @param {import('node:http').IncomingMessage} req
  * @param {number} maxBytes
  * @returns {Promise<Buffer>}
@@ -3403,8 +3414,7 @@ function readRawBody(req, maxBytes) {
       size += chunk.length;
       if (size > limit) {
         settled = true;
-        reject(Object.assign(new Error(`文件超过 ${Math.floor(limit / 1024)} KB 上限`), { statusCode: 413 }));
-        req.destroy();
+        reject(Object.assign(new Error(`文件超过 ${Math.floor(limit / (1024 * 1024))} MB 上限`), { statusCode: 413 }));
         return;
       }
       chunks.push(chunk);

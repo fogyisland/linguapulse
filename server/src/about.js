@@ -17,7 +17,16 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export const MAX_DONATION_QR_BYTES = 1024 * 1024;
+export const MAX_DONATION_QR_BYTES = 10 * 1024 * 1024;
+
+/**
+ * Target size the admin console compresses to before uploading.
+ *
+ * The upload endpoint accepts up to [MAX_DONATION_QR_BYTES]; the browser
+ * downscales the picked image to at most this size so the published QR code
+ * stays light while still being crisp on high-DPI screens.
+ */
+export const DONATION_QR_TARGET_BYTES = 1024 * 1024;
 
 /** QR image formats accepted for the donation code. */
 const QR_FORMATS = Object.freeze([
@@ -276,7 +285,10 @@ export function saveDonationQr(buffer, env = process.env) {
     return { ok: false, error: '收款码文件为空' };
   }
   if (buffer.length > MAX_DONATION_QR_BYTES) {
-    return { ok: false, error: `收款码图片不能超过 ${Math.floor(MAX_DONATION_QR_BYTES / 1024)} KB` };
+    return {
+      ok: false,
+      error: `收款码图片不能超过 ${Math.floor(MAX_DONATION_QR_BYTES / (1024 * 1024))} MB`,
+    };
   }
   const format = detectQrFormat(buffer);
   if (!format) {

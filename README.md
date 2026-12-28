@@ -280,7 +280,7 @@ cd server && npm start
 | GET | `/api/wordlists/:id/entries/:word` | 单个词条详情（音标、词性释义、常用搭配、例句） |
 | GET | `/api/about` | 「关于项目」公开数据：项目构造方式、作者与联系方式、捐赠区块 |
 | GET / PUT | `/api/admin/donation` | 关于页捐赠配置（开关/微信号/说明/收款码地址）（需管理员） |
-| POST / DELETE | `/api/admin/donation/qr` | 上传 / 移除微信收款码图片（原始二进制，≤1 MB，仅 PNG/JPEG/WebP，需管理员） |
+| POST / DELETE | `/api/admin/donation/qr` | 上传 / 移除微信收款码图片（原始二进制，≤10 MB，仅 PNG/JPEG/WebP，需管理员） |
 | GET / PUT | `/api/admin/about` | 关于页「作者其他作品」列表（每行 `名称 | 链接 | 说明`，最多 8 条，需管理员） |
 | POST | `/api/learning/events` | 上报学习行为事件（绘本阅读/读完/词汇练习，需登录，幂等） |
 | GET | `/api/users/me/records` | 个人详细学习档案：内容聚合、趋势、技能维度、成就、建议与时间线 |
@@ -323,7 +323,7 @@ cd server && npm start
 ## 关于项目页与微信捐赠（2026-12-28）
 
 - **新增「关于」菜单与页面 `/about`**：顶部导航、用户下拉菜单与页脚都提供入口（公开，无需登录）。页面由 `GET /api/about` 驱动，内容分七块：**项目简介**（名称、定位、版本、源码仓库）、**设计原则**（云端唯一权威 / 零成本优先 / 离线可用 / 质量门禁）、**项目构造方式**（Flutter 多端客户端 + Node 云端服务 + Web 门户 + 内容与数据四层架构、上下行数据流、目录与关键模块表、技术栈）、**质量门禁**（flutter analyze / flutter test / npm test / MySQL 套件 / 门户冒烟）、**作者与联系**（作者 `fogyisland`、邮箱 `10853913@qq.com`、GitHub 仓库与站点链接）、**第三方与许可**（词表 BSD-3-Clause、sherpa-onnx/Moonshine MIT、ECDICT MIT、Edge-TTS/Piper 等）、**支持项目**（微信二维码 + 说明）。
-- **微信捐赠**：`siteSettings.donation` 保存 `enabled`（是否展示入口）、`wechatId`、`note`、`qrUrl` 与 `qrUpdatedAt`（JSON 与 MySQL 共用同一契约）。管理员在「管理后台 → 站点配置 → 关于页与捐赠设置」中开关入口、填写微信号与说明、用 XHR 上传收款码（带进度条，支持 PNG / JPEG / WebP，单张 ≤ 1 MB，按魔数校验格式），也可一键移除。收款码图片存放在 `server/assets/donation/`（可用 `DONATION_DIR` 覆盖），通过 `GET /assets/donation/wechat-qr.<ext>` 对外提供，浏览器永远看不到磁盘路径。
+- **微信捐赠**：`siteSettings.donation` 保存 `enabled`（是否展示入口）、`wechatId`、`note`、`qrUrl` 与 `qrUpdatedAt`（JSON 与 MySQL 共用同一契约）。管理员在「管理后台 → 站点配置 → 关于页与捐赠设置」中开关入口、填写微信号与说明、用 XHR 上传收款码（带进度条，支持 PNG / JPEG / WebP，单张 ≤ **10 MB**，按魔数校验格式），也可一键移除。**上传前浏览器会自动压缩**：图片经 Canvas 缩放到最长边 ≤1400 px，优先 PNG，必要时降级 JPEG 并逐步缩小，直到 ≤ **1 MB**（实测 19.7 MB 原图 → 917 KB）。收款码图片存放在 `server/assets/donation/`（可用 `DONATION_DIR` 覆盖），通过 `GET /assets/donation/wechat-qr.<ext>` 对外提供，浏览器永远看不到磁盘路径。超出 10 MB 时服务端返回 **413**（并丢弃剩余请求体，客户端可正常读到错误提示而不是连接重置）。
 - **安全与容错**：没有收款码时关于页显示「当前未开放捐助通道」，不会渲染空图；上传失败（非图片、超限）返回 400 且**保留原有收款码**；删除收款码后自动隐藏捐赠入口。配置写入 `siteSettings.donation` 时只记录字段名与 `updated`/`cleared` 状态，审计动作为 `donation.update` / `donation.qr_upload` / `donation.qr_remove`，不记录图片内容。
 - **首屏路由修复（重要）**：此前 `styles.css` 用硬编码路由白名单决定首屏可见面板，新增的 `wordlists` 路由未登记，导致**词表页服务端首屏渲染为空**。现已改为通用机制：服务端在 `renderLandingHtml()` 给目标面板加 `is-route` 标记，客户端 `applyTabView()` 同步该标记，CSS 只需 `html[data-route] .tab-panel.is-route { display: block; }`；`smoke_webpage.mjs` 增加 13 条路由的首屏断言，以后新增工作区不会再漏登记。
 - **作者其他作品**：默认收录 **BoomingRouter**（自研 Rust 代理客户端，Windows 桌面 / 路由器 / Android 三形态）；管理员可在「站点配置 → 关于页与捐赠设置 → 作者其他作品」按 `名称 | https://链接 | 说明` 逐行维护（最多 8 条），保存后写入 `siteSettings.about.projects`，门户与客户端关于页同步展示；格式非法的行会被 400 拒绝且保留原列表，审计动作 `about.update`。

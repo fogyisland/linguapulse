@@ -601,6 +601,17 @@
 - **线上服务器仍为旧版本**：`https://english.docsop.com/api/speech/models` 与 `/api/about` 均返回 **401**（旧构建里这些路由不在公开位置），本地新代码返回 200。**必须把最新 `Up/server` 部署到生产机**，域名修正与词表/关于页/捐赠等新接口才会在线上生效。
 - **门禁与产物**：`flutter analyze` **No issues found**；`flutter test` **68/68**（新增云端地址覆盖用例）；`server npm test` **55/55**；三端重建：手机 APK `Up/android/lingua_pulse-android-phone.apk` **143,857,459 字节** SHA-256 `90A5DABBC19BC0D01612CB255B0A2401E4770E1B3DDF0179B3FF3138C4ECB54F`；平板 APK `Up/android pad/lingua_pulse-android-pad.apk` **143,857,459 字节** SHA-256 `8A3B5DAC112489737AEFEA25CB5385573591992079EEEE1BFB5CE5A3D168F950`；`Up/windows/` 21 文件 / **54,381,241 字节**。
 - **同步（2026-12-28 10:21:29–10:23:44，`scripts/copy-to-up.py`，耗时 136.6s）**：门禁全过（20 个 JS `node --check`、CSS 1719 块平衡、smoke/nav、`npm test` **55/55**、MySQL **5/5**）；`Up/server` **3840 文件 / 364,545,957 字节**，`Up/server.rar` **4184 条目 / 309,114,852 字节**，SHA-256 `5a4c671aa7ad4ebbe62f1fd609319cac203cccc96740043fe6495eca5527dc8c`，45 个关键文件归档内哈希校验通过。
+
+### 6.21 收款码上传上限放宽到 10 MB + 浏览器端自动压缩到 1 MB（2026-12-28）
+
+- **需求**（用户原话：「图片这个有点小 <1m 太小了，改成 10M，然后自己压缩成 1M」）：收款码上限从 1 MB 放宽到 10 MB，同时由系统自动把图片压缩到约 1 MB 再发布。
+- **服务端**：`about.js` 的 `MAX_DONATION_QR_BYTES` 1 MB → **10 MB**，新增 `DONATION_QR_TARGET_BYTES = 1 MB`（目标体积）；`GET /api/admin/donation` 与 `GET /api/admin/site` 的 `limits` 改为 `{ maxQrBytes: 10485760, targetQrBytes: 1048576 }`；超限提示文案改为 MB。
+- **浏览器端压缩**（`client_admin_content.js` 新增 `adminLoadImageSource` / `adminRenderCanvas` / `adminCompressDonationImage`）：用 Canvas 把图片缩放到**最长边 ≤1400 px**，优先导出 PNG；仍超 1 MB 时降级 JPEG（q=0.9，白底）并按 0.8 系数逐步缩小直到 ≤1 MB；压缩完成后以压缩产物上传，进度条先显示「正在压缩图片…」再显示压缩后体积与尺寸。**不引入服务端图像库**（`sharp` 只是 devDependency，生产 `npm ci --omit=dev` 不装，运行时依赖不可用），压缩全部在浏览器完成。
+- **413 不再断连**：原 `readRawBody` 超限时 `req.destroy()`，客户端收到 ECONNRESET 而读不到错误；改为**丢弃剩余请求体并正常返回 413**（`readRawBody` 只 reject 不 destroy，路由回 413），超限用户能看到明确提示。
+- **测试**：`cloud.test.js` about 用例更新限额断言（10 MB / 目标 1 MB），新增「2 MB 图片被接受（200）」与「11 MB 图片返回 413」两例；`npm test` **55/55**。
+- **浏览器实测**（Playwright + Chromium，直接调用页面内的 `adminCompressDonationImage`）：3000×2000 真随机噪声 PNG **19.69 MB → 917.1 KB（1400×933，JPEG）**，≤1 MB ✅，页面无 JS 错误。
+- **门禁**：`node --check` 通过；`npm test` **55/55**；smoke/nav 通过。
+- **同步（2026-12-28 10:46:08–10:48:30，`scripts/copy-to-up.py`，耗时 142.4s）**：门禁全过（20 个 JS `node --check`、CSS 块平衡、smoke/nav、`npm test` **55/55**、MySQL **5/5**）；`Up/server` **3840 文件 / 364,551,200 字节**，`Up/server.rar` **4184 条目 / 309,116,310 字节**，SHA-256 `18443be03b40f800112fcb2d75579fdadb4e50e47985ca97c1ce03df0928cd65`，45 个关键文件归档内哈希校验通过。8787 服务已重启（PID 40212）。
 - **同步（2026-12-28 09:21:47–09:23:37，`scripts/copy-to-up.py`，耗时 142.0s）**：门禁全过（19 个 JS `node --check`、CSS 块平衡、smoke/nav、`npm test` **55/55**、MySQL **5/5**、`flutter analyze` **No issues found**、`flutter test` **63/63**）；`Up/server` **3840 文件 / 364,536,623 字节**，`Up/server.rar` **4184 条目 / 309,112,827 字节**（平铺布局），SHA-256 `27682f91bdf2d8242bdd666ef156a88d96e35eb5666a38465ea6aa11fb40e57b`，**45 个关键文件**归档内哈希校验通过（新增 `src/about.js`、`src/web_ui/client_about.js`、`assets/donation/README.txt`）；`server/assets/donation/README.txt` 随包发布，管理员可直接按说明放置收款码。
 
 ### 6.19 关于页嵌入本地各终端 + 作者其他作品（2026-12-28）

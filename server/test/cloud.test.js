@@ -4401,7 +4401,8 @@ test('about page: public project metadata plus admin donation settings and QR up
     assert.equal(emptyDonation.status, 200);
     assert.equal(emptyDonation.body.donation.enabled, true);
     assert.equal(emptyDonation.body.qr.available, false);
-    assert.equal(emptyDonation.body.limits.maxQrBytes, 1048576);
+    assert.equal(emptyDonation.body.limits.maxQrBytes, 10 * 1024 * 1024);
+    assert.equal(emptyDonation.body.limits.targetQrBytes, 1024 * 1024);
 
     // 3. The administrator can edit the donation copy.
     const saved = await reqJson('PUT', '/api/admin/donation', {
@@ -4444,6 +4445,29 @@ test('about page: public project metadata plus admin donation settings and QR up
     assert.equal(badUpload.status, 400);
     const afterBad = await reqJson('GET', '/api/admin/donation', undefined, adminHeaders);
     assert.equal(afterBad.body.qr.available, true, 'the previous QR code survives a rejected upload');
+
+    // 5b. A photo-sized payload (2 MB) is accepted; the browser compresses it
+    // to ~1 MB before uploading, the endpoint itself allows up to 10 MB.
+    const largeBytes = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.alloc(2 * 1024 * 1024, 3),
+    ]);
+    const largeUpload = await fetch(`${baseUrl}/api/admin/donation/qr`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', Authorization: adminHeaders.Authorization },
+      body: largeBytes,
+    });
+    assert.equal(largeUpload.status, 200);
+    const oversized = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.alloc(11 * 1024 * 1024, 5),
+    ]);
+    const tooLarge = await fetch(`${baseUrl}/api/admin/donation/qr`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', Authorization: adminHeaders.Authorization },
+      body: oversized,
+    });
+    assert.equal(tooLarge.status, 413, 'uploads above 10 MB are rejected');
 
     // 6. Removing the QR code hides the donation block again.
     const removed = await reqJson('DELETE', '/api/admin/donation/qr', undefined, adminHeaders);
