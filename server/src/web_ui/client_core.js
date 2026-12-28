@@ -1136,6 +1136,68 @@ async function addCustomLesson() {
   }
 }
 
+/**
+ * Splits a pasted English paragraph into clean sentence drills (inspired by
+ * DictaLearn) and imports up to 20 sentences into the active curriculum.
+ */
+function splitEnglishSentences(raw) {
+  return String(raw || '')
+    .replace(/\r?\n+/g, ' ')
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 3 && /[a-zA-Z]/.test(s))
+    .slice(0, 20);
+}
+
+async function importBatchLessons() {
+  const raw = ($id('batchText')?.value || '').trim();
+  const sentences = splitEnglishSentences(raw);
+  const difficulty = $id('batchDiff')?.value || 'B1';
+  const category = ($id('batchCat')?.value || '').trim() || '短文切分';
+  const btn = $id('batchImportBtn');
+  if (!sentences.length) {
+    setStatus('请粘贴包含至少 1 句英文的短文', true, 'batchImportStatus');
+    return;
+  }
+  setLoading(btn, true);
+  try {
+    const startIdx = state.lessons.length;
+    if (!state.token) {
+      sentences.forEach((text, i) => {
+        state.lessons.push({
+          id: 'guest_batch_' + Date.now() + '_' + i,
+          text,
+          translation: '短文切分练习句',
+          ipa: '',
+          difficulty,
+          category,
+          cues: [],
+        });
+      });
+      $id('batchText').value = '';
+      renderLessonList();
+      openLesson(startIdx, 'dictation');
+      setStatus('已切分并导入 ' + sentences.length + ' 句到当前会话', false, 'batchImportStatus');
+    } else {
+      for (const text of sentences) {
+        await api('/api/lessons', {
+          method: 'POST',
+          body: { text, translation: '', difficulty, category },
+        });
+      }
+      $id('batchText').value = '';
+      setStatus('已切分并同步 ' + sentences.length + ' 句到云端课程库！', false, 'batchImportStatus');
+      toast('成功导入 ' + sentences.length + ' 条练习句', 'ok');
+      await loadLessons();
+      openLesson(Math.min(startIdx, Math.max(0, state.lessons.length - 1)), 'dictation');
+    }
+  } catch (err) {
+    setStatus(err.message, true, 'batchImportStatus');
+  } finally {
+    setLoading(btn, false);
+  }
+}
+
 async function uploadAttempt(att) {
   try {
     const data = await api('/api/sync/upload', { method: 'POST', body: { attempts: [att] } });

@@ -984,6 +984,34 @@ AI 工具接入（MCP）
         </div>
 
         <div class="card">
+          <h3>批量导入短文（自动切句）</h3>
+          <p class="sub">粘贴英文短文或文章片段，系统按句号/问号/感叹号自动切分为多条练习句。</p>
+          <div class="stack">
+            <div class="form-row">
+              <label for="batchText">英文短文</label>
+              <textarea id="batchText" rows="4" placeholder="Paste a short English paragraph here. Every sentence becomes a drill item!"></textarea>
+            </div>
+            <div class="path-form-grid">
+              <div class="form-row">
+                <label for="batchDiff">统一难度</label>
+                <select id="batchDiff">
+                  <option value="A2">A2 · 基础生存</option>
+                  <option value="B1" selected>B1 · 独立表达</option>
+                  <option value="B2">B2 · 流利进阶</option>
+                  <option value="C1">C1 · 高级精准</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label for="batchCat">分类</label>
+                <input id="batchCat" type="text" value="短文切分" placeholder="分类" />
+              </div>
+            </div>
+            <button class="btn-outline btn-block" id="batchImportBtn" onclick="importBatchLessons()">自动切句并批量导入</button>
+            <div id="batchImportStatus" class="status-msg"></div>
+          </div>
+        </div>
+
+        <div class="card">
           <h3>分级依据</h3>
           <p class="sub">四个等级如何界定，内容如何定级。</p>
           <div id="gradeBasisBox" class="basis-list"></div>
@@ -1052,8 +1080,10 @@ AI 工具接入（MCP）
         <div class="row" style="margin-top:12px;">
           <button class="btn-primary btn-lg" id="submitDicBtn" onclick="submitDictation()">提交校验 & 同步云端</button>
           <button class="btn-outline" id="hintBtn" onclick="showDicHint()"><svg class="lp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.6c.6.5 1 1.3 1 2.1V17h6v-.3c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2Z"/></svg> 首字母提示</button>
+          <button class="btn-outline" id="scrambleBtn" onclick="toggleDicScramble()">拼句词块</button>
           <button class="btn-ghost" onclick="switchTabByName('speaking')">下一步：口音评测 →</button>
         </div>
+        <div id="dicScrambleBox" class="scramble-box" hidden></div>
         <div id="dicHint" class="status-msg"></div>
         <div id="dicResult"></div>
         <div class="shortcuts" style="margin-top:14px;">
@@ -1065,10 +1095,20 @@ AI 工具接入（MCP）
         </div>
       </div>
 
-      <div class="card">
-        <h2>连读 / 弱读语音锦囊</h2>
-        <p class="sub">听懂母语者语流的关键在于识别以下语音现象：</p>
-        <div id="dicCues"></div>
+      <div class="stack">
+        <div class="card">
+          <h2>连读 / 弱读语音锦囊</h2>
+          <p class="sub">听懂母语者语流的关键在于识别以下语音现象：</p>
+          <div id="dicCues"></div>
+        </div>
+        <div class="card">
+          <div class="row between" style="margin-bottom:6px;">
+            <h2 style="margin:0;">听写错词生词本</h2>
+            <span class="small muted" id="dicWordbookCount"></span>
+          </div>
+          <p class="sub">听写中拼错或漏听的单词会自动沉淀到这里，支持点击朗读或标为已掌握。</p>
+          <div id="dicWordbookBox" class="wordbook-list"></div>
+        </div>
       </div>
     </div>
   </section>

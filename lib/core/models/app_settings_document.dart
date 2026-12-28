@@ -1,3 +1,4 @@
+import '../services/spaced_repetition.dart';
 import 'cloud_provider_config.dart';
 
 /// Serializable document mirroring the user's device configuration between
@@ -11,6 +12,9 @@ class AppSettingsDocument {
     this.activeProvider,
     this.providerConfigs = const {},
     this.edgeTtsConfig,
+    this.reviewCards,
+    this.totalReviews,
+    this.newBestCount,
     this.updatedAt = '',
   });
 
@@ -18,6 +22,9 @@ class AppSettingsDocument {
   final CloudProviderType? activeProvider;
   final Map<CloudProviderType, CloudProviderConfig> providerConfigs;
   final EdgeTtsConfig? edgeTtsConfig;
+  final Map<String, ReviewCard>? reviewCards;
+  final int? totalReviews;
+  final int? newBestCount;
 
   /// Last-write-wins timestamp shared with the cloud.
   final String updatedAt;
@@ -30,6 +37,15 @@ class AppSettingsDocument {
             entry.key.id: _providerToJson(entry.value),
         },
         if (edgeTtsConfig != null) 'edgeTts': _edgeTtsToJson(edgeTtsConfig!),
+        if (reviewCards != null)
+          'reviewState': {
+            'cards': {
+              for (final entry in reviewCards!.entries)
+                entry.key: entry.value.toJson(),
+            },
+            if (totalReviews != null) 'totalReviews': totalReviews,
+            if (newBestCount != null) 'newBestCount': newBestCount,
+          },
         if (updatedAt.isNotEmpty) 'updatedAt': updatedAt,
       };
 
@@ -80,17 +96,46 @@ class AppSettingsDocument {
       );
     }
 
+    Map<String, ReviewCard>? reviewCards;
+    int? totalReviews;
+    int? newBestCount;
+    final rawReview = raw['reviewState'];
+    if (rawReview is Map) {
+      final rMap = Map<String, dynamic>.from(rawReview);
+      final parsedCards = <String, ReviewCard>{};
+      final rawCards = rMap['cards'];
+      if (rawCards is Map) {
+        for (final entry in rawCards.entries) {
+          if (entry.value is Map) {
+            final card = ReviewCard.fromJson(
+              Map<String, dynamic>.from(entry.value as Map),
+            );
+            if (card.sentenceId.isNotEmpty) {
+              parsedCards[card.sentenceId] = card;
+            }
+          }
+        }
+      }
+      reviewCards = parsedCards;
+      totalReviews = (rMap['totalReviews'] as num?)?.toInt();
+      newBestCount = (rMap['newBestCount'] as num?)?.toInt();
+    }
+
     final doc = AppSettingsDocument(
       routingMode: routingMode,
       activeProvider: activeProvider,
       providerConfigs: parsedProviders,
       edgeTtsConfig: edgeTts,
+      reviewCards: reviewCards,
+      totalReviews: totalReviews,
+      newBestCount: newBestCount,
       updatedAt: _asString(raw['updatedAt']) ?? '',
     );
     if (doc.routingMode == null &&
         doc.activeProvider == null &&
         doc.providerConfigs.isEmpty &&
-        doc.edgeTtsConfig == null) {
+        doc.edgeTtsConfig == null &&
+        doc.reviewCards == null) {
       return null;
     }
     return doc;

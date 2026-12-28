@@ -9,15 +9,14 @@ export function assessSpeakingTranscript({
 }) {
   const targetWords = tokenize(referenceText);
   const spokenWords = tokenize(spokenText);
+  const aligned = alignWordSequences(targetWords, spokenWords);
 
   const words = [];
   const weakPhonemes = [];
   let scoreSum = 0;
   let matched = 0;
 
-  for (let i = 0; i < targetWords.length; i++) {
-    const target = targetWords[i];
-    const spoken = i < spokenWords.length ? spokenWords[i] : '';
+  for (const { target, spoken } of aligned) {
     const sim = similarity(target, spoken);
     const wordScore = Math.round(clamp(sim * 100, 0, 100) * 10) / 10;
     if (wordScore >= 75) matched++;
@@ -125,6 +124,54 @@ function levenshtein(s, t) {
   return dp[m][n];
 }
 
+/**
+ * Word-level Needleman-Wunsch alignment so an omitted or inserted word does
+ * not shift and penalize every subsequent word in the sentence.
+ */
+function alignWordSequences(targetWords, spokenWords) {
+  const m = targetWords.length;
+  const n = spokenWords.length;
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  const gapPenalty = 0.65;
+
+  for (let i = 1; i <= m; i++) dp[i][0] = i * gapPenalty;
+  for (let j = 1; j <= n; j++) dp[0][j] = j * gapPenalty;
+
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const subCost = 1 - similarity(targetWords[i - 1], spokenWords[j - 1]);
+      dp[i][j] = Math.min(
+        dp[i - 1][j - 1] + subCost,
+        dp[i - 1][j] + gapPenalty,
+        dp[i][j - 1] + gapPenalty,
+      );
+    }
+  }
+
+  const pairs = [];
+  let i = m;
+  let j = n;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0) {
+      const subCost = 1 - similarity(targetWords[i - 1], spokenWords[j - 1]);
+      if (Math.abs(dp[i][j] - (dp[i - 1][j - 1] + subCost)) < 1e-9) {
+        pairs.push({ target: targetWords[i - 1], spoken: spokenWords[j - 1] });
+        i--;
+        j--;
+        continue;
+      }
+    }
+    if (i > 0 && Math.abs(dp[i][j] - (dp[i - 1][j] + gapPenalty)) < 1e-9) {
+      pairs.push({ target: targetWords[i - 1], spoken: '' });
+      i--;
+    } else {
+      // Extra spoken word (insertion): skip without penalizing later targets.
+      j--;
+    }
+  }
+  return pairs.reverse();
+}
+
 function estimatePhonemes(word, wordScore) {
   const pairs = [
     ['th', '/θ/'],
@@ -140,11 +187,6 @@ function estimatePhonemes(word, wordScore) {
     if (cursor.includes(digraph)) {
       found.push({ symbol: ipa, accuracyScore: wordScore });
       cursor = cursor.replace(digraph, '');
-    }
-  }
-  if (found.length === 0) {
-    for (const ch of word.slice(0, 3)) {
-      found.push({ symbol: `/${ch}/`, accuracyScore: wordScore });
     }
   }
   return found;

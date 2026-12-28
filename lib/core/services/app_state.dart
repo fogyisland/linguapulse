@@ -156,6 +156,15 @@ class AppState extends ChangeNotifier {
     final next = Sm2Scheduler.review(existing, quality, today);
     _reviewCards = {..._reviewCards, sentenceId: next};
     _totalReviews += 1;
+    unawaited(
+      _configRepo
+          .saveReviewState(_reviewCards, _totalReviews, _newBestCount)
+          .catchError((_) {}),
+    );
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    _settingsUpdatedAt = nowIso;
+    unawaited(_configRepo.saveSettingsUpdatedAt(nowIso).catchError((_) {}));
+    _scheduleSettingsPush();
   }
 
   /// Today's curated practice pack, downloaded only on explicit user action.
@@ -313,6 +322,10 @@ class AppState extends ChangeNotifier {
     _cloudLevel = await _configRepo.loadCachedCloudLevel();
     _pendingAttempts = await _configRepo.loadPendingAttempts();
     _progress = await _configRepo.loadUserProgress();
+    final reviewState = await _configRepo.loadReviewState();
+    _reviewCards = reviewState.cards;
+    _totalReviews = reviewState.totalReviews;
+    _newBestCount = reviewState.newBestCount;
     _customLessons = await _configRepo.loadCustomLessons();
     _dailyPractice = await _configRepo.loadDailyPractice();
     _refreshLessonCache();
@@ -806,6 +819,9 @@ class AppState extends ChangeNotifier {
         _configs,
       ),
       edgeTtsConfig: _edgeTtsConfig,
+      reviewCards: _reviewCards,
+      totalReviews: _totalReviews,
+      newBestCount: _newBestCount,
       updatedAt: _settingsUpdatedAt.isEmpty ? _settingsEpoch : _settingsUpdatedAt,
     );
     return document.toJson();
@@ -851,6 +867,35 @@ class AppState extends ChangeNotifier {
         _edgeTtsConfig = incoming;
         await _configRepo.saveEdgeTtsConfig(_edgeTtsConfig);
         hasConfigChanged = true;
+      }
+    }
+    if (doc.reviewCards != null) {
+      final merged = Map<String, ReviewCard>.from(_reviewCards);
+      var reviewChanged = false;
+      for (final entry in doc.reviewCards!.entries) {
+        final local = merged[entry.key];
+        final remote = entry.value;
+        if (local == null ||
+            remote.lastReviewedAt.compareTo(local.lastReviewedAt) > 0 ||
+            (remote.lastReviewedAt == local.lastReviewedAt &&
+                remote.repetitions > local.repetitions)) {
+          merged[entry.key] = remote;
+          reviewChanged = true;
+        }
+      }
+      final nextTotal = max(_totalReviews, doc.totalReviews ?? 0);
+      final nextBest = max(_newBestCount, doc.newBestCount ?? 0);
+      if (reviewChanged ||
+          nextTotal != _totalReviews ||
+          nextBest != _newBestCount) {
+        _reviewCards = Map<String, ReviewCard>.unmodifiable(merged);
+        _totalReviews = nextTotal;
+        _newBestCount = nextBest;
+        await _configRepo.saveReviewState(
+          _reviewCards,
+          _totalReviews,
+          _newBestCount,
+        );
       }
     }
     final updatedAt = doc.updatedAt.trim();

@@ -88,6 +88,12 @@ function renderActiveLesson() {
   $id('dicMeta').textContent = l.difficulty + ' · ' + l.category + ' · 第 ' + (state.currentIdx + 1) + ' 句';
   $id('dicTrans').textContent = l.translation;
   $id('dicOrig').textContent = l.text;
+  const scrambleBox = $id('dicScrambleBox');
+  if (scrambleBox) {
+    scrambleBox.hidden = true;
+    scrambleBox.innerHTML = '';
+  }
+  if (typeof renderWordbook === 'function') renderWordbook();
   $id('dicIpa').textContent = l.ipa || '';
   $id('dicOrig').style.display = state.showOrig ? 'block' : 'none';
   $id('dicIpa').style.display = state.showOrig && l.ipa ? 'block' : 'none';
@@ -327,6 +333,7 @@ async function submitDictation() {
       '<span class="pill" style="margin-left:auto;">' + verdict + '</span>' +
     '</div>' +
     '<div class="diff-wrap">' + opsToChips(ops) + '</div>';
+  recordWordbookMistakes(ops);
   if (state.token) {
     const btn = $id('submitDicBtn');
     setLoading(btn, true);
@@ -616,3 +623,138 @@ function onKeydown(e) {
 /* Bootstrap lives in client_boot.js, evaluated after every script module so
    top-level constants (resourceCache, resourceState…) are initialized before
    any loader runs. */
+
+/* ---------- Sentence-building scramble chips (Earthworm-inspired) ---------- */
+function toggleDicScramble() {
+  const box = $id('dicScrambleBox');
+  const l = currentLesson();
+  if (!box || !l) return;
+  if (!box.hidden) {
+    box.hidden = true;
+    return;
+  }
+  const tokens = String(l.text || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const shuffled = tokens.slice();
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  box.innerHTML =
+    '<div class="small muted" style="width:100%;margin-bottom:4px;">点击词块按语序拼句（可随时切回盲听输入）：</div>' +
+    shuffled
+      .map(
+        (w, idx) =>
+          '<button type="button" class="scramble-chip" data-idx="' +
+          idx +
+          '" onclick="appendScrambleWord(this, \'' +
+          esc(w).replace(/'/g, "\\'") +
+          '\')">' +
+          esc(w) +
+          '</button>',
+      )
+      .join('');
+  box.hidden = false;
+}
+
+function appendScrambleWord(btn, word) {
+  const input = $id('dicInput');
+  if (!input) return;
+  const cur = input.value.trim();
+  input.value = cur ? cur + ' ' + word : word;
+  if (btn) btn.disabled = true;
+  if (typeof onDicInput === 'function') onDicInput();
+}
+
+/* ---------- Dictation mistake wordbook (Qwerty-Learner-inspired) ---------- */
+const WORDBOOK_STORAGE_KEY = 'lp_wordbook_v1';
+
+function loadWordbook() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(WORDBOOK_STORAGE_KEY) || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveWordbook(items) {
+  try {
+    localStorage.setItem(WORDBOOK_STORAGE_KEY, JSON.stringify(items.slice(0, 80)));
+  } catch {}
+}
+
+function recordWordbookMistakes(ops) {
+  if (!Array.isArray(ops)) return;
+  const missed = ops
+    .filter((o) => (o.t === 'sub' || o.t === 'miss') && o.exp)
+    .map((o) => String(o.exp).trim().toLowerCase())
+    .filter((w) => w.length >= 2);
+  if (!missed.length) return;
+  const list = loadWordbook();
+  const byWord = new Map(list.map((item) => [item.word, item]));
+  const now = new Date().toISOString();
+  for (const word of missed) {
+    const existing = byWord.get(word);
+    if (existing) {
+      existing.mistakes = (existing.mistakes || 1) + 1;
+      existing.lastAt = now;
+    } else {
+      byWord.set(word, { word, mistakes: 1, lastAt: now });
+    }
+  }
+  const next = [...byWord.values()].sort(
+    (a, b) => (b.lastAt || '').localeCompare(a.lastAt || ''),
+  );
+  saveWordbook(next);
+  renderWordbook();
+}
+
+function removeWordbookItem(word) {
+  const next = loadWordbook().filter((item) => item.word !== word);
+  saveWordbook(next);
+  renderWordbook();
+}
+
+function speakWordbookEntry(word) {
+  if (typeof speakWord === 'function') {
+    speakWord(word);
+    return;
+  }
+  if (window.speechSynthesis) {
+    const u = new SpeechSynthesisUtterance(word);
+    u.lang = 'en-US';
+    window.speechSynthesis.speak(u);
+  }
+}
+
+function renderWordbook() {
+  const box = $id('dicWordbookBox');
+  const countEl = $id('dicWordbookCount');
+  if (!box) return;
+  const list = loadWordbook();
+  if (countEl) countEl.textContent = list.length ? list.length + ' 词' : '暂无';
+  if (!list.length) {
+    box.innerHTML =
+      '<div class="empty-state" style="padding:12px;">当前暂无错词，提交听写后拼错的词会自动收录于此。</div>';
+    return;
+  }
+  box.innerHTML = list
+    .slice(0, 12)
+    .map(
+      (item) =>
+        '<div class="wordbook-item">' +
+          '<div><strong>' + esc(item.word) + '</strong>' +
+            '<span class="small muted"> · 错 ' + (item.mistakes || 1) + ' 次</span></div>' +
+          '<div class="row au-gap-8">' +
+            '<button type="button" class="btn-ghost btn-sm" onclick="speakWordbookEntry(\'' +
+              esc(item.word).replace(/'/g, "\\'") + '\')">朗读</button>' +
+            '<button type="button" class="btn-outline btn-sm" onclick="removeWordbookItem(\'' +
+              esc(item.word).replace(/'/g, "\\'") + '\')">已掌握</button>' +
+          '</div>' +
+        '</div>',
+    )
+    .join('');
+}

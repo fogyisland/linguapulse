@@ -3501,3 +3501,43 @@ a.btn-primary, a.btn-outline, a.btn-ghost {
   line-height: 1.55;
   color: var(--muted, #5c677d);
 }
+
+/* ---------- Dictation scramble & wordbook ---------- */
+.scramble-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: var(--radius-md, 12px);
+  border: 1px dashed var(--border, #dce2ee);
+  background: var(--surface-alt, rgba(36, 86, 216, 0.03));
+}
+.scramble-chip {
+  border: 1px solid var(--border, #dce2ee);
+  background: var(--surface, #fff);
+  color: var(--text, #162033);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.scramble-chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.wordbook-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wordbook-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm, 10px);
+  border: 1px solid var(--border, #dce2ee);
+}

@@ -99,8 +99,36 @@ if (initManager.isCompleted()) {
   }
 }
 
-await startServer({ store, port, host, init: initManager });
+const server = await startServer({ store, port, host, init: initManager });
 console.log(`LinguaPulse Cloud listening on http://localhost:${port}`);
+
+let shuttingDown = false;
+async function gracefulShutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[server] Received ${signal}, draining connections...`);
+  const forceTimer = setTimeout(() => {
+    console.error('[server] Graceful shutdown timed out; forcing exit.');
+    process.exit(1);
+  }, 10_000);
+  forceTimer.unref();
+
+  try {
+    await new Promise((resolve) => server.close(resolve));
+    if (store && typeof store.close === 'function') {
+      await store.close();
+    }
+    clearTimeout(forceTimer);
+    console.log('[server] Shutdown complete.');
+    process.exit(0);
+  } catch (error) {
+    console.error('[server] Error during shutdown:', error);
+    process.exit(1);
+  }
+}
+
+process.on('SIGTERM', () => void gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => void gracefulShutdown('SIGINT'));
 
 // Last-resort guard for post-startup runtime errors. Unhandled socket resets
 // (e.g. an outbound TLS peer sending RST) must not take the whole site down;

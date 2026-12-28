@@ -122,14 +122,15 @@ class EdgeSpeechEngine {
   }) {
     final targetWords = _tokenize(referenceText);
     final spokenWords = _tokenize(recognizedText);
+    final aligned = _alignWordSequences(targetWords, spokenWords);
 
     final wordEvaluations = <WordEvaluation>[];
     var scoreSum = 0.0;
     var matchedCount = 0;
 
-    for (var i = 0; i < targetWords.length; i++) {
-      final target = targetWords[i];
-      final spoken = i < spokenWords.length ? spokenWords[i] : '';
+    for (final pair in aligned) {
+      final target = pair.$1;
+      final spoken = pair.$2;
       final sim = _similarity(target, spoken);
       final score = (sim * 100).clamp(0.0, 100.0);
       if (score >= 70) matchedCount++;
@@ -223,13 +224,74 @@ class EdgeSpeechEngine {
     return dp[m][n];
   }
 
+  static List<(String, String)> _alignWordSequences(
+    List<String> targetWords,
+    List<String> spokenWords,
+  ) {
+    final m = targetWords.length;
+    final n = spokenWords.length;
+    final dp = List.generate(m + 1, (_) => List<double>.filled(n + 1, 0.0));
+    const gapPenalty = 0.65;
+
+    for (var i = 1; i <= m; i++) {
+      dp[i][0] = i * gapPenalty;
+    }
+    for (var j = 1; j <= n; j++) {
+      dp[0][j] = j * gapPenalty;
+    }
+    for (var i = 1; i <= m; i++) {
+      for (var j = 1; j <= n; j++) {
+        final subCost = 1.0 - _similarity(targetWords[i - 1], spokenWords[j - 1]);
+        final diag = dp[i - 1][j - 1] + subCost;
+        final del = dp[i - 1][j] + gapPenalty;
+        final ins = dp[i][j - 1] + gapPenalty;
+        dp[i][j] = min(diag, min(del, ins));
+      }
+    }
+
+    final pairs = <(String, String)>[];
+    var i = m;
+    var j = n;
+    while (i > 0 || j > 0) {
+      if (i > 0 && j > 0) {
+        final subCost =
+            1.0 - _similarity(targetWords[i - 1], spokenWords[j - 1]);
+        if ((dp[i][j] - (dp[i - 1][j - 1] + subCost)).abs() < 1e-9) {
+          pairs.add((targetWords[i - 1], spokenWords[j - 1]));
+          i--;
+          j--;
+          continue;
+        }
+      }
+      if (i > 0 && (dp[i][j] - (dp[i - 1][j] + gapPenalty)).abs() < 1e-9) {
+        pairs.add((targetWords[i - 1], ''));
+        i--;
+      } else {
+        j--;
+      }
+    }
+    return pairs.reversed.toList(growable: false);
+  }
+
   static List<PhonemeEvaluation> _estimatePhonemes(String word, double score) {
     if (word.isEmpty) return const [];
-    final chars = word.split('');
-    return chars
-        .take(4)
-        .map((c) => PhonemeEvaluation(symbol: '/$c/', accuracyScore: score))
-        .toList();
+    const pairs = [
+      ('th', '/θ/'),
+      ('sh', '/ʃ/'),
+      ('ch', '/tʃ/'),
+      ('ng', '/ŋ/'),
+      ('oo', '/u/'),
+      ('ee', '/i/'),
+    ];
+    final found = <PhonemeEvaluation>[];
+    var cursor = word;
+    for (final (digraph, ipa) in pairs) {
+      if (cursor.contains(digraph)) {
+        found.add(PhonemeEvaluation(symbol: ipa, accuracyScore: score));
+        cursor = cursor.replaceFirst(digraph, '');
+      }
+    }
+    return found;
   }
 
   void dispose() {

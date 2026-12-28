@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/cloud_provider_config.dart';
 import '../models/cloud_sync_models.dart';
 import '../models/lesson_item.dart';
+import 'spaced_repetition.dart';
 
 /// Persists hybrid routing mode, active cloud provider, public endpoints,
 /// and encrypted API keys on-device.
@@ -59,6 +60,7 @@ class ConfigRepository {
   static const _keyPendingAttempts = 'pending_attempts_v1';
   static const _keyDailyPractice = 'daily_practice_v1';
   static const _keySettingsUpdatedAt = 'settings_sync_updated_at_v1';
+  static const _keyReviewState = 'review_state_v1';
 
   Future<HybridRoutingMode> loadRoutingMode() async {
     final prefs = await SharedPreferences.getInstance();
@@ -350,6 +352,61 @@ class ConfigRepository {
     await prefs.setString(
       _keyPendingAttempts,
       jsonEncode(attempts.map((a) => a.toJson()).toList()),
+    );
+  }
+
+  Future<
+      ({
+        Map<String, ReviewCard> cards,
+        int totalReviews,
+        int newBestCount,
+      })> loadReviewState() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_keyReviewState);
+    if (raw == null || raw.isEmpty) {
+      return (cards: const <String, ReviewCard>{}, totalReviews: 0, newBestCount: 0);
+    }
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final rawCards = decoded['cards'];
+      final cards = <String, ReviewCard>{};
+      if (rawCards is Map) {
+        for (final entry in rawCards.entries) {
+          if (entry.value is Map) {
+            final card = ReviewCard.fromJson(
+              Map<String, dynamic>.from(entry.value as Map),
+            );
+            if (card.sentenceId.isNotEmpty) {
+              cards[card.sentenceId] = card;
+            }
+          }
+        }
+      }
+      return (
+        cards: Map<String, ReviewCard>.unmodifiable(cards),
+        totalReviews: (decoded['totalReviews'] as num?)?.toInt() ?? 0,
+        newBestCount: (decoded['newBestCount'] as num?)?.toInt() ?? 0,
+      );
+    } catch (_) {
+      return (cards: const <String, ReviewCard>{}, totalReviews: 0, newBestCount: 0);
+    }
+  }
+
+  Future<void> saveReviewState(
+    Map<String, ReviewCard> cards,
+    int totalReviews,
+    int newBestCount,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _keyReviewState,
+      jsonEncode({
+        'cards': {
+          for (final entry in cards.entries) entry.key: entry.value.toJson(),
+        },
+        'totalReviews': totalReviews,
+        'newBestCount': newBestCount,
+      }),
     );
   }
 }

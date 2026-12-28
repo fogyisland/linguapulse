@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lingua_pulse/core/models/learning_report.dart';
 import 'package:lingua_pulse/core/services/app_state.dart';
+import 'package:lingua_pulse/core/services/edge_speech_engine.dart';
 import 'package:lingua_pulse/core/services/spaced_repetition.dart';
 
 void main() {
@@ -187,6 +189,33 @@ void main() {
       expect(state.newBestCount, 5);
       final best = state.achievements.firstWhere((a) => a.id == 'best_5');
       expect(best.unlocked, isTrue);
+    });
+
+    test('SM-2 review cards persist across AppState restarts', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
+      final first = AppState();
+      first.recordDictationOutcome(sentenceId: 'lesson_01', accuracyPercent: 92);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(first.reviewCards.length, 1);
+
+      final second = AppState();
+      await second.init();
+      expect(second.totalReviewCount, 1);
+      expect(second.reviewCards.single.sentenceId, 'lesson_01');
+      expect(second.reviewCards.single.intervalDays, 1);
+    });
+
+    test('EdgeSpeechEngine DP alignment tolerates omitted words without shifting', () {
+      final result = EdgeSpeechEngine.scoreTranscriptLocally(
+        referenceText: 'Could you walk me through the quarterly report',
+        recognizedText: 'Could you walk through the quarterly report',
+      );
+      final byWord = {for (final w in result.words) w.word: w};
+      expect(byWord['me']?.errorType, 'Omission');
+      expect(byWord['through']?.accuracyScore, 100);
+      expect(byWord['quarterly']?.accuracyScore, 100);
+      expect(byWord['report']?.accuracyScore, 100);
     });
   });
 }

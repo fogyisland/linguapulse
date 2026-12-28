@@ -410,6 +410,19 @@ function renderHelpPage() {
 
     '<section class="card help-section">' +
       '<div class="help-sec-head">' +
+        '<h3>新注入能力与演进路线</h3>' +
+        '<span class="small muted">持续吸收开源社区最佳实践（docs/ROADMAP.md）</span>' +
+      '</div>' +
+      '<div class="help-tech-grid">' +
+        '<article class="help-tech-item"><h4>短文自动切句导入</h4><p>在「课程路径」粘贴英文短文即可按句切分并批量导入个人句库（参考 DictaLearn）。</p></article>' +
+        '<article class="help-tech-item"><h4>拼句词块 + 错词生词本</h4><p>在「精听听写」提供词块排序过渡模式，并将错词自动沉淀至生词本（参考 Earthworm / Qwerty-Learner）。</p></article>' +
+        '<article class="help-tech-item"><h4>词级 DP 口语对齐</h4><p>端云口语评分均采用 Needleman-Wunsch 词级对齐，漏词或加词不再导致后续整句误判。</p></article>' +
+        '<article class="help-tech-item"><h4>后续规划（FSRS / 双波形）</h4><p>计划升级 FSRS 记忆调度、原声与录音双波形对比、理解力测验与端侧 G2P 音素诊断。</p></article>' +
+      '</div>' +
+    '</section>' +
+
+    '<section class="card help-section">' +
+      '<div class="help-sec-head">' +
         '<h3>常见问题（FAQ）</h3>' +
         '<span class="small muted">使用与部署高频疑问解答</span>' +
       '</div>' +

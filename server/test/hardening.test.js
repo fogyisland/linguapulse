@@ -89,3 +89,20 @@ test('POST /api/auth/register enforces IP rate limit and HTML responses include 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+import { assessSpeakingTranscript } from '../src/speaking_scorer.js';
+
+test('assessSpeakingTranscript uses word-level DP alignment so an omitted word does not shift later words', () => {
+  const result = assessSpeakingTranscript({
+    referenceText: 'Could you walk me through the quarterly report by Friday?',
+    spokenText: 'Could you walk through the quarterly report by Friday',
+    durationMs: 2600,
+  });
+
+  const byWord = new Map(result.words.map((w) => [w.word, w]));
+  assert.equal(byWord.get('me')?.errorType, 'Omission');
+  assert.equal(byWord.get('through')?.accuracyScore, 100);
+  assert.equal(byWord.get('quarterly')?.accuracyScore, 100);
+  assert.equal(byWord.get('friday')?.accuracyScore, 100);
+  assert.ok(result.overallScore >= 85);
+});
