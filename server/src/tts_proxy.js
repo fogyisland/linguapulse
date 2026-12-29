@@ -125,6 +125,16 @@ export async function handleTtsSpeech(req, res, { store, url }) {
   }
   const payload = parsed.payload;
 
+  // Personal voice override: a signed-in user with a preferred voice gets it
+  // applied to every synthesis request (reading and dialogue alike), taking
+  // precedence over the site-wide voice the client derived. Must happen before
+  // the cache key is built so each user voice caches its own audio files.
+  const preferredVoice =
+    caller.kind === 'user' ? String(caller.user?.preferredVoice || '').trim() : '';
+  if (preferredVoice && preferredVoice !== payload.voice) {
+    payload.voice = preferredVoice;
+  }
+
   const cacheConfig = getCacheConfig();
   const cacheKey = buildCacheKey(payload);
 
@@ -244,7 +254,7 @@ async function resolveCaller(req, store) {
     try {
       const user = await store.findUserByToken(token);
       if (user) {
-        return { kind: 'user', bucketKey: `user:${user.id}` };
+        return { kind: 'user', bucketKey: `user:${user.id}`, user };
       }
     } catch (error) {
       console.error(

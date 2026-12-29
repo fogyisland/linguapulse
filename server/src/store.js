@@ -216,6 +216,7 @@ export class CloudStore {
       plan: user.plan || 'free',
       targetLevel: user.targetLevel || 'B1',
       dailyGoalXp: user.dailyGoalXp ?? 50,
+      preferredVoice: user.preferredVoice || '',
       createdAt: user.createdAt,
       lastLoginAt: user.lastLoginAt || null,
     };
@@ -238,6 +239,17 @@ export class CloudStore {
     if (patch.dailyGoalXp !== undefined) {
       const goal = Number(patch.dailyGoalXp);
       if (Number.isFinite(goal)) user.dailyGoalXp = Math.min(500, Math.max(10, Math.round(goal)));
+    }
+    // Personal TTS voice: empty string clears the override so the site-wide
+    // voice chain applies again; a value must already be a validated Edge TTS
+    // short name (the API layer enforces the same charset the TTS proxy does).
+    if (typeof patch.preferredVoice === 'string') {
+      const voice = patch.preferredVoice.trim();
+      if (voice === '') {
+        user.preferredVoice = '';
+      } else if (/^[A-Za-z0-9-]{1,64}$/.test(voice)) {
+        user.preferredVoice = voice;
+      }
     }
     user.updatedAt = new Date().toISOString();
     this._save();
@@ -461,12 +473,13 @@ export class CloudStore {
     return log;
   }
 
-  listAuthLogs({ q = '', event = '', status = '', limit = 20, offset = 0, maxLimit = 100 } = {}) {
+  listAuthLogs({ q = '', event = '', status = '', userId = null, limit = 20, offset = 0, maxLimit = 100 } = {}) {
     const needle = String(q || '').trim().toLowerCase();
     const eventFilter = String(event || '').trim();
     const statusFilter = String(status || '').trim();
     const all = [...this.data.authLogs]
       .filter((log) => {
+        if (userId && log.userId !== userId) return false;
         if (eventFilter && log.event !== eventFilter) return false;
         if (statusFilter && log.status !== statusFilter) return false;
         if (!needle) return true;
@@ -483,6 +496,43 @@ export class CloudStore {
       limit: safeLimit,
       offset: safeOffset,
       items: all.slice(safeOffset, safeOffset + safeLimit),
+    };
+  }
+
+  /**
+   * Per-user security overview for the profile page: success/failure counts,
+   * failed attempts within the last 24h (brute-force signal) and the distinct
+   * IPs that produced failed attempts (most recent first).
+   */
+  getUserSecurityStats(userId, { windowHours = 24, maxIps = 8 } = {}) {
+    const logs = this.data.authLogs
+      .filter((log) => log.userId === userId)
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    const isFailure = (log) =>
+      (log.event === 'login' || log.event === 'register') && log.status !== 'success';
+    const failures = logs.filter(isFailure);
+    const windowCutoff = Date.now() - windowHours * 60 * 60 * 1000;
+    const last24hFailed = failures.filter(
+      (log) => Date.parse(log.createdAt || '') >= windowCutoff,
+    ).length;
+    const seenIps = new Set();
+    const ips = [];
+    for (const log of failures) {
+      const ip = String(log.ip || '').trim();
+      if (!ip || seenIps.has(ip)) continue;
+      seenIps.add(ip);
+      ips.push({ ip, lastAt: log.createdAt, count: 1 });
+    }
+    return {
+      total: logs.length,
+      loginSuccess: logs.filter((log) => log.event === 'login' && log.status === 'success').length,
+      loginFailed: failures.filter((log) => log.event === 'login').length,
+      registerFailed: failures.filter((log) => log.event === 'register').length,
+      last24hFailed,
+      lastSuccessAt:
+        (logs.find((log) => log.event === 'login' && log.status === 'success') || {}).createdAt || null,
+      lastFailedAt: failures.length ? failures[0].createdAt : null,
+      failedIps: ips.slice(0, maxIps),
     };
   }
 

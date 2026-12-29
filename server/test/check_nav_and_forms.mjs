@@ -40,8 +40,11 @@ const hasAuthModalMarkup = /id="authModal"|auth-modal-backdrop/.test(html) || /r
 const profileStart = html.indexOf('id="tab-profile"');
 const profileEnd = profileStart >= 0 ? html.indexOf('</section>', profileStart) : -1;
 const profileHtml = profileStart >= 0 && profileEnd >= 0 ? html.slice(profileStart, profileEnd) : '';
-const inlineAuthFormInProfile = /<form|type="password"|id="authBox"/.test(profileHtml);
-const hasProfileBox = profileHtml.includes('id="profileBox"');
+const inlineLoginControlsInProfile = /id="authBox"|id="authForm"|id="usernameInput"|id="passwordInput"|id="passwordConfirmInput"|id="loginBtn"|id="registerBtn"|id="authStatus"/.test(profileHtml);
+// profileBox (the CEFR assessment view) moved to the archive workspace; the
+// profile page is now the config centre and must own its config grid.
+const hasProfileBox = html.includes('id="profileBox"');
+const hasProfileConfigGrid = profileHtml.includes('id="profileConfigGrid"');
 console.log(
   'auth page: section=' + Boolean(loginHtml) +
     ' | form=' + Boolean(authFormHtml) +
@@ -49,7 +52,8 @@ console.log(
     ' | missing controls=' + (missingAuthControls.join(',') || 'none') +
     ' | duplicate ids=' + (duplicateAuthIds.join(',') || 'none') +
     ' | legacy modal=' + hasAuthModalMarkup +
-    ' | inline profile form=' + inlineAuthFormInProfile,
+    ' | inline login form in profile=' + inlineLoginControlsInProfile +
+    ' | profile config grid=' + hasProfileConfigGrid,
 );
 if (
   !loginHtml ||
@@ -58,8 +62,9 @@ if (
   duplicateAuthIds.length ||
   !hasAuthTabs ||
   hasAuthModalMarkup ||
-  inlineAuthFormInProfile ||
-  !hasProfileBox
+  inlineLoginControlsInProfile ||
+  !hasProfileBox ||
+  !hasProfileConfigGrid
 ) {
   console.error('auth page gate failed');
   process.exit(1);

@@ -46,6 +46,21 @@ const siteVoiceSettings = {
   dialogueVoice: '',
 };
 
+/**
+ * Personal TTS voice chosen by the signed-in user in their profile. When set
+ * it takes precedence over the site-wide voice chain for every playback
+ * scene; an empty string means "follow the site default".
+ */
+let userVoicePreference = '';
+
+function setUserVoicePreference(voice) {
+  const normalized = String(voice || '').trim();
+  if (userVoicePreference === normalized) return;
+  userVoicePreference = normalized;
+  // The browser-voice cache is keyed by the resolved name, so no extra
+  // invalidation is needed once future lookups use the new preference.
+}
+
 /* Fallback copy of the CEFR guide served by /api/lessons (levels.js). */
 const DEFAULT_LEVEL_GUIDE = [
   { level: 'A2', name: '基础生存', tagline: '生活短句 · 高频词 · 清晰语流', criteria: ['生活场景短句，结构直接', '日常高频词与熟悉话题', '语流清晰，偶有连读弱读'] },
@@ -627,10 +642,24 @@ function voiceSceneForLesson(lesson) {
   return 'reading';
 }
 
-/** Configured TTS voice id for a playback scene, falling back to defaultVoice. */
+/** Configured TTS voice id for a playback scene, falling back to defaultVoice.
+    The signed-in user's preferred voice (profile setting) wins over the whole
+    site chain when present. */
 function voiceNameForScene(scene) {
+  if (userVoicePreference) return userVoicePreference;
   const key = scene === 'dialogue' ? 'dialogueVoice' : 'readingVoice';
   return siteVoiceSettings[key] || siteVoiceSettings.defaultVoice || '';
+}
+
+/** Fetches the personal voice preference for the restored session (if any). */
+async function loadPreferredVoice() {
+  if (!state.token) return;
+  try {
+    const data = await api('/api/users/me/settings');
+    setUserVoicePreference(data && data.preferredVoice);
+  } catch (err) {
+    console.warn('[voice] Failed to load preferred voice:', err && err.message);
+  }
 }
 
 /**
@@ -792,6 +821,7 @@ function switchTab(name, btnEl, options = {}) {
     loadStories();
   }
   if (tab === 'account') loadAccount();
+  if (tab === 'profile') loadProfilePage();
   if (tab === 'download' && typeof loadDownloadPage === 'function') loadDownloadPage();
   if (tab === 'help' && typeof loadHelpPage === 'function') loadHelpPage();
   if (tab === 'about' && typeof loadAboutPage === 'function') loadAboutPage();
@@ -1951,6 +1981,7 @@ async function authRequest(path, mode = authMode) {
     const returnTarget = authNextTarget(readAuthQuery().next);
     state.token = data.token;
     state.username = data.user.username;
+    setUserVoicePreference(data.user && data.user.preferredVoice);
     localStorage.setItem('lp_token', state.token);
     localStorage.setItem('lp_username', state.username);
     setRole(data.user.role || 'user');
@@ -1985,6 +2016,7 @@ function logoutAccount(options = {}) {
     }).catch((err) => console.warn('[auth] Failed to revoke session:', err));
   }
   state.token = ''; state.username = ''; state.role = ''; state.history = []; state.progress = null;
+  setUserVoicePreference('');
   localStorage.removeItem('lp_token');
   localStorage.removeItem('lp_username');
   localStorage.removeItem('lp_role');
@@ -2242,6 +2274,7 @@ function logoutFromMenu() {
   const current = document.body.dataset.tab;
   logoutAccount();
   if (current === 'account' && typeof loadAccount === 'function') loadAccount();
+  if (current === 'profile' && typeof loadProfilePage === 'function') loadProfilePage();
   if (current === 'admin' && !isAdmin()) switchTab('overview', null, { history: 'replace' });
 }
 

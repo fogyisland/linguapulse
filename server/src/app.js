@@ -1107,6 +1107,16 @@ export function createApp(initialStore, options = {}) {
 
       if (req.method === 'PUT' && pathName === '/api/users/me/profile') {
         const body = await readJsonBody(req);
+        // Personal voice override: empty clears it (follow the site chain);
+        // otherwise the same charset the TTS proxy enforces must hold so an
+        // invalid name can never poison synthesis or the audio cache key.
+        if (body.preferredVoice !== undefined) {
+          const voice = String(body.preferredVoice || '').trim();
+          if (voice !== '' && !/^[A-Za-z0-9-]{1,64}$/.test(voice)) {
+            return sendJson(res, 400, { error: '音色名称格式不正确（仅限字母、数字与连字符）' });
+          }
+          body.preferredVoice = voice;
+        }
         const updated = await store.updateProfile(authUser.id, body);
         if (updated) invalidateTrackingSnapshotCache(store);
         return sendJson(res, 200, { user: updated });
@@ -2637,6 +2647,33 @@ export function createApp(initialStore, options = {}) {
       if (req.method === 'GET' && pathName === '/api/users/me/settings') {
         return sendJson(res, 200, {
           settings: await store.getSettings(authUser.id),
+          // Cheap add-on so the portal can apply the personal TTS voice right
+          // after boot without pulling the whole profile document.
+          preferredVoice: authUser.preferredVoice || '',
+        });
+      }
+
+      // ---------------- Voice catalogue (any signed-in user) ----------------
+      // The profile page renders the same grouped list the admin console
+      // uses; the catalog may be null before the first daily audit, in which
+      // case the client falls back to its bundled curated groups.
+      if (req.method === 'GET' && pathName === '/api/voice-catalog') {
+        return sendJson(res, 200, { catalog: await readVoiceCatalog(store) });
+      }
+
+      // ---------------- User: own login-security overview ----------------
+      // Strictly scoped to the caller: failed login attempts, the IPs they
+      // came from and a 24h brute-force signal for the profile page.
+      if (req.method === 'GET' && pathName === '/api/users/me/auth-logs') {
+        const stats =
+          typeof store.getUserSecurityStats === 'function'
+            ? await store.getUserSecurityStats(authUser.id)
+            : null;
+        const list = await store.listAuthLogs({ userId: authUser.id, limit: 20, offset: 0 });
+        return sendJson(res, 200, {
+          security: stats,
+          items: list.items,
+          total: list.total,
         });
       }
 

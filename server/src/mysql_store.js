@@ -1202,7 +1202,7 @@ export class MysqlStore {
     return log;
   }
 
-  async listAuthLogs({ q = '', event = '', status = '', limit = 20, offset = 0, maxLimit = 100 } = {}) {
+  async listAuthLogs({ q = '', event = '', status = '', userId = null, limit = 20, offset = 0, maxLimit = 100 } = {}) {
     const clauses = [];
     const params = [];
     const needle = String(q || '').trim().toLowerCase();
@@ -1222,6 +1222,10 @@ export class MysqlStore {
     if (statusFilter) {
       clauses.push('status = ?');
       params.push(statusFilter);
+    }
+    if (userId) {
+      clauses.push('user_id = ?');
+      params.push(userId);
     }
     const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const cap = Math.min(5000, Math.max(1, Math.trunc(Number(maxLimit)) || 100));
@@ -1243,6 +1247,68 @@ export class MysqlStore {
       offset: safeOffset,
       items: rows.map(mapAuthLogRow),
     };
+  }
+
+  /**
+   * Per-user security overview (profile page): success/failure counts, failed
+   * attempts in the last 24h (brute-force signal) and the distinct IPs that
+   * produced failed attempts (most recent first). Mirrors the JSON store.
+   */
+  async getUserSecurityStats(userId, { windowHours = 24, maxIps = 8 } = {}) {
+    try {
+      const [[stats]] = await this.pool.query(
+        `SELECT COUNT(*) AS total,
+          SUM(event = 'login' AND status = 'success') AS login_success,
+          SUM(event = 'login' AND status <> 'success') AS login_failed,
+          SUM(event = 'register' AND status <> 'success') AS register_failed,
+          SUM(event IN ('login','register') AND status <> 'success'
+              AND created_at >= DATE_SUB(NOW(), INTERVAL ? HOUR)) AS last24_failed
+         FROM auth_logs WHERE user_id = ?`,
+        [windowHours, userId],
+      );
+      const [ipRows] = await this.pool.query(
+        `SELECT ip, MAX(created_at) AS last_at, COUNT(*) AS count
+         FROM auth_logs
+         WHERE user_id = ? AND event IN ('login','register') AND status <> 'success'
+           AND ip IS NOT NULL AND ip <> ''
+         GROUP BY ip ORDER BY last_at DESC LIMIT ${Number(maxIps) || 8}`,
+        [userId],
+      );
+      const [[last]] = await this.pool.query(
+        `SELECT
+          (SELECT created_at FROM auth_logs WHERE user_id = ? AND event = 'login' AND status = 'success' ORDER BY created_at DESC LIMIT 1) AS last_success_at,
+          (SELECT created_at FROM auth_logs WHERE user_id = ? AND event IN ('login','register') AND status <> 'success' ORDER BY created_at DESC LIMIT 1) AS last_failed_at`,
+        [userId, userId],
+      );
+      return {
+        total: Number(stats?.total || 0),
+        loginSuccess: Number(stats?.login_success || 0),
+        loginFailed: Number(stats?.login_failed || 0),
+        registerFailed: Number(stats?.register_failed || 0),
+        last24hFailed: Number(stats?.last24_failed || 0),
+        lastSuccessAt: last?.last_success_at || null,
+        lastFailedAt: last?.last_failed_at || null,
+        failedIps: ipRows.map((row) => ({
+          ip: row.ip,
+          lastAt: row.last_at,
+          count: Number(row.count || 0),
+        })),
+      };
+    } catch (error) {
+      if (error?.code === 'ER_NO_SUCH_TABLE') {
+        return {
+          total: 0,
+          loginSuccess: 0,
+          loginFailed: 0,
+          registerFailed: 0,
+          last24hFailed: 0,
+          lastSuccessAt: null,
+          lastFailedAt: null,
+          failedIps: [],
+        };
+      }
+      throw error;
+    }
   }
 
   async getAuthLogStats() {

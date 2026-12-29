@@ -15,6 +15,7 @@ initUserMenuEvents();
 initAdminEvents();
 resolveEnglishVoice();
 loadPublicSiteInfo();
+loadPreferredVoice();
 
 let bootResizeTimer = 0;
 window.addEventListener('resize', () => {

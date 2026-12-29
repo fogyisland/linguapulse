@@ -3931,6 +3931,221 @@ test('voice catalog admin endpoints: GET returns the synced catalogue', async ()
   }
 });
 
+test('personal login security: per-user auth stats, IP list and scoped endpoint', async () => {
+  const { dir, store } = createTempStore();
+  const server = await startServer({ store, port: 0, host: '127.0.0.1' });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const user = await (
+      await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'secuser', password: 'pass1234' }),
+      })
+    ).json();
+    const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${user.token}` };
+
+    // One wrong-password attempt: recorded as a failed login tied to the user.
+    const failed = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'secuser', password: 'wrong-pass' }),
+    });
+    assert.equal(failed.status, 401);
+
+    // The JSON store scopes both the log list and the security stats to the
+    // user: failures feed the brute-force signal with the distinct source IP.
+    const stats = store.getUserSecurityStats(user.user.id);
+    assert.equal(stats.total, 2);
+    assert.equal(stats.loginSuccess, 0);
+    assert.equal(stats.loginFailed, 1);
+    assert.equal(stats.last24hFailed, 1);
+    assert.equal(stats.failedIps.length, 1);
+    assert.ok(stats.failedIps[0].ip, 'the failed attempt must carry a source IP');
+    assert.ok(stats.lastFailedAt, 'lastFailedAt must be set after a failure');
+    const scoped = store.listAuthLogs({ userId: user.user.id, limit: 50 });
+    assert.equal(scoped.total, 2);
+    assert.ok(scoped.items.every((log) => log.userId === user.user.id));
+    const other = store.listAuthLogs({ userId: 'no-such-user', limit: 50 });
+    assert.equal(other.total, 0);
+
+    // The endpoint returns the same overview for the signed-in user only.
+    const response = await (
+      await fetch(`${baseUrl}/api/users/me/auth-logs`, { headers })
+    ).json();
+    assert.equal(response.total, 2);
+    assert.equal(response.items.length, 2);
+    assert.equal(response.security.loginFailed, 1);
+    assert.equal(response.security.last24hFailed, 1);
+    const anon = await fetch(`${baseUrl}/api/users/me/auth-logs`);
+    assert.equal(anon.status, 401);
+  } finally {
+    server.close();
+  }
+});
+
+test('personal voice: profile storage, validation and catalogue endpoint for users', async () => {
+  const { dir, store } = createTempStore();
+  const server = await startServer({ store, port: 0, host: '127.0.0.1' });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const user = await (
+      await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'voiceuser', password: 'pass1234' }),
+      })
+    ).json();
+    const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${user.token}` };
+
+    // A catalogue-external custom name is accepted for the user profile.
+    const saved = await (
+      await fetch(`${baseUrl}/api/users/me/profile`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ preferredVoice: 'en-US-GuyNeural' }),
+      })
+    ).json();
+    assert.equal(saved.user.preferredVoice, 'en-US-GuyNeural');
+    // Invalid charset is rejected before it can poison synthesis or cache keys.
+    const bad = await fetch(`${baseUrl}/api/users/me/profile`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({ preferredVoice: 'en US; rm' }),
+    });
+    assert.equal(bad.status, 400);
+    // Dialect multi-segment names (catalogue entries) pass the charset check.
+    const dialect = await (
+      await fetch(`${baseUrl}/api/users/me/profile`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ preferredVoice: 'zh-CN-liaoning-XiaobeiNeural' }),
+      })
+    ).json();
+    assert.equal(dialect.user.preferredVoice, 'zh-CN-liaoning-XiaobeiNeural');
+    // Empty string clears the override: the site chain applies again.
+    const cleared = await (
+      await fetch(`${baseUrl}/api/users/me/profile`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ preferredVoice: '' }),
+      })
+    ).json();
+    assert.equal(cleared.user.preferredVoice, '');
+    // GET settings carries the cheap add-on for the boot-time loader.
+    store.updateProfile(user.user.id, { preferredVoice: 'en-GB-RyanNeural' });
+    const settings = await (await fetch(`${baseUrl}/api/users/me/settings`, { headers })).json();
+    assert.equal(settings.preferredVoice, 'en-GB-RyanNeural');
+
+    // The catalogue endpoint is readable by every signed-in user.
+    const catalog = await (await fetch(`${baseUrl}/api/voice-catalog`, { headers })).json();
+    assert.equal(catalog.status === undefined ? 200 : catalog.status, 200);
+    assert.equal(catalog.catalog, null);
+    const anonCatalog = await fetch(`${baseUrl}/api/voice-catalog`);
+    assert.equal(anonCatalog.status, 401);
+  } finally {
+    server.close();
+  }
+});
+
+test('personal voice: TTS proxy overrides the requested voice for the signed-in user', async () => {
+  const { dir, store } = createTempStore();
+  const upstreamRequests = [];
+  const upstream = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      let body = {};
+      try {
+        body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'bad json' }));
+        return;
+      }
+      upstreamRequests.push({ body });
+      res.writeHead(200, { 'Content-Type': 'audio/mpeg' });
+      res.end(Buffer.from([0x49, 0x44, 0x33, 0x03, 0x00]));
+    });
+  });
+  await new Promise((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+  const upstreamUrl = `http://127.0.0.1:${upstream.address().port}/v1/audio/speech`;
+
+  const envKeys = ['EDGE_TTS_MODE', 'EDGE_TTS_UPSTREAM_URL', 'EDGE_TTS_UPSTREAM_API_KEY', 'EDGE_TTS_PROXY_API_KEY', 'EDGE_TTS_CACHE_DIR', 'EDGE_TTS_CACHE_MAX_MB', 'EDGE_TTS_RATE_LIMIT_PER_MIN', 'EDGE_TTS_TIMEOUT_MS'];
+  const previousEnv = {};
+  for (const key of envKeys) previousEnv[key] = process.env[key];
+  process.env.EDGE_TTS_MODE = 'upstream';
+  process.env.EDGE_TTS_UPSTREAM_URL = upstreamUrl;
+  process.env.EDGE_TTS_UPSTREAM_API_KEY = 'upstream-secret';
+  process.env.EDGE_TTS_PROXY_API_KEY = '';
+  process.env.EDGE_TTS_CACHE_DIR = path.join(dir, 'tts-cache');
+  process.env.EDGE_TTS_CACHE_MAX_MB = '10';
+  process.env.EDGE_TTS_RATE_LIMIT_PER_MIN = '1000';
+  process.env.EDGE_TTS_TIMEOUT_MS = '10000';
+
+  const server = await startServer({ store, port: 0, host: '127.0.0.1' });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const user = await (
+      await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'ttsuser', password: 'pass1234' }),
+      })
+    ).json();
+    // The client derived the site voice; the user prefers a male voice.
+    store.updateProfile(user.user.id, { preferredVoice: 'en-US-GuyNeural' });
+
+    const response = await fetch(`${baseUrl}/v1/audio/speech`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${user.token}`,
+      },
+      body: JSON.stringify({
+        model: 'tts-1',
+        input: 'Hello learner',
+        voice: 'en-GB-SoniaNeural',
+        response_format: 'mp3',
+        speed: 1.0,
+      }),
+    });
+    assert.equal(response.status, 200);
+    assert.equal(upstreamRequests.length, 1);
+    assert.equal(
+      upstreamRequests[0].body.voice,
+      'en-US-GuyNeural',
+      'the personal voice must replace the site voice for this user',
+    );
+
+    // A second identical request hits the per-voice cache without upstream.
+    const second = await fetch(`${baseUrl}/v1/audio/speech`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${user.token}`,
+      },
+      body: JSON.stringify({
+        model: 'tts-1',
+        input: 'Hello learner',
+        voice: 'en-GB-SoniaNeural',
+        response_format: 'mp3',
+        speed: 1.0,
+      }),
+    });
+    assert.equal(second.status, 200);
+    assert.equal(second.headers.get('x-edge-tts-cache'), 'hit');
+    assert.equal(upstreamRequests.length, 1, 'cached audio must not call upstream again');
+  } finally {
+    server.close();
+    await new Promise((resolve) => upstream.close(resolve));
+    for (const key of envKeys) {
+      if (previousEnv[key] === undefined) delete process.env[key];
+      else process.env[key] = previousEnv[key];
+    }
+  }
+});
+
 test('client releases: admins upload, edit, publish/delete installers and public downloads support ranges', async () => {
   const { dir, store } = createTempStore();
   const releasesDir = path.join(dir, 'releases');

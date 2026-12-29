@@ -269,12 +269,171 @@ async function loadAccount() {
     renderAccountRecords(records);
     syncAccountRecordUrl();
     window.requestAnimationFrame(updateAccountSectionActive);
+    // Refresh the voice catalogue in the background so the profile select
+    // shows the synced upstream groups (falls back to bundled groups on
+    // failure); re-render keeps whatever value the user has picked.
+    loadAdminVoiceCatalog()
+      .catch(() => {})
+      .finally(() => {
+        if (accountProfile) renderProfileVoiceField(accountProfile.user && accountProfile.user.preferredVoice);
+      });
   } catch (err) {
     if (requestId !== st.requestId) return;
     toast('加载个人中心失败：' + err.message, 'err');
   } finally {
     if (requestId === st.requestId) st.loading = false;
   }
+}
+
+/* ---------- Profile page (我的): config centre + login security ---------- */
+
+let profilePageRequestId = 0;
+
+const AUTH_EVENT_LABELS = { login: '登录', register: '注册', logout: '登出' };
+
+/**
+ * Loads everything the standalone profile page needs: the user record for the
+ * config forms plus the personal login-security feed (failed attempts, source
+ * IPs and a 24h brute-force signal). Both requests run in parallel; a stale
+ * response after rapid tab switches is dropped via the request id.
+ */
+async function loadProfilePage() {
+  if (!state.token) return;
+  const requestId = ++profilePageRequestId;
+  try {
+    const [data, security] = await Promise.all([
+      api('/api/users/me/profile'),
+      api('/api/users/me/auth-logs'),
+    ]);
+    if (requestId !== profilePageRequestId) return;
+    accountProfile = data;
+    renderProfilePage(data, security);
+  } catch (err) {
+    if (requestId !== profilePageRequestId) return;
+    const box = $id('profileSecurityBox');
+    if (box) {
+      box.innerHTML = '<div class="empty-state">登录安全信息加载失败：' +
+        esc(err.message || '未知错误') + '</div>';
+    }
+    toast('加载我的页面失败：' + err.message, 'err');
+  }
+}
+
+/** Renders the profile page: user card, config forms and the security feed. */
+function renderProfilePage(data, securityData) {
+  const user = data && data.user ? data.user : null;
+  if (!user) return;
+  renderProfileUserCard(user);
+  // The config fields live on this page; keep them in sync with the cloud.
+  $id('profileDisplayName').value = user.displayName || '';
+  $id('profileEmail').value = user.email || '';
+  $id('profileTargetLevel').value = user.targetLevel || 'B1';
+  $id('profileDailyGoal').value = user.dailyGoalXp ?? 50;
+  renderProfileVoiceField(user.preferredVoice);
+  renderAvatarPicker(user.avatarColor || '#2563eb');
+  renderProfileSecurity(securityData && securityData.security, securityData && securityData.items);
+}
+
+function renderProfileUserCard(user) {
+  const avatar = $id('profileSelfAvatar');
+  if (avatar) {
+    avatar.style.background = user.avatarColor || '#2563eb';
+    avatar.textContent =
+      String(user.displayName || user.username || 'U').trim().charAt(0).toUpperCase() || 'U';
+  }
+  const name = $id('profileSelfName');
+  if (name) name.textContent = user.displayName || user.username || '我的账号';
+  const role = $id('profileSelfRole');
+  if (role) {
+    const isAdminUser = user.role === 'admin';
+    role.textContent = isAdminUser ? '管理员' : '普通用户';
+    role.className = 'role-badge ' + (isAdminUser ? 'role-admin' : 'role-user');
+  }
+  const meta = $id('profileSelfMeta');
+  if (meta) {
+    meta.textContent = '@' + user.username +
+      (user.email ? ' · ' + user.email : '') +
+      (user.createdAt ? ' · 注册于 ' + formatDate(user.createdAt) : '');
+  }
+}
+
+/**
+ * Login-security feed for the profile page. A burst of failures inside the
+ * last 24h is surfaced as an explicit brute-force warning, followed by the
+ * distinct source IPs of failed attempts and the recent event list.
+ */
+function renderProfileSecurity(security, items) {
+  const box = $id('profileSecurityBox');
+  if (!box) return;
+  if (!security) {
+    box.innerHTML = '<div class="empty-state">暂无登录安全记录。</div>';
+    return;
+  }
+  const failedTotal = (security.loginFailed || 0) + (security.registerFailed || 0);
+  const last24h = security.last24hFailed || 0;
+  let banner;
+  if (last24h >= 5) {
+    banner = '<div class="callout warn" style="margin-bottom:10px;">⚠️ 过去 24 小时出现 <strong>' + last24h +
+      '</strong> 次登录/注册失败，可能有人正在尝试破解您的密码，建议立即修改密码。</div>';
+  } else if (failedTotal > 0) {
+    banner = '<div class="callout tip" style="margin-bottom:10px;">历史上共 <strong>' + failedTotal +
+      '</strong> 次失败尝试（24 小时内 ' + last24h + ' 次），均已被拒绝。如非本人操作，请修改密码。</div>';
+  } else {
+    banner = '<div class="callout tip" style="margin-bottom:10px;">✅ 未发现异常登录，所有记录均为成功操作。</div>';
+  }
+  const failedIps = Array.isArray(security.failedIps) ? security.failedIps : [];
+  const ipsHtml = failedIps.length
+    ? '<div class="form-row"><label>失败尝试来源 IP</label><div class="auth-log-ips">' +
+      failedIps.map((entry) =>
+        '<span class="auth-log-ip" title="最近 ' + esc(formatDateTime(entry.lastAt)) +
+        '，共 ' + entry.count + ' 次">' + esc(entry.ip) + ' × ' + entry.count + '</span>').join('') +
+      '</div></div>'
+    : '';
+  const list = Array.isArray(items) ? items : [];
+  const rows = list.map((log) => {
+    const isOk = log.status === 'success';
+    const eventLabel = AUTH_EVENT_LABELS[log.event] || log.event;
+    return '<div class="auth-log-row">' +
+      '<div class="auth-log-main">' +
+        '<span class="auth-log-event">' + esc(eventLabel) + '</span>' +
+        '<span class="auth-log-badge ' + (isOk ? 'is-ok' : 'is-fail') + '">' + (isOk ? '成功' : '失败') + '</span>' +
+        '<span class="small muted">' + esc(formatDateTime(log.createdAt)) + '</span>' +
+      '</div>' +
+      '<div class="small muted auth-log-meta">' +
+        (log.ip ? 'IP ' + esc(log.ip) : 'IP 未知') +
+        (log.userAgent ? ' · ' + esc(shortenUserAgent(log.userAgent)) : '') +
+      '</div>' +
+    '</div>';
+  }).join('');
+  box.innerHTML =
+    banner +
+    '<div class="metrics-grid" style="margin-bottom:12px;">' +
+      '<div class="metric-box"><div class="m-val">' + (security.total || 0) + '</div><div class="m-lbl">安全事件</div></div>' +
+      '<div class="metric-box"><div class="m-val">' + (security.loginSuccess || 0) + '</div><div class="m-lbl">成功登录</div></div>' +
+      '<div class="metric-box"><div class="m-val">' + (security.loginFailed || 0) + '</div><div class="m-lbl">登录失败</div></div>' +
+      '<div class="metric-box"><div class="m-val">' + last24h + '</div><div class="m-lbl">24h 内失败</div></div>' +
+    '</div>' +
+    ipsHtml +
+    (rows ? '<div class="auth-log-list">' + rows + '</div>' : '<div class="empty-state">暂无登录记录。</div>') +
+    (security.lastSuccessAt
+      ? '<div class="small muted" style="margin-top:8px;">最近成功登录：' +
+        esc(formatDateTime(security.lastSuccessAt)) + '</div>'
+      : '');
+}
+
+/** Collapses a long User-Agent string for the compact security list. */
+function shortenUserAgent(userAgent) {
+  const text = String(userAgent || '').replace(/\s+/g, ' ').trim();
+  return text.length > 60 ? text.slice(0, 59) + '…' : text;
+}
+
+/** Local-time formatter for the security feed (date + hour:minute). */
+function formatDateTime(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '未知';
+  const pad = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+    ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
 }
 
 function accountRecordQueryParams() {
@@ -400,6 +559,7 @@ function renderAccount(data) {
   $id('profileEmail').value = user.email || '';
   $id('profileTargetLevel').value = user.targetLevel || 'B1';
   $id('profileDailyGoal').value = user.dailyGoalXp ?? 50;
+  renderProfileVoiceField(user.preferredVoice);
   renderAvatarPicker(user.avatarColor || '#2563eb');
 
   // Cloud settings (device/sync config stored by the app).
@@ -968,6 +1128,49 @@ function renderAvatarPicker(selected) {
     'data-lp-click="selectAvatarColor" data-lp-args="' + lpJsonArgs([c]) + '" aria-label="选择头像颜色 ' + c + '"></button>').join('');
 }
 
+/**
+ * Renders the personal TTS voice select: "follow site default" plus the
+ * grouped Edge TTS catalogue (synced upstream list when available, bundled
+ * curated groups otherwise) plus a custom sentinel for catalogue-external
+ * names. Shared helpers come from the admin bundle section.
+ */
+function renderProfileVoiceField(preferredVoice) {
+  const select = $id('profilePreferredVoice');
+  const custom = $id('profilePreferredVoiceCustom');
+  if (!select || !custom) return;
+  const value = String(preferredVoice || '').trim();
+  const groups = typeof buildAdminVoiceGroups === 'function' ? buildAdminVoiceGroups() : [];
+  const known = new Set(groups.flatMap((group) => group.voices.map((voice) => voice.name)));
+  const isCustom = value !== '' && !known.has(value);
+  const parts = ['<option value=""' + (value === '' ? ' selected' : '') + '>跟随站点默认</option>'];
+  groups.forEach((group) => {
+    parts.push('<optgroup label="' + esc(group.label) + '">');
+    group.voices.forEach((voice) => {
+      const label = voice.note ? voice.name + '（' + voice.note + '）' : voice.name;
+      parts.push(
+        '<option value="' + esc(voice.name) + '"' + (value === voice.name ? ' selected' : '') + '>' +
+        esc(label) + '</option>',
+      );
+    });
+    parts.push('</optgroup>');
+  });
+  parts.push('<option value="__custom__"' + (isCustom ? ' selected' : '') + '>自定义音色（手动输入名称）</option>');
+  select.innerHTML = parts.join('');
+  custom.hidden = !isCustom;
+  if (isCustom) custom.value = value;
+}
+
+// One-time wiring: the sentinel option swaps in the free-text input.
+(function initProfileVoiceField() {
+  const select = $id('profilePreferredVoice');
+  const custom = $id('profilePreferredVoiceCustom');
+  if (!select || !custom) return;
+  select.addEventListener('change', () => {
+    custom.hidden = select.value !== '__custom__';
+    if (!custom.hidden && !custom.value) custom.focus();
+  });
+})();
+
 function selectAvatarColor(color) {
   const avatar = $id('accountAvatar');
   avatar.style.background = color;
@@ -986,12 +1189,22 @@ async function saveProfile() {
       dailyGoalXp: Number($id('profileDailyGoal').value),
       avatarColor: $id('accountAvatar').dataset.color || accountProfile?.user?.avatarColor,
     };
+    const voiceSelect = $id('profilePreferredVoice');
+    let preferredVoice = voiceSelect ? voiceSelect.value : '';
+    if (preferredVoice === '__custom__') {
+      preferredVoice = $id('profilePreferredVoiceCustom').value.trim();
+    }
+    body.preferredVoice = preferredVoice;
     const data = await api('/api/users/me/profile', { method: 'PUT', body });
     accountProfile.user = data.user;
     state.username = data.user.username;
+    // Make the personal voice effective for playback in this session right
+    // away, without waiting for the next reload.
+    setUserVoicePreference(data.user.preferredVoice);
     setStatus('资料已保存到云端', false, 'profileSaveStatus');
     toast('个人资料已更新', 'ok');
     renderAccount(accountProfile);
+    renderProfileUserCard(data.user);
   } catch (err) {
     setStatus(err.message, true, 'profileSaveStatus');
   } finally {
