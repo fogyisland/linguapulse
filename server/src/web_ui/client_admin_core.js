@@ -545,11 +545,12 @@ function adminDispatchAnnouncementsAction(action, arg, arg2) {
   return false;
 }
 
-function adminDispatchContentAction(action, arg) {
+function adminDispatchContentAction(action, arg, element) {
   if (action === 'applyAdminContentFilters') { applyAdminContentFilters(); return true; }
   if (action === 'resetAdminContentFilters') { resetAdminContentFilters(); return true; }
   if (action === 'openAdminStory') { openAdminStory(arg); return true; }
   if (action === 'adminContentPage') { adminContentPage(Number(arg) || 0); return true; }
+  if (action === 'adminVoiceSelectChanged') { handleAdminVoiceSelectChanged(element); return true; }
   if (action === 'saveAdminSite') { saveAdminSite(); return true; }
   if (action === 'saveAdminPolicy') { saveAdminPolicy(); return true; }
   if (action === 'saveAdminDonation') { saveAdminDonation(); return true; }
@@ -596,7 +597,7 @@ function adminDispatchAction(action, arg, arg2, element) {
   if (adminDispatchTrackingAction(action, arg, arg2, element)) return;
   if (adminDispatchLogsAction(action, arg, arg2, element)) return;
   if (adminDispatchAnnouncementsAction(action, arg, arg2)) return;
-  if (adminDispatchContentAction(action, arg)) return;
+  if (adminDispatchContentAction(action, arg, element)) return;
   if (adminDispatchReleasesAction(action, arg, arg2)) return;
   if (adminDispatchSpeechAction(action)) return;
   if (adminDispatchLinksAction(action, arg, arg2)) return;

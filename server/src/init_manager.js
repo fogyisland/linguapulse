@@ -52,9 +52,14 @@ export class InitManager {
     );
     this.envFilePath = options.envFilePath || path.join(this.serverRoot, '.env');
     this.dataDir = options.dataDir || path.join(this.serverRoot, 'data');
-    this.stateFilePath =
-      options.stateFilePath || path.join(this.dataDir, 'init-state.json');
     this.processEnv = options.processEnv || process.env;
+    // Deployment/testing override: relocate the init state file without
+    // moving the whole server root (used by isolated test servers so a test
+    // save never touches the real installation's init-state.json).
+    this.stateFilePath =
+      options.stateFilePath ||
+      this.processEnv.INIT_STATE_PATH ||
+      path.join(this.dataDir, 'init-state.json');
     this.platform = options.platform || process.platform;
     this.activateStore = null;
     this.verifyEdgeTts =

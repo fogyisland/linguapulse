@@ -202,22 +202,168 @@ async function loadAdminSiteSection() {
   }
 }
 
+/* ---------- Admin: site voice catalogue ---------- */
+
+/**
+ * Edge TTS English neural voices available for the site-wide reading voices.
+ * Grouped by accent so the admin console renders them as optgroups ("voice
+ * source" groups). Every entry is a real Edge TTS short name accepted by the
+ * server-side TTS proxy and matched by browser Web Speech voices.
+ */
+const ADMIN_EDGE_VOICE_GROUPS = [
+  {
+    label: 'Edge TTS · 美式英语',
+    voices: [
+      { name: 'en-US-AvaMultilingualNeural', note: '女声 · 多语种' },
+      { name: 'en-US-AndrewMultilingualNeural', note: '男声 · 多语种' },
+      { name: 'en-US-EmmaMultilingualNeural', note: '女声 · 多语种' },
+      { name: 'en-US-BrianMultilingualNeural', note: '男声 · 多语种' },
+      { name: 'en-US-AriaNeural', note: '女声（系统默认）' },
+      { name: 'en-US-JennyNeural', note: '女声' },
+      { name: 'en-US-GuyNeural', note: '男声' },
+      { name: 'en-US-AnaNeural', note: '童声' },
+      { name: 'en-US-ChristopherNeural', note: '男声' },
+      { name: 'en-US-EricNeural', note: '男声' },
+      { name: 'en-US-RogerNeural', note: '男声' },
+    ],
+  },
+  {
+    label: 'Edge TTS · 英式英语',
+    voices: [
+      { name: 'en-GB-SoniaNeural', note: '女声' },
+      { name: 'en-GB-RyanNeural', note: '男声' },
+      { name: 'en-GB-LibbyNeural', note: '女声' },
+      { name: 'en-GB-MaisieNeural', note: '童声' },
+      { name: 'en-GB-ThomasNeural', note: '男声' },
+      { name: 'en-GB-OliviaNeural', note: '女声' },
+    ],
+  },
+  {
+    label: 'Edge TTS · 澳式英语',
+    voices: [
+      { name: 'en-AU-NatashaNeural', note: '女声' },
+      { name: 'en-AU-WilliamNeural', note: '男声' },
+    ],
+  },
+  {
+    label: 'Edge TTS · 其他英语区',
+    voices: [
+      { name: 'en-CA-ClaraNeural', note: '加拿大 · 女声' },
+      { name: 'en-CA-LiamNeural', note: '加拿大 · 男声' },
+      { name: 'en-IE-EmilyNeural', note: '爱尔兰 · 女声' },
+      { name: 'en-IE-ConnorNeural', note: '爱尔兰 · 男声' },
+      { name: 'en-IN-NeerjaNeural', note: '印度 · 女声' },
+      { name: 'en-IN-PrabhatNeural', note: '印度 · 男声' },
+      { name: 'en-NZ-MollyNeural', note: '新西兰 · 女声' },
+      { name: 'en-NZ-MitchellNeural', note: '新西兰 · 男声' },
+      { name: 'en-ZA-LeahNeural', note: '南非 · 女声' },
+      { name: 'en-ZA-LukeNeural', note: '南非 · 男声' },
+      { name: 'en-SG-LunaNeural', note: '新加坡 · 女声' },
+      { name: 'en-SG-WayneNeural', note: '新加坡 · 男声' },
+      { name: 'en-HK-YanNeural', note: '香港 · 女声' },
+      { name: 'en-HK-AdamNeural', note: '香港 · 男声' },
+    ],
+  },
+];
+
+/** Sentinel option value that switches a voice field into free-text mode. */
+const ADMIN_VOICE_CUSTOM_VALUE = '__custom__';
+
+const ADMIN_VOICE_KNOWN_NAMES = ADMIN_EDGE_VOICE_GROUPS.flatMap(
+  (group) => group.voices.map((voice) => voice.name),
+);
+
+/**
+ * Renders one site voice field as a grouped <select> ("voice source" groups)
+ * plus a hidden free-text input for names outside the catalogue. The original
+ * input keeps its id so saveAdminSite continues to read the resolved value
+ * from it; the select change handler keeps the two in sync.
+ */
+function adminVoiceFieldHtml(fieldId, label, value, options) {
+  const allowEmpty = Boolean(options && options.allowEmpty);
+  const required = Boolean(options && options.required);
+  const hint = (options && options.hint) || '';
+  const normalized = String(value || '').trim();
+  const isKnown = ADMIN_VOICE_KNOWN_NAMES.indexOf(normalized) >= 0;
+  // A required field with an empty stored value must surface the custom input
+  // so the mismatch between the select preview and the saved value is visible.
+  const isCustom = !isKnown && (!allowEmpty || normalized !== '');
+  const parts = [
+    '<label class="form-row" for="' + fieldId + 'Select"><span>' + esc(label) + '</span>',
+    '<select id="' + fieldId + 'Select" data-admin-change="adminVoiceSelectChanged" data-voice-target="' + fieldId + '"' + (required ? ' required' : '') + '>',
+  ];
+  if (allowEmpty) {
+    parts.push('<option value=""' + (normalized === '' ? ' selected' : '') + '>（留空 = 使用默认朗读音色）</option>');
+  }
+  ADMIN_EDGE_VOICE_GROUPS.forEach((group) => {
+    parts.push('<optgroup label="' + esc(group.label) + '">');
+    group.voices.forEach((voice) => {
+      const optionLabel = voice.note ? voice.name + '（' + voice.note + '）' : voice.name;
+      parts.push(
+        '<option value="' + esc(voice.name) + '"' + (normalized === voice.name ? ' selected' : '') + '>' +
+        esc(optionLabel) + '</option>',
+      );
+    });
+    parts.push('</optgroup>');
+  });
+  parts.push(
+    '<option value="' + ADMIN_VOICE_CUSTOM_VALUE + '"' + (isCustom ? ' selected' : '') + '>' +
+    '自定义音色（手动输入名称）</option>',
+  );
+  parts.push('</select>');
+  parts.push(
+    '<input id="' + fieldId + '" type="text" maxlength="80" placeholder="例如 en-US-AriaNeural" ' +
+    'aria-label="' + esc(label) + '（自定义音色名）" value="' + esc(normalized) + '"' +
+    (isCustom ? '' : ' hidden') + ' />',
+  );
+  if (hint) {
+    parts.push('<span class="small muted">' + esc(hint) + '</span>');
+  }
+  parts.push('</label>');
+  return parts.join('');
+}
+
+/**
+ * Keeps a voice field's select and hidden text input in sync: picking a
+ * catalogue entry hides and fills the input, picking the custom sentinel
+ * reveals it for free-text entry.
+ */
+function handleAdminVoiceSelectChanged(select) {
+  if (!select) return;
+  const fieldId = select.getAttribute('data-voice-target') || '';
+  const input = fieldId ? $id(fieldId) : null;
+  if (!input) return;
+  if (select.value === ADMIN_VOICE_CUSTOM_VALUE) {
+    input.hidden = false;
+    if (!input.value) input.focus();
+    return;
+  }
+  input.hidden = true;
+  input.value = select.value;
+}
+
 function adminSiteIdentityPanelHtml(st, site) {
   return '<div class="card admin-panel">' +
     '<h3 class="admin-panel-title">站点身份与音色设置</h3>' +
-    '<p class="small muted au-note">这里的名称、描述与音色配置会同步到门户页眉/标题、公开站点信息接口以及初始化状态文件。音色请填写 Edge TTS 名称（如 en-US-AriaNeural / en-US-GuyNeural）；单句朗读用于词汇、绘本与听写跟读，对话英语用于日常口语与商务对话课程。浏览器会按说话人名称匹配本机音色，匹配不到时使用系统英文音色。</p>' +
+    '<p class="small muted au-note">这里的名称、描述与音色配置会同步到门户页眉/标题、公开站点信息接口以及初始化状态文件。音色从下拉列表按来源分组选择（Edge TTS 在线神经音色，按美式/英式/澳式/其他英语区归类）；清单外的音色选「自定义音色」手动输入名称。单句朗读用于词汇、绘本与听写跟读，对话英语用于日常口语与商务对话课程。浏览器会按说话人名称匹配本机音色，匹配不到时使用系统英文音色。</p>' +
     '<form class="admin-form" data-admin-submit="saveAdminSite">' +
       '<div class="admin-form-grid">' +
         '<label class="form-row" for="adminSiteName"><span>站点名称</span>' +
           '<input id="adminSiteName" type="text" maxlength="80" value="' + esc(site.name || '') + '" required /></label>' +
         '<label class="form-row" for="adminSiteUrl"><span>站点公开地址（http/https，可留空）</span>' +
           '<input id="adminSiteUrl" type="url" maxlength="200" placeholder="https://example.com" value="' + esc(site.publicUrl || '') + '" /></label>' +
-        '<label class="form-row" for="adminSiteVoice"><span>默认朗读音色（兜底）</span>' +
-          '<input id="adminSiteVoice" type="text" maxlength="80" placeholder="en-US-AriaNeural" value="' + esc(site.defaultVoice || '') + '" required /></label>' +
-        '<label class="form-row" for="adminSiteReadingVoice"><span>单句朗读音色（可留空）</span>' +
-          '<input id="adminSiteReadingVoice" type="text" maxlength="80" placeholder="留空则使用默认朗读音色" value="' + esc(site.readingVoice || '') + '" /></label>' +
-        '<label class="form-row" for="adminSiteDialogueVoice"><span>对话英语音色（可留空）</span>' +
-          '<input id="adminSiteDialogueVoice" type="text" maxlength="80" placeholder="留空则使用默认朗读音色" value="' + esc(site.dialogueVoice || '') + '" /></label>' +
+        adminVoiceFieldHtml('adminSiteVoice', '默认朗读音色（兜底）', site.defaultVoice || '', {
+          required: true,
+          hint: '所有未单独指定音色的朗读场景均使用它。',
+        }) +
+        adminVoiceFieldHtml('adminSiteReadingVoice', '单句朗读音色（可留空）', site.readingVoice || '', {
+          allowEmpty: true,
+          hint: '词汇、绘本与听写跟读场景；留空则使用默认朗读音色。',
+        }) +
+        adminVoiceFieldHtml('adminSiteDialogueVoice', '对话英语音色（可留空）', site.dialogueVoice || '', {
+          allowEmpty: true,
+          hint: '日常口语与商务对话课程；留空则使用默认朗读音色。',
+        }) +
       '</div>' +
       '<label class="form-row" for="adminSiteDesc"><span>站点描述（最多 300 字）</span>' +
         '<textarea id="adminSiteDesc" rows="3" maxlength="300">' + esc(site.description || '') + '</textarea></label>' +

@@ -3723,6 +3723,49 @@ test('portal client TAB_ORDER covers every server route (donate regression)', ()
   assert.ok(donate.includes('function loadDonatePage'), 'client_donate.js must define loadDonatePage');
 });
 
+test('admin site voices render as a grouped select with a custom fallback', () => {
+  // The admin console renders the three site voice fields as selects grouped
+  // by voice source (accent) with a hidden text input for custom names. The
+  // change dispatcher must know the adminVoiceSelectChanged action.
+  const content = fs.readFileSync(
+    new URL('../src/web_ui/client_admin_content.js', import.meta.url),
+    'utf8',
+  );
+  const core = fs.readFileSync(
+    new URL('../src/web_ui/client_admin_core.js', import.meta.url),
+    'utf8',
+  );
+  assert.ok(
+    content.includes('const ADMIN_EDGE_VOICE_GROUPS = ['),
+    'client_admin_content.js must declare the Edge voice catalogue',
+  );
+  assert.ok(
+    content.includes("data-admin-change=\"adminVoiceSelectChanged\""),
+    'voice selects must be wired to the delegated change dispatcher',
+  );
+  assert.ok(
+    core.includes("if (action === 'adminVoiceSelectChanged')"),
+    'adminDispatchContentAction must handle adminVoiceSelectChanged',
+  );
+  const groupMatches = [...content.matchAll(/\{ name: '([A-Za-z0-9-]+)'/g)];
+  assert.ok(groupMatches.length >= 20, 'voice catalogue should list a useful set of voices');
+  const voicePattern = /^en-[A-Z]{2}-[A-Za-z]+Neural$/;
+  for (const match of groupMatches) {
+    assert.match(
+      match[1],
+      voicePattern,
+      `voice "${match[1]}" is not a valid Edge TTS short name`,
+    );
+  }
+  // The three site fields must render through the grouped select helper.
+  for (const fieldId of ['adminSiteVoice', 'adminSiteReadingVoice', 'adminSiteDialogueVoice']) {
+    assert.ok(
+      content.includes("adminVoiceFieldHtml('" + fieldId + "'"),
+      `field ${fieldId} must render via adminVoiceFieldHtml`,
+    );
+  }
+});
+
 test('client releases: admins upload, edit, publish/delete installers and public downloads support ranges', async () => {
   const { dir, store } = createTempStore();
   const releasesDir = path.join(dir, 'releases');
