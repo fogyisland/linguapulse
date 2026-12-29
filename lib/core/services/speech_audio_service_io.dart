@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import '../models/cloud_provider_config.dart';
+import 'system_tts_service.dart';
 
 /// Cross-platform audio service for lesson sentence TTS playback (Dictation),
 /// cloud Edge-TTS proxy synthesis, and user recording WAV replay
@@ -22,6 +23,7 @@ class SpeechAudioService {
       : _httpClient = httpClient ?? http.Client();
 
   final http.Client _httpClient;
+  final SystemTtsService _systemTts = SystemTtsService();
   Process? _activeProcess;
   AudioPlayer? _justAudioPlayer;
   bool _isPlaying = false;
@@ -159,9 +161,14 @@ class SpeechAudioService {
     _isPlaying = true;
 
     try {
-      if (edgeTtsConfig != null &&
-          edgeTtsConfig.enabled &&
-          edgeTtsConfig.isConfigured) {
+      // Cloud voice is available when explicitly enabled in the settings OR
+      // when the user is signed in to a cloud account (the server accepts the
+      // account token as credentials), so a fresh install only needs a login
+      // for real neural playback instead of a manual setup detour.
+      final bool canUseEdgeProxy = edgeTtsConfig != null &&
+          edgeTtsConfig.isConfigured &&
+          (edgeTtsConfig.enabled || (authToken?.isNotEmpty ?? false));
+      if (canUseEdgeProxy) {
         try {
           final synth = await synthesizeFromEdgePort(
             text: text,
@@ -207,6 +214,15 @@ try {
         await _justAudioPlayer!.setAsset(audioAssetPath);
         await _justAudioPlayer!.setSpeed(speed);
         await _justAudioPlayer!.play();
+      } else if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+        // Real offline voice through the platform system TTS engine; falls
+        // back to a silent wait when the engine is unavailable (e.g. missing
+        // English voice data) so dictation timing still works.
+        final bool spoken = await _systemTts.speak(text, speed: speed);
+        if (!spoken) {
+          final durationMs = (2600 / speed).round();
+          await Future<void>.delayed(Duration(milliseconds: durationMs));
+        }
       } else {
         final durationMs = (2600 / speed).round();
         await Future<void>.delayed(Duration(milliseconds: durationMs));
@@ -281,6 +297,7 @@ if (\$player.NaturalDuration.HasTimeSpan) {
   /// Stops any ongoing TTS or audio playback immediately.
   Future<void> stop() async {
     _isPlaying = false;
+    await _systemTts.stop();
     final proc = _activeProcess;
     _activeProcess = null;
     if (proc != null) {

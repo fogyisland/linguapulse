@@ -344,8 +344,9 @@ class _DictationScreenState extends State<DictationScreen>
     final lesson = appState.currentLesson;
     final progress = appState.progress;
     final diffColor = AppTheme.difficultyColor(lesson.difficulty);
-    final usingEdgePort =
-        appState.edgeTtsConfig.enabled && appState.edgeTtsConfig.isConfigured;
+    final usingEdgePort = appState.edgeTtsConfig.isConfigured &&
+        (appState.edgeTtsConfig.enabled ||
+            appState.cloudSyncConfig.token.isNotEmpty);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
