@@ -547,6 +547,22 @@ function titleForTab(name, siteName) {
 /** Applies the public operational policy (maintenance notice, registration). */
 function applyPublicSitePolicy(policy) {
   const safe = policy && typeof policy === 'object' ? policy : {};
+  const rawRules =
+    safe.registration && typeof safe.registration === 'object'
+      ? safe.registration
+      : {};
+  registrationRules = {
+    requireEmail: Boolean(rawRules.requireEmail),
+    minUsernameLength: Math.min(
+      32,
+      Math.max(2, Math.trunc(Number(rawRules.minUsernameLength)) || 2),
+    ),
+    minPasswordLength: Math.min(
+      64,
+      Math.max(8, Math.trunc(Number(rawRules.minPasswordLength)) || 8),
+    ),
+    requireStrongPassword: Boolean(rawRules.requireStrongPassword),
+  };
   const banner = $id('maintenanceBanner');
   if (banner) {
     const on = Boolean(safe.maintenanceMode);
@@ -1599,9 +1615,51 @@ const AUTH_PAGE_COPY = {
 };
 let authMode = 'login';
 
+/** Admin-configurable registration rules pushed via /api/site-info. */
+const DEFAULT_REGISTRATION_RULES = Object.freeze({
+  requireEmail: false,
+  minUsernameLength: 2,
+  minPasswordLength: 8,
+  requireStrongPassword: false,
+});
+let registrationRules = { ...DEFAULT_REGISTRATION_RULES };
+
+const REGISTRATION_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 /** Registration can be switched off from the admin site policy. */
 function isRegistrationOpen() {
   return document.documentElement.dataset.registration !== 'closed';
+}
+
+/** Applies the stored rules to the register form (labels, min lengths,
+ *  required flags) so validation always mirrors the server contract. */
+function applyRegistrationRulesToForm() {
+  const emailLabel = document.querySelector('label[for="emailInput"]');
+  const emailInput = $id('emailInput');
+  const usernameInput = $id('usernameInput');
+  const passwordInput = $id('passwordInput');
+  const confirmInput = $id('passwordConfirmInput');
+  const isRegister = authMode === 'register';
+  if (emailLabel) {
+    emailLabel.textContent = isRegister && registrationRules.requireEmail
+      ? '邮箱（必填）'
+      : '邮箱（选填）';
+  }
+  if (emailInput) emailInput.required = isRegister && registrationRules.requireEmail;
+  if (usernameInput) {
+    usernameInput.minLength = registrationRules.minUsernameLength;
+  }
+  if (passwordInput) {
+    passwordInput.minLength = registrationRules.minPasswordLength;
+  }
+  if (confirmInput) {
+    confirmInput.minLength = registrationRules.minPasswordLength;
+  }
+  const passwordLabel = document.querySelector('label[for="passwordInput"]');
+  if (passwordLabel && isRegister) {
+    const strongHint = registrationRules.requireStrongPassword ? '、需含字母和数字' : '';
+    passwordLabel.textContent = `密码（至少 ${registrationRules.minPasswordLength} 位${strongHint}）`;
+  }
 }
 
 /** Canonical route paths a post-login `next` target may point to. */
@@ -1704,6 +1762,8 @@ function syncAuthPageMode() {
   setHidden('authPageTabs', !registrationOpen);
   setHidden('authPageFoot', !registrationOpen);
   setHidden('authConfirmField', !isRegister);
+  setHidden('authEmailField', !isRegister);
+  applyRegistrationRulesToForm();
   setHidden('loginBtn', isRegister);
   setHidden('registerBtn', !isRegister);
   const loginTab = $id('authTabLogin');
@@ -1723,7 +1783,7 @@ function syncAuthPageMode() {
 
 /** Restores the password inputs and feedback to their neutral state. */
 function resetAuthForm() {
-  ['usernameInput', 'passwordInput', 'passwordConfirmInput'].forEach((id) => {
+  ['usernameInput', 'passwordInput', 'passwordConfirmInput', 'emailInput'].forEach((id) => {
     const input = $id(id);
     if (input) input.value = '';
   });
@@ -1830,13 +1890,47 @@ async function authRequest(path, mode = authMode) {
   if (!usernameEl || !passwordEl) return;
   const u = usernameEl.value.trim();
   const p = passwordEl.value;
-  if (u.length < 2) { setStatus('用户名至少 2 位', true); usernameEl.focus(); return; }
-  if (p.length < 8) { setStatus('密码至少 8 位', true); passwordEl.focus(); return; }
+  if (u.length < registrationRules.minUsernameLength) {
+    setStatus(`用户名至少 ${registrationRules.minUsernameLength} 位`, true);
+    usernameEl.focus();
+    return;
+  }
+  if (p.length < registrationRules.minPasswordLength) {
+    setStatus(`密码至少 ${registrationRules.minPasswordLength} 位`, true);
+    passwordEl.focus();
+    return;
+  }
+  if (
+    isRegister &&
+    registrationRules.requireStrongPassword &&
+    (!/[A-Za-z]/.test(p) || !/\d/.test(p))
+  ) {
+    setStatus('密码必须同时包含字母和数字', true);
+    passwordEl.focus();
+    return;
+  }
   if (isRegister) {
     const confirmEl = $id('passwordConfirmInput');
     if (confirmEl && confirmEl.value !== p) {
       setStatus('两次输入的密码不一致', true);
       confirmEl.focus();
+      return;
+    }
+    const emailEl = $id('emailInput');
+    const email = emailEl ? emailEl.value.trim() : '';
+    if (registrationRules.requireEmail && !email) {
+      setStatus('请填写邮箱后再完成注册', true);
+      if (emailEl) emailEl.focus();
+      return;
+    }
+    if (email && !REGISTRATION_EMAIL_PATTERN.test(email)) {
+      setStatus('邮箱格式不正确', true);
+      if (emailEl) emailEl.focus();
+      return;
+    }
+    if (email && email.length > 120) {
+      setStatus('邮箱最多 120 个字符', true);
+      if (emailEl) emailEl.focus();
       return;
     }
   }
@@ -1846,7 +1940,12 @@ async function authRequest(path, mode = authMode) {
   setLoading(registerBtn, true);
   setStatus(isRegister ? '正在创建账号…' : '正在登录…', false);
   try {
-    const data = await api(path, { method: 'POST', body: { username: u, password: p } });
+    const payload = { username: u, password: p };
+    if (isRegister) {
+      const emailEl = $id('emailInput');
+      payload.email = emailEl ? emailEl.value.trim() : '';
+    }
+    const data = await api(path, { method: 'POST', body: payload });
     const returnTarget = authNextTarget(readAuthQuery().next);
     state.token = data.token;
     state.username = data.user.username;

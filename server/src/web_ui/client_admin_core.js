@@ -556,6 +556,14 @@ function adminDispatchSpeechAction(action) {
   return false;
 }
 
+function adminDispatchLinksAction(action, arg, arg2) {
+  if (action === 'openAdminFriendLinkEditor') { openAdminFriendLinkEditor(arg || ''); return true; }
+  if (action === 'saveAdminFriendLink') { saveAdminFriendLink(arg || ''); return true; }
+  if (action === 'toggleAdminFriendLinkEnabled') { toggleAdminFriendLinkEnabled(arg || '', arg2 === 'true'); return true; }
+  if (action === 'deleteAdminFriendLink') { deleteAdminFriendLink(arg || ''); return true; }
+  return false;
+}
+
 function adminDispatchAuditAction(action, arg, arg2, element) {
   if (action === 'applyAdminAuditFilter') { applyAdminAuditFilter(); return true; }
   if (action === 'resetAdminAuditFilters') { resetAdminAuditFilters(); return true; }
@@ -573,6 +581,7 @@ function adminDispatchAction(action, arg, arg2, element) {
   if (adminDispatchContentAction(action, arg)) return;
   if (adminDispatchReleasesAction(action, arg, arg2)) return;
   if (adminDispatchSpeechAction(action)) return;
+  if (adminDispatchLinksAction(action, arg, arg2)) return;
   if (adminDispatchAuditAction(action, arg, arg2, element)) return;
   console.warn('[admin] Unknown delegated action:', action);
 }

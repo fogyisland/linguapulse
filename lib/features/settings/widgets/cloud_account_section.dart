@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../../core/models/cloud_sync_models.dart';
 import '../../../core/services/app_state.dart';
 import '../../../core/theme/app_theme.dart';
+import 'register_account_dialog.dart';
 
 /// Small label/value pair used by the account summary card.
 class _SyncStat extends StatelessWidget {
@@ -98,14 +99,20 @@ class _CloudAccountSectionState extends State<CloudAccountSection> {
     });
   }
 
-  Future<void> _register() {
-    return _run((state) async {
-      await state.registerCloudAccount(
-        username: _userController.text.trim(),
-        password: _passController.text,
-      );
-      _passController.clear();
-      return '注册并登录成功！配置已同步到云端';
+  /// Opens the dedicated register dialog. Registration never reuses the
+  /// login-form values silently: the dialog collects and validates every
+  /// mandatory field (username, password, confirmation and the email address
+  /// when the server rules require it) before creating the account.
+  Future<void> _register() async {
+    final message = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const RegisterAccountDialog(),
+    );
+    if (!mounted || message == null) return;
+    setState(() {
+      _status = message;
+      _statusIsError = false;
     });
   }
 
@@ -201,7 +208,7 @@ class _CloudAccountSectionState extends State<CloudAccountSection> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '使用云端账号登录，课程、训练记录、CEFR 水平与接口配置会自动同步到本设备。',
+                  '使用云端账号登录，课程、训练记录、CEFR 水平与接口配置会自动同步到本设备。没有账号？点下方按钮注册。',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

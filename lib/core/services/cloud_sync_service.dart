@@ -39,16 +39,42 @@ class CloudSyncService {
     }
   }
 
+  /// Fetches the admin-configurable registration rules from the public
+  /// site-info endpoint. Any failure degrades to the safe defaults so the
+  /// register dialog stays usable against older servers.
+  Future<RegistrationRules> fetchRegistrationRules(String baseUrl) async {
+    try {
+      final res = await _client
+          .get(_uri(baseUrl, '/api/site-info'))
+          .timeout(const Duration(seconds: 6));
+      if (res.statusCode != 200) return RegistrationRules.defaults;
+      final map = jsonDecode(res.body);
+      if (map is! Map<String, dynamic>) return RegistrationRules.defaults;
+      final policy = map['policy'];
+      if (policy is! Map<String, dynamic>) return RegistrationRules.defaults;
+      return RegistrationRules.fromJson(policy);
+    } catch (_) {
+      return RegistrationRules.defaults;
+    }
+  }
+
   Future<({CloudSyncConfig config, UserLevelAssessment level})> register({
     required String baseUrl,
     required String username,
     required String password,
+    String email = '',
+    String displayName = '',
   }) async {
     final res = await _client
         .post(
           _uri(baseUrl, '/api/auth/register'),
           headers: const {'Content-Type': 'application/json'},
-          body: jsonEncode({'username': username, 'password': password}),
+          body: jsonEncode({
+            'username': username,
+            'password': password,
+            if (email.trim().isNotEmpty) 'email': email.trim(),
+            if (displayName.trim().isNotEmpty) 'displayName': displayName.trim(),
+          }),
         )
         .timeout(const Duration(seconds: 8));
 

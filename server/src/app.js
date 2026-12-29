@@ -697,15 +697,19 @@ export function createApp(initialStore, options = {}) {
             error: '当前站点已关闭新用户注册，请联系管理员',
           });
         }
+        // Registration rules are admin-configurable via the site policy.
+        const rules = policy.registration;
         const passwordPolicy = validatePassword(password);
-        if (username.length < 2) {
+        if (username.length < rules.minUsernameLength) {
           await recordAuthLog(store, req, {
             username,
             event: 'register',
             status: 'failed',
-            detail: '用户名至少 2 位',
+            detail: `用户名至少 ${rules.minUsernameLength} 位`,
           });
-          return sendJson(res, 400, { error: '用户名至少 2 位' });
+          return sendJson(res, 400, {
+            error: `用户名至少 ${rules.minUsernameLength} 位`,
+          });
         }
         if (!passwordPolicy.ok) {
           await recordAuthLog(store, req, {
@@ -715,6 +719,29 @@ export function createApp(initialStore, options = {}) {
             detail: passwordPolicy.error,
           });
           return sendJson(res, 400, { error: passwordPolicy.error });
+        }
+        if (password.length < rules.minPasswordLength) {
+          await recordAuthLog(store, req, {
+            username,
+            event: 'register',
+            status: 'failed',
+            detail: `密码至少 ${rules.minPasswordLength} 位`,
+          });
+          return sendJson(res, 400, {
+            error: `密码至少 ${rules.minPasswordLength} 位`,
+          });
+        }
+        if (
+          rules.requireStrongPassword &&
+          (!/[A-Za-z]/.test(password) || !/\d/.test(password))
+        ) {
+          await recordAuthLog(store, req, {
+            username,
+            event: 'register',
+            status: 'failed',
+            detail: '密码必须同时包含字母和数字',
+          });
+          return sendJson(res, 400, { error: '密码必须同时包含字母和数字' });
         }
         if (await store.findUserByUsername(username)) {
           await recordAuthLog(store, req, {
@@ -726,11 +753,46 @@ export function createApp(initialStore, options = {}) {
           return sendJson(res, 409, { error: '该用户名已注册' });
         }
 
+        // Email is optional by default; sites that require it reject empty
+        // values, and any provided address is format- and length-checked.
+        const email = typeof body.email === 'string' ? body.email.trim() : '';
+        if (email) {
+          if (email.length > 120) {
+            await recordAuthLog(store, req, {
+              username,
+              event: 'register',
+              status: 'failed',
+              detail: '邮箱最多 120 个字符',
+            });
+            return sendJson(res, 400, { error: '邮箱最多 120 个字符' });
+          }
+          if (!REGISTRATION_EMAIL_PATTERN.test(email)) {
+            await recordAuthLog(store, req, {
+              username,
+              event: 'register',
+              status: 'failed',
+              detail: '邮箱格式不正确',
+            });
+            return sendJson(res, 400, { error: '邮箱格式不正确' });
+          }
+        }
+        if (rules.requireEmail && !email) {
+          await recordAuthLog(store, req, {
+            username,
+            event: 'register',
+            status: 'failed',
+            detail: '本站要求注册时填写邮箱',
+          });
+          return sendJson(res, 400, { error: '请填写邮箱后再完成注册' });
+        }
+        const displayName =
+          typeof body.displayName === 'string' ? body.displayName.trim().slice(0, 40) : '';
+
         const user = await store.createUser({
           username,
           password,
-          displayName: body.displayName,
-          email: body.email,
+          displayName,
+          email,
         });
         await recordAuthLog(store, req, {
           userId: user.id,
@@ -1263,6 +1325,19 @@ export function createApp(initialStore, options = {}) {
                 return sendJson(res, 400, { error: normalizedPolicy.error });
               }
               policyPatch = normalizedPolicy.policy;
+            }
+            if (policyPatch && policyPatch.registration) {
+              // saveSitePolicy shallow-merges top-level keys, so the nested
+              // rules object must be folded into the current rules here to
+              // keep unspecified fields from the partial update intact.
+              const currentPolicy = await resolveSitePolicy(store);
+              policyPatch = {
+                ...policyPatch,
+                registration: {
+                  ...currentPolicy.registration,
+                  ...policyPatch.registration,
+                },
+              };
             }
             if (!sitePatch && !policyPatch) {
               return sendJson(res, 400, { error: '没有可更新的站点配置' });
@@ -3332,6 +3407,9 @@ async function recordAuthLog(
 /* ---------------- Friend links (stored in siteSettings.friendLinks) ---------------- */
 
 const FRIEND_LINKS_MAX = 50;
+
+/** Pragmatic email shape check: one @, a dot in the domain, no whitespace. */
+const REGISTRATION_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Reads the stored friend links. Corrupted or missing shapes degrade to an

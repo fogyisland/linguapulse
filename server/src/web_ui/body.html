@@ -1471,6 +1471,10 @@ AI 工具接入（MCP）
             <label for="passwordConfirmInput">确认密码</label>
             <input id="passwordConfirmInput" type="password" placeholder="请再次输入密码" autocomplete="new-password" minlength="8" />
           </div>
+          <div class="auth-field" id="authEmailField" hidden>
+            <label for="emailInput">邮箱（选填）</label>
+            <input id="emailInput" type="email" placeholder="用于找回账号与站点通知" autocomplete="email" maxlength="120" />
+          </div>
           <div id="authStatus" role="alert" aria-live="assertive"></div>
           <button class="btn-primary auth-submit" type="submit" id="loginBtn">登录</button>
           <button class="btn-primary auth-submit" type="button" id="registerBtn" data-lp-click="registerAccount" hidden>注册并登录</button>

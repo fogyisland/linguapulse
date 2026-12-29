@@ -2387,12 +2387,18 @@ test('admin enhancements: auth logs, announcements, bulk users, CSV export, site
     assert.ok(!usersCsv.text.includes('opsadmin'));
     assert.ok(!usersCsv.text.includes('passwordHash'));
 
-    // Site policy: registration switch + maintenance notice.
+    // Site policy: registration switch + maintenance notice + registration rules.
     const policyBefore = await reqJson('GET', '/api/site-info');
     assert.deepEqual(policyBefore.body.policy, {
       allowRegistration: true,
       maintenanceMode: false,
       maintenanceMessage: '',
+      registration: {
+        requireEmail: false,
+        minUsernameLength: 2,
+        minPasswordLength: 8,
+        requireStrongPassword: false,
+      },
     });
     const badPolicy = await reqJson('PUT', '/api/admin/site', { policy: { allowRegistration: 'yes' } }, adminHeaders);
     assert.equal(badPolicy.status, 400);
@@ -2410,6 +2416,12 @@ test('admin enhancements: auth logs, announcements, bulk users, CSV export, site
       allowRegistration: false,
       maintenanceMode: true,
       maintenanceMessage: '今晚 23:00 维护',
+      registration: {
+        requireEmail: false,
+        minUsernameLength: 2,
+        minPasswordLength: 8,
+        requireStrongPassword: false,
+      },
     });
     const publicPolicy = await reqJson('GET', '/api/site-info');
     assert.equal(publicPolicy.body.policy.allowRegistration, false);
@@ -2434,9 +2446,91 @@ test('admin enhancements: auth logs, announcements, bulk users, CSV export, site
     });
     assert.equal(reopenedRegister.status, 201);
 
+    // Registration rules: admin-configurable, partial updates fold into the
+    // stored rules, and /api/auth/register enforces them.
+    const badRuleType = await reqJson('PUT', '/api/admin/site', {
+      policy: { registration: { requireEmail: 'yes' } },
+    }, adminHeaders);
+    assert.equal(badRuleType.status, 400);
+    const badRuleRange = await reqJson('PUT', '/api/admin/site', {
+      policy: { registration: { minPasswordLength: 4 } },
+    }, adminHeaders);
+    assert.equal(badRuleRange.status, 400);
+    const partialRules = await reqJson('PUT', '/api/admin/site', {
+      policy: { registration: { minPasswordLength: 12 } },
+    }, adminHeaders);
+    assert.equal(partialRules.status, 200);
+    assert.deepEqual(partialRules.body.policy.registration, {
+      requireEmail: false,
+      minUsernameLength: 2,
+      minPasswordLength: 12,
+      requireStrongPassword: false,
+    }, 'a partial rules update keeps the untouched defaults');
+    const strictRules = await reqJson('PUT', '/api/admin/site', {
+      policy: {
+        registration: {
+          requireEmail: true,
+          requireStrongPassword: true,
+          minUsernameLength: 5,
+          minPasswordLength: 12,
+        },
+      },
+    }, adminHeaders);
+    assert.equal(strictRules.status, 200);
+    const strictPublic = await reqJson('GET', '/api/site-info');
+    assert.equal(strictPublic.body.policy.registration.requireEmail, true);
+
+    const shortUser = await reqJson('POST', '/api/auth/register', {
+      username: 'bob',
+      password: 'Str0ngPass12',
+      email: 'bob@example.com',
+    });
+    assert.equal(shortUser.status, 400);
+    const shortPass = await reqJson('POST', '/api/auth/register', {
+      username: 'ruler01',
+      password: 'Pass1234',
+      email: 'ruler@example.com',
+    });
+    assert.equal(shortPass.status, 400);
+    const weakPass = await reqJson('POST', '/api/auth/register', {
+      username: 'ruler01',
+      password: 'onlylettersx',
+      email: 'ruler@example.com',
+    });
+    assert.equal(weakPass.status, 400);
+    const missingEmail = await reqJson('POST', '/api/auth/register', {
+      username: 'ruler01',
+      password: 'Str0ngPass12',
+    });
+    assert.equal(missingEmail.status, 400);
+    const badEmail = await reqJson('POST', '/api/auth/register', {
+      username: 'ruler01',
+      password: 'Str0ngPass12',
+      email: 'not-an-email',
+    });
+    assert.equal(badEmail.status, 400);
+    const rulesRegister = await reqJson('POST', '/api/auth/register', {
+      username: 'ruler01',
+      password: 'Str0ngPass12',
+      email: 'ruler@example.com',
+      displayName: '规则测试员',
+    });
+    assert.equal(rulesRegister.status, 201);
+    assert.equal(rulesRegister.body.user.email, 'ruler@example.com');
+    const restoreRules = await reqJson('PUT', '/api/admin/site', {
+      policy: { registration: { requireEmail: false, requireStrongPassword: false, minUsernameLength: 2, minPasswordLength: 8 } },
+    }, adminHeaders);
+    assert.equal(restoreRules.status, 200);
+    assert.deepEqual(restoreRules.body.policy.registration, {
+      requireEmail: false,
+      minUsernameLength: 2,
+      minPasswordLength: 8,
+      requireStrongPassword: false,
+    });
+
     // Audit keyword search + audit CSV export.
     const auditPolicy = await reqJson('GET', '/api/admin/audit?action=site.policy_update', undefined, adminGetHeaders);
-    assert.equal(auditPolicy.body.total, 2);
+    assert.equal(auditPolicy.body.total, 5, 'policyUpdate + reopen + 3 registration-rule updates');
     const auditKeyword = await reqJson('GET', '/api/admin/audit?q=' + encodeURIComponent('批量'), undefined, adminGetHeaders);
     assert.ok(auditKeyword.body.total >= 2);
     assert.ok(auditKeyword.body.items.every((log) => /批量/.test(log.detail)));

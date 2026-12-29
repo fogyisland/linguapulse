@@ -233,10 +233,11 @@ function adminSiteIdentityPanelHtml(st, site) {
   '</div>';
 }
 
-function adminSitePolicyPanelHtml(st, policy, allowRegistration, maintenanceMode) {
+function adminSitePolicyPanelHtml(st, policy, allowRegistration, maintenanceMode, rules) {
+  const reg = rules || {};
   return '<div class="card admin-panel" id="adminPolicyPanel">' +
     '<h3 class="admin-panel-title">站点运行策略</h3>' +
-    '<p class="small muted au-note">关闭注册后新用户无法通过注册接口创建账号（返回 403），已有账号登录不受影响；开启维护模式后所有门户页面顶部会展示维护公告横幅，已登录用户仍可正常使用。策略保存后立即同步到公开站点信息接口。</p>' +
+    '<p class="small muted au-note">关闭注册后新用户无法通过注册接口创建账号（返回 403），已有账号登录不受影响；开启维护模式后所有门户页面顶部会展示维护公告横幅，已登录用户仍可正常使用。注册规则决定门户与客户端注册表单的必填项和校验，保存后立即同步到公开站点信息接口。</p>' +
     '<form class="admin-form" data-admin-submit="saveAdminPolicy">' +
       '<div class="admin-form-grid">' +
         '<label class="row admin-policy-toggle" for="adminPolicyAllowRegistration">' +
@@ -248,8 +249,22 @@ function adminSitePolicyPanelHtml(st, policy, allowRegistration, maintenanceMode
       '</div>' +
       '<label class="form-row" for="adminPolicyMaintenanceMessage"><span>维护公告内容（最多 200 字，留空则使用默认维护文案）</span>' +
         '<input id="adminPolicyMaintenanceMessage" type="text" maxlength="200" placeholder="例如：系统将于今晚 23:00 进行升级维护，预计 30 分钟。" value="' + esc(policy.maintenanceMessage || '') + '" /></label>' +
+      '<h4 class="admin-sub-title">注册规则</h4>' +
+      '<div class="admin-form-grid">' +
+        '<label class="form-row" for="adminPolicyMinUsername"><span>用户名最小长度（2–32 位）</span>' +
+          '<input id="adminPolicyMinUsername" type="number" min="2" max="32" step="1" value="' + esc(String(reg.minUsernameLength ?? 2)) + '" /></label>' +
+        '<label class="form-row" for="adminPolicyMinPassword"><span>密码最小长度（8–64 位）</span>' +
+          '<input id="adminPolicyMinPassword" type="number" min="8" max="64" step="1" value="' + esc(String(reg.minPasswordLength ?? 8)) + '" /></label>' +
+        '<label class="row admin-policy-toggle" for="adminPolicyRequireEmail">' +
+          '<input id="adminPolicyRequireEmail" type="checkbox"' + (reg.requireEmail ? ' checked' : '') + ' />' +
+          '<span>注册必须填写邮箱</span></label>' +
+        '<label class="row admin-policy-toggle" for="adminPolicyStrongPassword">' +
+          '<input id="adminPolicyStrongPassword" type="checkbox"' + (reg.requireStrongPassword ? ' checked' : '') + ' />' +
+          '<span>密码必须同时包含字母和数字</span></label>' +
+      '</div>' +
       '<div class="admin-kv-grid">' +
         '<div class="admin-kv"><div class="k">注册状态</div><div class="v">' + (allowRegistration ? '开放注册' : '已关闭注册') + '</div></div>' +
+        '<div class="admin-kv"><div class="k">邮箱要求</div><div class="v">' + (reg.requireEmail ? '注册必填' : '选填') + '</div></div>' +
         '<div class="admin-kv"><div class="k">服务状态</div><div class="v">' + (maintenanceMode ? '维护模式' : '正常服务') + '</div></div>' +
         '<div class="admin-kv"><div class="k">最近更新</div><div class="v">' + esc(adminFormatDateTime(st.updatedAt)) + '</div></div>' +
       '</div>' +
@@ -320,8 +335,12 @@ function renderAdminSiteSection() {
   const policy = st.policy || {};
   const allowRegistration = policy.allowRegistration !== false;
   const maintenanceMode = Boolean(policy.maintenanceMode);
+  const registrationRules =
+    policy.registration && typeof policy.registration === 'object'
+      ? policy.registration
+      : {};
   box.innerHTML = adminSiteIdentityPanelHtml(st, site) +
-    adminSitePolicyPanelHtml(st, policy, allowRegistration, maintenanceMode) +
+    adminSitePolicyPanelHtml(st, policy, allowRegistration, maintenanceMode, registrationRules) +
     adminDonationPanelHtml(st, st.donation || {}, st.donationQr || {}, st.about || {});
 }
 
@@ -597,12 +616,28 @@ async function saveAdminPolicy() {
     toast('维护公告最多 200 个字符', 'warn');
     return;
   }
+  const minUsername = Math.trunc(Number($id('adminPolicyMinUsername').value));
+  const minPassword = Math.trunc(Number($id('adminPolicyMinPassword').value));
+  if (!Number.isFinite(minUsername) || minUsername < 2 || minUsername > 32) {
+    toast('用户名最小长度必须是 2–32 的整数', 'warn');
+    return;
+  }
+  if (!Number.isFinite(minPassword) || minPassword < 8 || minPassword > 64) {
+    toast('密码最小长度必须是 8–64 的整数', 'warn');
+    return;
+  }
+  const registration = {
+    requireEmail: Boolean($id('adminPolicyRequireEmail').checked),
+    requireStrongPassword: Boolean($id('adminPolicyStrongPassword').checked),
+    minUsernameLength: minUsername,
+    minPasswordLength: minPassword,
+  };
   const btn = $id('adminPolicySaveBtn');
   setLoading(btn, true);
   try {
     const data = await api('/api/admin/site', {
       method: 'PUT',
-      body: { policy: { allowRegistration, maintenanceMode, maintenanceMessage } },
+      body: { policy: { allowRegistration, maintenanceMode, maintenanceMessage, registration } },
     });
     adminState.site.policy = data.policy || adminState.site.policy;
     if (data.site) adminState.site.info = data.site;

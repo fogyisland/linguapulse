@@ -432,6 +432,9 @@ body[data-tab="login"] .tab-panel.auth-page.active { display: flex; flex-directi
    in both themes, matching .hero-stat; the curriculum sidebar card follows
    the theme variables. */
 .friend-links-box { padding: 14px 16px; min-width: 0; flex: 1 1 220px; }
+/* display rules below must yield to the hidden attribute (UA [hidden] loses
+   to any explicit display declaration). */
+.friend-links-box[hidden], .hero-stats[hidden] { display: none; }
 .friend-links-title { margin: 0 0 8px; font-size: var(--fs-sm); font-weight: 900; letter-spacing: 0.2px; color: var(--ink); }
 .friend-links { display: flex; flex-direction: column; gap: 6px; }
 .friend-link {

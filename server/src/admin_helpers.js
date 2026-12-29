@@ -16,7 +16,101 @@ export const DEFAULT_SITE_POLICY = Object.freeze({
   allowRegistration: true,
   maintenanceMode: false,
   maintenanceMessage: '',
+  registration: Object.freeze({
+    requireEmail: false,
+    minUsernameLength: 2,
+    minPasswordLength: 8,
+    requireStrongPassword: false,
+  }),
 });
+
+/** Field bounds for the admin-configurable registration rules. */
+export const REGISTRATION_RULE_BOUNDS = Object.freeze({
+  minUsernameLength: Object.freeze({ min: 2, max: 32 }),
+  minPasswordLength: Object.freeze({ min: 8, max: 64 }),
+});
+
+/**
+ * Coerces a stored registration-rules object into the canonical shape with
+ * safe defaults. Out-of-range numbers are clamped instead of rejected so a
+ * corrupted settings document can never break registrations.
+ *
+ * @param {unknown} raw
+ * @returns {{ requireEmail: boolean, minUsernameLength: number, minPasswordLength: number, requireStrongPassword: boolean }}
+ */
+export function registrationRulesFromStored(raw) {
+  const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const clampInt = (value, bounds, fallback) => {
+    const num = Math.trunc(Number(value));
+    if (!Number.isFinite(num)) return fallback;
+    return Math.min(bounds.max, Math.max(bounds.min, num));
+  };
+  const fallback = DEFAULT_SITE_POLICY.registration;
+  return {
+    requireEmail:
+      typeof source.requireEmail === 'boolean'
+        ? source.requireEmail
+        : fallback.requireEmail,
+    minUsernameLength: clampInt(
+      source.minUsernameLength,
+      REGISTRATION_RULE_BOUNDS.minUsernameLength,
+      fallback.minUsernameLength,
+    ),
+    minPasswordLength: clampInt(
+      source.minPasswordLength,
+      REGISTRATION_RULE_BOUNDS.minPasswordLength,
+      fallback.minPasswordLength,
+    ),
+    requireStrongPassword:
+      typeof source.requireStrongPassword === 'boolean'
+        ? source.requireStrongPassword
+        : fallback.requireStrongPassword,
+  };
+}
+
+/**
+ * Validates a partial registration-rules patch sent from the admin console.
+ * Provided fields are type- and range-checked strictly; unknown fields are
+ * ignored so the web form may send extras.
+ *
+ * @param {unknown} patch
+ * @returns {{ ok: boolean, error?: string, rules?: Record<string, unknown> }}
+ */
+export function normalizeRegistrationRulesPatch(patch) {
+  if (patch === undefined) return { ok: true, rules: {} };
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+    return { ok: false, error: '注册规则必须是对象' };
+  }
+  const out = {};
+  if (patch.requireEmail !== undefined) {
+    if (typeof patch.requireEmail !== 'boolean') {
+      return { ok: false, error: '「邮箱必填」必须是布尔值' };
+    }
+    out.requireEmail = patch.requireEmail;
+  }
+  if (patch.requireStrongPassword !== undefined) {
+    if (typeof patch.requireStrongPassword !== 'boolean') {
+      return { ok: false, error: '「强密码」必须是布尔值' };
+    }
+    out.requireStrongPassword = patch.requireStrongPassword;
+  }
+  for (const [key, label] of [
+    ['minUsernameLength', '用户名最小长度'],
+    ['minPasswordLength', '密码最小长度'],
+  ]) {
+    if (patch[key] === undefined) continue;
+    const num = Math.trunc(Number(patch[key]));
+    const bounds = REGISTRATION_RULE_BOUNDS[key];
+    if (!Number.isFinite(num) || String(patch[key]).trim() === '') {
+      return { ok: false, error: `${label}必须是整数` };
+    }
+    if (num < bounds.min || num > bounds.max) {
+      return { ok: false, error: `${label}必须在 ${bounds.min}–${bounds.max} 之间` };
+    }
+    out[key] = num;
+  }
+  return { ok: true, rules: out };
+}
 
 /**
  * Validates and normalizes a partial user update sent from the admin console.
@@ -191,6 +285,11 @@ export function normalizeSitePolicyPatch(patch) {
     }
     out.maintenanceMessage = message;
   }
+  if (patch.registration !== undefined) {
+    const rules = normalizeRegistrationRulesPatch(patch.registration);
+    if (!rules.ok) return { ok: false, error: rules.error };
+    if (Object.keys(rules.rules).length > 0) out.registration = rules.rules;
+  }
   if (Object.keys(out).length === 0) {
     return { ok: false, error: '没有可更新的站点策略' };
   }
@@ -323,6 +422,7 @@ export function sitePolicyFromStored(raw) {
       typeof source.maintenanceMessage === 'string'
         ? source.maintenanceMessage.trim().slice(0, 200)
         : DEFAULT_SITE_POLICY.maintenanceMessage,
+    registration: registrationRulesFromStored(source.registration),
   };
 }
 

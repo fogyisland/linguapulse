@@ -224,6 +224,46 @@ class CloudSyncConfig {
   }
 }
 
+/// Admin-configurable registration rules pushed by the server through the
+/// public site-info endpoint. The client register dialog renders and
+/// validates against these rules so form requirements always mirror the
+/// server contract (missing or corrupted values fall back to the defaults).
+class RegistrationRules {
+  const RegistrationRules({
+    this.requireEmail = false,
+    this.minUsernameLength = 2,
+    this.minPasswordLength = 8,
+    this.requireStrongPassword = false,
+  });
+
+  /// Whether the email address is mandatory at registration.
+  final bool requireEmail;
+
+  /// Minimum username length (server bounds: 2–32).
+  final int minUsernameLength;
+
+  /// Minimum password length (server bounds: 8–64).
+  final int minPasswordLength;
+
+  /// Whether the password must contain both letters and digits.
+  final bool requireStrongPassword;
+
+  static const RegistrationRules defaults = RegistrationRules();
+
+  factory RegistrationRules.fromJson(Map<String, dynamic> json) {
+    final raw = json['registration'];
+    final source = raw is Map<String, dynamic> ? raw : json;
+    return RegistrationRules(
+      requireEmail: source['requireEmail'] as bool? ?? false,
+      minUsernameLength:
+          (source['minUsernameLength'] as num?)?.toInt().clamp(2, 32) ?? 2,
+      minPasswordLength:
+          (source['minPasswordLength'] as num?)?.toInt().clamp(8, 64) ?? 8,
+      requireStrongPassword: source['requireStrongPassword'] as bool? ?? false,
+    );
+  }
+}
+
 /// A single tracked learning attempt queued for or uploaded to the Node.js cloud.
 class LearningAttemptRecord {
   const LearningAttemptRecord({

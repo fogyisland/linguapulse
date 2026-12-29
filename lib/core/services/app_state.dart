@@ -507,11 +507,15 @@ class AppState extends ChangeNotifier {
     String? baseUrl,
     required String username,
     required String password,
+    String email = '',
+    String displayName = '',
   }) async {
     final res = await _cloudSync.register(
       baseUrl: _resolveCloudBaseUrl(baseUrl),
       username: username,
       password: password,
+      email: email,
+      displayName: displayName,
     );
     _cloudSyncConfig = res.config;
     _cloudLevel = res.level;
@@ -519,6 +523,12 @@ class AppState extends ChangeNotifier {
     await _configRepo.saveCachedCloudLevel(_cloudLevel);
     notifyListeners();
     await syncWithCloud();
+  }
+
+  /// Fetches the admin-configurable registration rules for the register
+  /// dialog. Falls back to the safe defaults on any error.
+  Future<RegistrationRules> fetchRegistrationRules({String? baseUrl}) {
+    return _cloudSync.fetchRegistrationRules(_resolveCloudBaseUrl(baseUrl));
   }
 
   Future<void> loginCloudAccount({
