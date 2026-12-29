@@ -766,3 +766,11 @@
 - **同步（copy-to-up.py 159.9s，门禁含 MySQL 5/5）**：提交 `7248d59`（25 文件，feat）。`Up/server` **3860 文件 / 545,885,785 字节**（+7 文件 / +174MB），`Up/server.rar` **4206 条目 / 443,381,680 字节**，SHA-256 `e6d4af3abc9b55365e5487ae508bb9e2c9f3fd4c3b3f0fa98c8769531457f12d`，**55 关键文件**哈希校验通过（KEY_FILES 本轮 += `src/tts_models.js`、`src/donations.js`、`src/web_ui/client_donate.js`、`assets/models/tts/manifest.json`——补上 §6.28 捐赠两文件漏登记）。
 - **踩坑**：①下载大文件 900s 前台超时被 SIGTERM kill——`curl -C -` 从 130,035,712 字节处续传完成；②Gradle APK 产物同名：先平板→拷贝→再手机→拷贝（哈希验证不同才继续）；③`flutter test` 里 `_fixtureBody` 顶层函数引用 main() 内局部常量会 undefined_identifier——fixture 常量提升到库顶层。
 - **局限与下一步**：①OOV 专名跳过发音（词表覆盖 ~5 万词条，学习句基本覆盖）；②合成在 UI isolate 同步执行（短句几百 ms，长句秒级，`maxNumSentences:1` 已限块）；③用户侧验证清单：真机装新 APK →「我的」页下载离线朗读模型（174MB 带进度）→ 关 Edge 开关或断网听真声；生产机部署后 `/api/speech/tts-models` 上线（部署包现含 174MB 权重，拷贝时间会显著变长）；④手机 Edge-TTS 出声验证仍等用户亲耳反馈（§6.27 遗留）。
+
+### 6.30 友情链接 MySQL 空列表修复：listFriendLinks 漏 await（2026-12-29）
+
+- **现象（生产机用户报告）**：后台 `admin?section=links` 创建友情链接成功（toast 提示成功），但列表永远空白、前台也不展示。
+- **根因（一行 await）**：app.js `listFriendLinks(store)` 是**同步函数**，直接调 `store.getSiteSettings()`——JSON store（store.js）同步返回对象所以本地 E2E 全过；**MySQL store（mysql_store.js）该方法 async 返回 Promise**，`typeof Promise === 'object'` 通过了守卫、`.friendLinks` 为 undefined → **永远返回 `[]`**。后果双杀：GET 列表恒空；POST 时 `current=[]` → `saveSiteSettings({friendLinks:[仅新条]})` 浅合并**覆盖丢历史**（库里只剩最后创建的一条）。app.js 其余 16 处 getSiteSettings 调用全部正确 await，唯此一处漏网（§6.26 E2E 只用临时 JSON store，MySQL 路径未被浏览器 E2E 覆盖——教训：**store 方法签名 async 化时必须全量 grep 调用点**）。
+- **修复（提交 `0212c5d`）**：`listFriendLinks` 改 async + 5 调用点（公开 GET /api/friend-links、admin GET/POST/PUT/DELETE）全部 await；回归测试 `cloud.test.js`「friend links survive an async-settings store」——把 JSON store 的 get/save settings 包装成 async 模拟 MySQL 形状，验证创建两条不丢、公开端点只出 enabled、停用/删除链路完整。**反向验证**：git stash 修复后跑单测恰好复现 `actual: 0, expected: 2`（即用户现象），恢复后通过。
+- **门禁与打包**：npm test **74/74**；MySQL 5/5；copy-to-up.py 161.7s：`Up/server` 3860 文件 / 545,889,687 字节，`Up/server.rar` 4206 条目 / **443,382,376 字节**，SHA-256 `f8bfee202fb9b7a9860407b77ab3fcd9f25e78c3299388d30e862a486e16fffe`，55 关键文件校验通过。
+- **生产数据补救**：部署修复版后，库里 friendLinks 仅剩**最后创建的一条**会出现在列表；更早创建的已被覆盖、无法找回（除非有 site_settings 旧备份），需手动重建。
