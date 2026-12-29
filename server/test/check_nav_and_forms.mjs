@@ -76,7 +76,11 @@ console.log('currentRate references:', (html.match(/currentRate/g) || []).length
 // dropdown; the mobile bottom nav intentionally mirrors a subset.
 const tabOrder = script.match(/const TAB_ORDER = \[(.*?)\];/)?.[1] || '';
 const order = [...tabOrder.matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
-if (order.length !== 16) {
+// 17 workspaces: overview, daily, curriculum, vocabulary, wordlists,
+// wordsprint, cetsprint, stories, dictation, speaking, profile, account,
+// download, donate, help, about, admin. Keep in sync with the server-side
+// PORTAL_TABS in web_page.js (the cloud tests assert both stay aligned).
+if (order.length !== 17) {
   console.error('TAB_ORDER could not be parsed from the client bundle (got ' + order.length + ' entries)');
   process.exit(1);
 }
@@ -117,6 +121,8 @@ const hasDirectDownloadTab = /<a class="nav-tab"[^>]*data-tab="download"[^>]*hre
 const hasDirectWordListTab = /<a class="nav-tab"[^>]*data-tab="wordlists"[^>]*href="\/wordlists"/.test(navTabsHtml);
 // The about page (project structure, author, donation) is public too.
 const hasDirectAboutTab = /<a class="nav-tab"[^>]*data-tab="about"[^>]*href="\/about"/.test(navTabsHtml);
+// The donate workspace is a public top-level destination in the top nav strip.
+const hasDirectDonateTab = /<a class="nav-tab"[^>]*data-tab="donate"[^>]*href="\/donate"/.test(navTabsHtml);
 const hasAboutMenuEntry = /data-tab="about"[^>]*href="\/about"/.test(userMenuHtml);
 const hasAboutFooterLink = /href="\/about"/.test(html.slice(html.indexOf('class="site-footer"')));
 const hasLegacyMorePopover = /navMore|nav-more/.test(html);
@@ -131,6 +137,7 @@ console.log(
   '| direct download tab:', hasDirectDownloadTab,
   '| direct word list tab:', hasDirectWordListTab,
   '| direct about tab:', hasDirectAboutTab,
+  '| direct donate tab:', hasDirectDonateTab,
   '| about menu entry:', hasAboutMenuEntry,
   '| about footer link:', hasAboutFooterLink,
   '| legacy more popover:', hasLegacyMorePopover,
@@ -146,6 +153,7 @@ if (
   !hasDirectDownloadTab ||
   !hasDirectWordListTab ||
   !hasDirectAboutTab ||
+  !hasDirectDonateTab ||
   !hasAboutMenuEntry ||
   !hasAboutFooterLink ||
   hasLegacyMorePopover
@@ -161,6 +169,7 @@ if (
       ' hasDirectDownloadTab=' + hasDirectDownloadTab +
       ' hasDirectWordListTab=' + hasDirectWordListTab +
       ' hasDirectAboutTab=' + hasDirectAboutTab +
+      ' hasDirectDonateTab=' + hasDirectDonateTab +
       ' hasAboutMenuEntry=' + hasAboutMenuEntry +
       ' hasAboutFooterLink=' + hasAboutFooterLink +
       ' hasLegacyMorePopover=' + hasLegacyMorePopover,

@@ -3675,6 +3675,54 @@ test('friend links survive an async-settings store (MySQL regression)', async ()
   }
 });
 
+test('portal client TAB_ORDER covers every server route (donate regression)', () => {
+  // The client resolves unknown tabs to the overview (home) workspace in
+  // resolveTabAccess/tabFromPathname. When the donate route was added to the
+  // server-side PORTAL_TABS but not to the client TAB_ORDER, every visit to
+  // /donate silently landed on the home page. This test keeps both route
+  // tables in lockstep by extracting them from the real sources.
+  const core = fs.readFileSync(
+    new URL('../src/web_ui/client_core.js', import.meta.url),
+    'utf8',
+  );
+  const clientMatch = /const TAB_ORDER = \[([^\]]+)\]/.exec(core);
+  assert.ok(clientMatch, 'client_core.js must declare a TAB_ORDER array');
+  const clientTabs = clientMatch[1]
+    .split(',')
+    .map((entry) => entry.trim().replace(/^['"]|['"]$/g, ''))
+    .filter(Boolean);
+
+  const page = fs.readFileSync(
+    new URL('../src/web_page.js', import.meta.url),
+    'utf8',
+  );
+  const serverMatch = /const PORTAL_TABS = \[([^\]]+)\]/.exec(page);
+  assert.ok(serverMatch, 'web_page.js must declare a PORTAL_TABS array');
+  const serverTabs = serverMatch[1]
+    .split(',')
+    .map((entry) => entry.trim().replace(/^['"]|['"]$/g, ''))
+    .filter(Boolean);
+
+  for (const route of serverTabs) {
+    assert.ok(
+      clientTabs.includes(route),
+      `client TAB_ORDER is missing server route "${route}" — visiting /${route} would fall back to the home page`,
+    );
+  }
+  // The donate workspace also needs its panel, title and loader wired up.
+  const body = fs.readFileSync(
+    new URL('../src/web_ui/body.html', import.meta.url),
+    'utf8',
+  );
+  assert.ok(body.includes('id="tab-donate"'), 'portal body must contain the donate panel');
+  assert.ok(core.includes("donate: '捐赠支持'"), 'TAB_TITLES must label the donate workspace');
+  const donate = fs.readFileSync(
+    new URL('../src/web_ui/client_donate.js', import.meta.url),
+    'utf8',
+  );
+  assert.ok(donate.includes('function loadDonatePage'), 'client_donate.js must define loadDonatePage');
+});
+
 test('client releases: admins upload, edit, publish/delete installers and public downloads support ranges', async () => {
   const { dir, store } = createTempStore();
   const releasesDir = path.join(dir, 'releases');
