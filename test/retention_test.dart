@@ -56,6 +56,96 @@ void main() {
     });
   });
 
+  group('review card cloud merge', () {
+    // Regression for the day-granularity merge flaw: device A finishes
+    // good->again on a card, device B only synced the intermediate "good"
+    // state (more repetitions) and pushes later. With the old counter-based
+    // tie-break the intermediate state would overwrite the final one.
+    const finalA = ReviewCard(
+      sentenceId: 's1',
+      repetitions: 0,
+      lapses: 1,
+      state: FsrsCardState.relearning,
+      dueDate: '2026-12-28',
+      lastReviewedAt: '2026-12-28',
+      lastReviewedAtMs: 1700000002000,
+    );
+    const intermediateB = ReviewCard(
+      sentenceId: 's1',
+      repetitions: 1,
+      state: FsrsCardState.review,
+      dueDate: '2026-12-29',
+      lastReviewedAt: '2026-12-28',
+      lastReviewedAtMs: 1700000001000,
+    );
+
+    test('later review time beats a stale intermediate state pushed later', () {
+      expect(ReviewCard.remoteWinsOver(finalA, intermediateB), isFalse);
+      expect(ReviewCard.remoteWinsOver(intermediateB, finalA), isTrue);
+    });
+
+    test('identical timestamps keep the richer counters', () {
+      const richer = ReviewCard(
+        sentenceId: 's1',
+        repetitions: 2,
+        lapses: 1,
+        lastReviewedAt: '2026-12-28',
+        lastReviewedAtMs: 1700000001000,
+      );
+      expect(ReviewCard.remoteWinsOver(richer, intermediateB), isFalse);
+      expect(ReviewCard.remoteWinsOver(intermediateB, richer), isTrue);
+    });
+
+    test('legacy documents without the timestamp fall back to day heuristics', () {
+      const legacyLocal = ReviewCard(
+        sentenceId: 's1',
+        repetitions: 1,
+        lastReviewedAt: '2026-12-28',
+      );
+      const newerDay = ReviewCard(
+        sentenceId: 's1',
+        repetitions: 1,
+        lastReviewedAt: '2026-12-29',
+      );
+      const sameDayMoreReps = ReviewCard(
+        sentenceId: 's1',
+        repetitions: 3,
+        lastReviewedAt: '2026-12-28',
+      );
+      expect(ReviewCard.remoteWinsOver(legacyLocal, newerDay), isTrue);
+      expect(ReviewCard.remoteWinsOver(legacyLocal, sameDayMoreReps), isTrue);
+      expect(ReviewCard.remoteWinsOver(sameDayMoreReps, legacyLocal), isFalse);
+    });
+
+    test('millisecond timestamp round-trips and stays omitted when unset', () {
+      final json = finalA.toJson();
+      expect(json['lastReviewedAtMs'], 1700000002000);
+      expect(ReviewCard.fromJson(json).lastReviewedAtMs, 1700000002000);
+
+      const legacy = ReviewCard(sentenceId: 's1');
+      expect(legacy.toJson().containsKey('lastReviewedAtMs'), isFalse);
+      expect(ReviewCard.fromJson(legacy.toJson()).lastReviewedAtMs, 0);
+    });
+
+    test('schedulers stamp the merge tie-breaker onto reviewed cards', () {
+      final fsrs = FsrsScheduler.review(
+        const ReviewCard(sentenceId: 's1'),
+        FsrsRating.good,
+        '2026-12-28',
+        reviewedAtMs: 1700000003000,
+      );
+      expect(fsrs.lastReviewedAtMs, 1700000003000);
+
+      final sm2 = Sm2Scheduler.review(
+        const ReviewCard(sentenceId: 's1'),
+        4,
+        '2026-12-28',
+        reviewedAtMs: 1700000004000,
+      );
+      expect(sm2.lastReviewedAtMs, 1700000004000);
+    });
+  });
+
   group('SM-2 scheduler', () {
     test('first success schedules a 1-day interval', () {
       const card = ReviewCard(sentenceId: 's1');

@@ -687,6 +687,96 @@ test('daily practice is deterministic per day and marks completion', async () =>
   }
 });
 
+test('custom lesson clientId idempotency and per-key settings merge', async () => {
+  const { dir, store } = createTempStore();
+  const server = await startServer({ store, port: 0, host: '127.0.0.1' });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const register = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'idemmerge',
+        password: 'pass1234',
+      }),
+    });
+    assert.equal(register.status, 201);
+    const { token } = await register.json();
+    const jsonAuth = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+
+    // Deterministic clientId: re-posting the same sentence stores one row.
+    const clientId = 'custom_9f86d081884c7d65';
+    for (let round = 0; round < 2; round += 1) {
+      const res = await fetch(`${baseUrl}/api/lessons`, {
+        method: 'POST',
+        headers: jsonAuth,
+        body: JSON.stringify({
+          text: 'Consistency beats intensity in the long run.',
+          translation: '坚持胜过冲刺。',
+          difficulty: 'B2',
+          category: '短文切分',
+          clientId,
+        }),
+      });
+      assert.equal(res.status, 201);
+    }
+    const list = await (await fetch(`${baseUrl}/api/lessons`, { headers: { Authorization: `Bearer ${token}` } })).json();
+    const custom = list.lessons.filter((lesson) => lesson.id === clientId);
+    assert.equal(custom.length, 1, 'same clientId must dedupe to one custom lesson');
+
+    // Settings: first push carries the full review-state section...
+    const firstSettings = await fetch(`${baseUrl}/api/users/me/settings`, {
+      method: 'PUT',
+      headers: jsonAuth,
+      body: JSON.stringify({
+        routingMode: 'hybrid',
+        reviewState: {
+          cards: {
+            s1: { sentenceId: 's1', repetitions: 2, dueDate: '2026-12-30', lastReviewedAt: '2026-12-28', lastReviewedAtMs: 1700000001000 },
+          },
+          totalReviews: 5,
+        },
+        updatedAt: '2026-12-28T10:00:00.000Z',
+      }),
+    });
+    assert.equal(firstSettings.status, 200);
+
+    // ...the newer configuration-only push must NOT wipe the cloud copy of
+    // the review cards (the client omits unchanged sections on purpose).
+    const secondSettings = await fetch(`${baseUrl}/api/users/me/settings`, {
+      method: 'PUT',
+      headers: jsonAuth,
+      body: JSON.stringify({
+        routingMode: 'local',
+        updatedAt: '2026-12-28T11:00:00.000Z',
+      }),
+    });
+    assert.equal(secondSettings.status, 200);
+    const saved = (await secondSettings.json()).settings;
+    assert.equal(saved.routingMode, 'local');
+    assert.ok(saved.reviewState, 'absent reviewState section must be preserved');
+    assert.equal(saved.reviewState.cards.s1.repetitions, 2);
+    assert.equal(saved.reviewState.totalReviews, 5);
+    assert.equal(saved.updatedAt, '2026-12-28T11:00:00.000Z');
+
+    // Older documents are still rejected by the timestamp gate.
+    const stale = await fetch(`${baseUrl}/api/users/me/settings`, {
+      method: 'PUT',
+      headers: jsonAuth,
+      body: JSON.stringify({
+        routingMode: 'hybrid',
+        updatedAt: '2026-12-28T09:00:00.000Z',
+      }),
+    });
+    assert.equal(stale.status, 200);
+    const staleDoc = (await stale.json()).settings;
+    assert.equal(staleDoc.routingMode, 'local', 'stale push must not replace the newer doc');
+  } finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('leaderboard ranks public learning data, supports metrics, me and excludes disabled users', async () => {
   const { dir, store } = createTempStore();
   const server = await startServer({ store, port: 0, host: '127.0.0.1' });

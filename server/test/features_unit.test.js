@@ -179,9 +179,11 @@ test('client_help: filterHelpFeatures filters by category and keyword, and respe
 
 test('client_core: splitEnglishSentences and importBatchLessons handle paragraph splitting and guest/cloud import', async () => {
   const coreJs = fs.readFileSync(path.join(webUiDir, 'client_core.js'), 'utf8');
-  // Extract only the pure sentence-splitting & batch-import functions so we
-  // don't trigger full DOM boot side-effects in the unit test.
-  const start = coreJs.indexOf('function splitEnglishSentences(');
+  // Extract the guest-lesson helpers plus the sentence-splitting & batch-import
+  // functions so we don't trigger full DOM boot side-effects in the unit test.
+  // The helper block (deterministic ids, localStorage guest store) sits right
+  // before splitEnglishSentences, so one slice covers everything under test.
+  const start = coreJs.indexOf('/* ---------- Personal sentence idempotency');
   assert.ok(start > 0);
   const snippet = coreJs.slice(start);
 
@@ -204,6 +206,40 @@ test('client_core: splitEnglishSentences and importBatchLessons handle paragraph
   assert.equal(guestCtx.state.lessons[1].text, 'First sentence.');
   assert.equal(guestCtx.state.lessons[2].text, 'Second sentence?');
 
+  // Guest imports persist to localStorage with a deterministic content id,
+  // and re-importing the same paragraph dedupes instead of duplicating.
+  const firstGuestId = guestCtx.state.lessons[1].id;
+  assert.match(firstGuestId, /^guest_[0-9a-f]{16}$/);
+  const persisted = JSON.parse(guestCtx.localStorage.getItem('lp_guest_lessons_v1'));
+  assert.equal(persisted.length, 2);
+
+  guestCtx.$id('batchText').value = 'First sentence. Second sentence?';
+  await guestCtx.importBatchLessons();
+  assert.equal(guestCtx.state.lessons.length, 3, 'same sentences must dedupe by deterministic id');
+
+  // Helpers are stable and distinguish content changes.
+  assert.equal(
+    guestCtx.customLessonClientId('Hi there, friend.', 'B1', '短文切分'),
+    guestCtx.customLessonClientId('Hi there, friend.', 'B1', '短文切分'),
+  );
+  assert.notEqual(
+    guestCtx.customLessonClientId('Hi there, friend.', 'B1', '短文切分'),
+    guestCtx.customLessonClientId('Hi there, friend.', 'B2', '短文切分'),
+  );
+
+  // Server entries win on id collision; guests append after the cloud list.
+  const merged = guestCtx.mergeGuestLessons(
+    [{ id: 'custom_x', text: 'cloud copy' }],
+    [{ id: 'custom_x', text: 'guest copy' }, { id: 'guest_y', text: 'local only' }],
+  );
+  assert.equal(merged.length, 2);
+  assert.equal(merged[0].text, 'cloud copy');
+  assert.equal(merged[1].id, 'guest_y');
+
+  // A corrupted store degrades to an empty list instead of throwing.
+  guestCtx.localStorage.setItem('lp_guest_lessons_v1', '{not-json');
+  assert.equal(guestCtx.loadGuestLessons().length, 0);
+
   const cloudCtx = createWebUiContext({ token: 'tok_123' });
   vm.runInContext(snippet, cloudCtx);
   cloudCtx.$id('batchText').value = 'One cloud sentence. Two cloud sentence!';
@@ -211,6 +247,19 @@ test('client_core: splitEnglishSentences and importBatchLessons handle paragraph
   assert.equal(cloudCtx.calls.api.length, 2);
   assert.equal(cloudCtx.calls.api[0].url, '/api/lessons');
   assert.equal(cloudCtx.calls.api[0].opts.body.text, 'One cloud sentence.');
+  assert.match(cloudCtx.calls.api[0].opts.body.clientId, /^custom_[0-9a-f]{16}$/);
+
+  // Sign-in migration uploads persisted guest lessons with the deterministic
+  // cloud id and clears the local store; failures would stay behind.
+  guestCtx.state.token = 'tok_guest_migrate';
+  await guestCtx.migrateGuestLessonsToCloud();
+  assert.equal(guestCtx.calls.api.length, 2);
+  assert.equal(
+    guestCtx.calls.api[0].opts.body.clientId,
+    'custom_' + firstGuestId.slice('guest_'.length),
+  );
+  assert.equal(JSON.parse(guestCtx.localStorage.getItem('lp_guest_lessons_v1')).length, 0);
+  assert.ok(guestCtx.calls.toast.some((t) => t.msg.includes('游客练习')));
 });
 
 test('client_studio: toggleDicScramble, appendScrambleWord and mistake wordbook work end-to-end', () => {

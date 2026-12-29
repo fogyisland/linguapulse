@@ -995,7 +995,14 @@ export class CloudStore {
     if (existing && existingAt > incomingAt) {
       return existing;
     }
+    // Per-top-level-key merge: sections present in the incoming document
+    // replace their stored counterpart; absent sections are preserved. The
+    // Flutter client omits `reviewState` from routine configuration pushes
+    // (it only re-uploads the card map when it actually changed), so a
+    // whole-document replace would silently drop the cloud copy of every
+    // card on such pushes.
     const doc = {
+      ...existing,
       ...settings,
       updatedAt: new Date(incomingAt || Date.now()).toISOString(),
       syncedAt: new Date().toISOString(),

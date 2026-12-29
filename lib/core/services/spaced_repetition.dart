@@ -1,183 +1,11 @@
 import 'dart:math' as math;
 
-/// Item category managed by the unified FSRS spaced-repetition scheduler.
-enum ReviewItemType {
-  sentence('sentence'),
-  wordbook('wordbook'),
-  vocab('vocab');
-
-  const ReviewItemType(this.id);
-  final String id;
-
-  static ReviewItemType fromId(String? raw) {
-    for (final value in ReviewItemType.values) {
-      if (value.id == raw) return value;
-    }
-    return ReviewItemType.sentence;
-  }
-}
-
-/// Memory state of a card in FSRS.
-enum FsrsCardState {
-  newCard(0),
-  learning(1),
-  review(2),
-  relearning(3);
-
-  const FsrsCardState(this.code);
-  final int code;
-
-  static FsrsCardState fromCode(int? code) {
-    for (final value in FsrsCardState.values) {
-      if (value.code == code) return value;
-    }
-    return FsrsCardState.newCard;
-  }
-}
-
-/// 4-point FSRS recall rating.
-enum FsrsRating {
-  again(1),
-  hard(2),
-  good(3),
-  easy(4);
-
-  const FsrsRating(this.value);
-  final int value;
-}
-
-/// Spaced-repetition memory card supporting both FSRS and legacy SM-2 fields.
-///
-/// Unifies scheduling across sentences, mistake-wordbook entries, and graded
-/// vocabulary items, while remaining backward-compatible with persisted SM-2
-/// JSON documents.
-class ReviewCard {
-  const ReviewCard({
-    required this.sentenceId,
-    this.itemType = ReviewItemType.sentence,
-    this.label = '',
-    this.repetitions = 0,
-    this.intervalDays = 0,
-    this.easeFactor = 2.5,
-    this.stability = 0.0,
-    this.difficulty = 5.0,
-    this.lapses = 0,
-    this.state = FsrsCardState.newCard,
-    this.dueDate = '',
-    this.lastReviewedAt = '',
-  });
-
-  /// Canonical card identifier (bare lesson id for sentences, or
-  /// `wordbook:<word>` / `vocab:<word>` for lexical items).
-  final String sentenceId;
-  final ReviewItemType itemType;
-  final String label;
-
-  /// Consecutive successful reviews.
-  final int repetitions;
-
-  /// Current interval in days (0 = new / learning).
-  final int intervalDays;
-
-  /// Legacy SM-2 easiness factor (>= 1.3), kept for backward compatibility.
-  final double easeFactor;
-
-  /// FSRS memory stability (in days, time for retrievability to drop to 90%).
-  final double stability;
-
-  /// FSRS item difficulty in [1.0, 10.0].
-  final double difficulty;
-
-  /// Number of times the card was forgotten after entering review state.
-  final int lapses;
-
-  /// Current FSRS state.
-  final FsrsCardState state;
-
-  /// When this card is next due (`yyyy-MM-dd`).
-  final String dueDate;
-  final String lastReviewedAt;
-
-  bool isDueOn(String day) =>
-      dueDate.isEmpty || dueDate.compareTo(day) <= 0;
-
-  ReviewCard copyWith({
-    String? sentenceId,
-    ReviewItemType? itemType,
-    String? label,
-    int? repetitions,
-    int? intervalDays,
-    double? easeFactor,
-    double? stability,
-    double? difficulty,
-    int? lapses,
-    FsrsCardState? state,
-    String? dueDate,
-    String? lastReviewedAt,
-  }) =>
-      ReviewCard(
-        sentenceId: sentenceId ?? this.sentenceId,
-        itemType: itemType ?? this.itemType,
-        label: label ?? this.label,
-        repetitions: repetitions ?? this.repetitions,
-        intervalDays: intervalDays ?? this.intervalDays,
-        easeFactor: easeFactor ?? this.easeFactor,
-        stability: stability ?? this.stability,
-        difficulty: difficulty ?? this.difficulty,
-        lapses: lapses ?? this.lapses,
-        state: state ?? this.state,
-        dueDate: dueDate ?? this.dueDate,
-        lastReviewedAt: lastReviewedAt ?? this.lastReviewedAt,
-      );
-
-  Map<String, dynamic> toJson() => {
-        'sentenceId': sentenceId,
-        'itemType': itemType.id,
-        if (label.isNotEmpty) 'label': label,
-        'repetitions': repetitions,
-        'intervalDays': intervalDays,
-        'easeFactor': easeFactor,
-        'stability': double.parse(stability.toStringAsFixed(4)),
-        'difficulty': double.parse(difficulty.toStringAsFixed(4)),
-        'lapses': lapses,
-        'state': state.code,
-        'dueDate': dueDate,
-        'lastReviewedAt': lastReviewedAt,
-      };
-
-  factory ReviewCard.fromJson(Map<String, dynamic> json) {
-    final reps = (json['repetitions'] as num?)?.toInt() ?? 0;
-    final interval = (json['intervalDays'] as num?)?.toInt() ?? 0;
-    final ease = (json['easeFactor'] as num?)?.toDouble() ?? 2.5;
-    final rawStability = (json['stability'] as num?)?.toDouble();
-    final rawDifficulty = (json['difficulty'] as num?)?.toDouble();
-    final rawState = (json['state'] as num?)?.toInt();
-
-    // Migrate legacy SM-2 cards smoothly when FSRS fields are absent.
-    final stability = rawStability ?? (interval > 0 ? interval.toDouble() : 0.0);
-    final difficulty = rawDifficulty ??
-        (10.0 - ((ease - 1.3) / (3.0 - 1.3)).clamp(0.0, 1.0) * 7.0)
-            .clamp(1.0, 10.0);
-    final state = rawState != null
-        ? FsrsCardState.fromCode(rawState)
-        : (reps > 0 ? FsrsCardState.review : FsrsCardState.newCard);
-
-    return ReviewCard(
-      sentenceId: json['sentenceId'] as String? ?? '',
-      itemType: ReviewItemType.fromId(json['itemType'] as String?),
-      label: json['label'] as String? ?? '',
-      repetitions: reps,
-      intervalDays: interval,
-      easeFactor: ease,
-      stability: stability,
-      difficulty: difficulty,
-      lapses: (json['lapses'] as num?)?.toInt() ?? 0,
-      state: state,
-      dueDate: json['dueDate'] as String? ?? '',
-      lastReviewedAt: json['lastReviewedAt'] as String? ?? '',
-    );
-  }
-}
+// The card data types (ReviewCard and friends) live in core/models so the
+// settings document can reference them without models -> services coupling.
+// Imported here for the schedulers below and re-exported so every existing
+// importer keeps working unchanged.
+import '../models/review_card.dart';
+export '../models/review_card.dart';
 
 /// FSRS (Free Spaced Repetition Scheduler, v4.5/5 compatible) implementation.
 ///
@@ -273,12 +101,18 @@ class FsrsScheduler {
   }
 
   /// Schedules the next review for [card] given [rating] on [today] (`yyyy-MM-dd`).
+  ///
+  /// [reviewedAtMs] is the wall-clock epoch millisecond of this review. It is
+  /// stamped onto the card as the cloud-merge tie-breaker (see
+  /// [ReviewCard.remoteWinsOver]); tests pass a fixed value, callers omit it.
   static ReviewCard review(
     ReviewCard card,
     FsrsRating rating,
     String today, {
     double requestRetention = defaultRequestRetention,
+    int? reviewedAtMs,
   }) {
+    final nowMs = reviewedAtMs ?? DateTime.now().millisecondsSinceEpoch;
     final isNew = card.state == FsrsCardState.newCard || card.stability <= 0;
 
     if (isNew) {
@@ -294,6 +128,7 @@ class FsrsScheduler {
           state: FsrsCardState.learning,
           dueDate: today,
           lastReviewedAt: today,
+          lastReviewedAtMs: nowMs,
         );
       }
       final interval = _nextInterval(s, requestRetention: requestRetention);
@@ -305,6 +140,7 @@ class FsrsScheduler {
         state: FsrsCardState.review,
         dueDate: Sm2Scheduler.addDays(today, interval),
         lastReviewedAt: today,
+        lastReviewedAtMs: nowMs,
       );
     }
 
@@ -354,7 +190,15 @@ class Sm2Scheduler {
   /// [quality] is 0–5, derived from the score (see [qualityFromScore]).
   /// Follows the classic SM-2 interval progression: 1 day, 6 days, then
   /// interval * ease. Failed reviews reset to re-learning tomorrow.
-  static ReviewCard review(ReviewCard card, int quality, String today) {
+  /// [reviewedAtMs] stamps the card for cloud-merge tie-breaking
+  /// (see [FsrsScheduler.review]).
+  static ReviewCard review(
+    ReviewCard card,
+    int quality,
+    String today, {
+    int? reviewedAtMs,
+  }) {
+    final nowMs = reviewedAtMs ?? DateTime.now().millisecondsSinceEpoch;
     if (quality < 3) {
       return ReviewCard(
         sentenceId: card.sentenceId,
@@ -363,6 +207,7 @@ class Sm2Scheduler {
         easeFactor: (card.easeFactor - 0.2).clamp(minEase, 3.0),
         dueDate: today,
         lastReviewedAt: today,
+        lastReviewedAtMs: nowMs,
       );
     }
 
@@ -383,6 +228,7 @@ class Sm2Scheduler {
       easeFactor: nextEase,
       dueDate: addDays(today, nextInterval),
       lastReviewedAt: today,
+      lastReviewedAtMs: nowMs,
     );
   }
 

@@ -650,6 +650,34 @@ test('mysql: accounts, auth, sync, settings, progress, lessons, admin cascade', 
     });
     assert.equal(settingsOld.body.settings.routingMode, 'hybrid');
 
+    // Per-key merge: a newer document that omits reviewState (the client's
+    // configuration-only push) must preserve the stored review cards.
+    const withCards = await jsonFetch(`${base}/api/users/me/settings`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({
+        settings: {
+          routingMode: 'hybrid',
+          reviewState: {
+            cards: { s1: { sentenceId: 's1', repetitions: 2, lastReviewedAtMs: 1700000001000 } },
+            totalReviews: 5,
+          },
+          updatedAt: '2026-12-24T11:00:00.000Z',
+        },
+      }),
+    });
+    assert.equal(withCards.body.settings.reviewState.cards.s1.repetitions, 2);
+    const configOnly = await jsonFetch(`${base}/api/users/me/settings`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({
+        settings: { edgeTts: { enabled: false }, updatedAt: '2026-12-24T12:00:00.000Z' },
+      }),
+    });
+    assert.equal(configOnly.body.settings.edgeTts.enabled, false);
+    assert.ok(configOnly.body.settings.reviewState, 'absent reviewState section must survive');
+    assert.equal(configOnly.body.settings.reviewState.totalReviews, 5);
+
     // Progress counters are persisted while derived XP stays authoritative.
     const progressPut = await jsonFetch(`${base}/api/users/me/progress`, {
       method: 'PUT',

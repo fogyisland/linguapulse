@@ -94,6 +94,14 @@ class AppState extends ChangeNotifier {
   /// Spaced-repetition memory state across sentences, mistake wordbook, and
   /// vocabulary items (FSRS).
   Map<String, ReviewCard> _reviewCards = const {};
+
+  /// Whether the local review state has unpublished changes (or has never
+  /// been pushed). The settings payload embeds the full review-state section
+  /// only while this flag is set — otherwise the section is omitted and the
+  /// server preserves its copy, keeping review-card data out of the routine
+  /// configuration round-trips (thousands of cards would push the settings
+  /// document towards the request size limit on every sync).
+  bool _reviewStateDirty = true;
   int _totalReviews = 0;
   int _newBestCount = 0;
 
@@ -186,6 +194,7 @@ class AppState extends ChangeNotifier {
     final next = FsrsScheduler.review(existing, rating, today);
     _reviewCards = {..._reviewCards, cardId: next};
     _totalReviews += 1;
+    _reviewStateDirty = true;
     unawaited(
       _configRepo
           .saveReviewState(_reviewCards, _totalReviews, _newBestCount)
@@ -282,6 +291,7 @@ class AppState extends ChangeNotifier {
       ..._reviewCards,
       sentenceId: card.copyWith(dueDate: _todayDateKey()),
     };
+    _reviewStateDirty = true;
   }
 
   UserProgress get progress => _progress;
@@ -809,6 +819,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       final attempts = _pendingAttempts;
+      final includedReviewState = _reviewStateDirty;
       final result = await _stateSync.push(
         config: _cloudSyncConfig,
         attempts: attempts,
@@ -818,6 +829,9 @@ class AppState extends ChangeNotifier {
       if (attempts.isNotEmpty) {
         _pendingAttempts = const [];
         await _configRepo.savePendingAttempts(_pendingAttempts);
+      }
+      if (includedReviewState) {
+        _reviewStateDirty = false;
       }
       await _applyCloudResult(result);
       _lastCloudSyncAt = result.syncedAt;
@@ -866,6 +880,11 @@ class AppState extends ChangeNotifier {
   }
 
   /// Serialises the current device configuration for cloud synchronization.
+  ///
+  /// The review-state section is embedded only while [_reviewStateDirty] is
+  /// set (cards changed locally, or never pushed). Omitting it on routine
+  /// configuration round-trips lets the server preserve its per-user copy
+  /// instead of re-uploading every card each time.
   Map<String, dynamic> _buildSettingsPayload() {
     final document = AppSettingsDocument(
       routingMode: _routingMode,
@@ -874,9 +893,9 @@ class AppState extends ChangeNotifier {
         _configs,
       ),
       edgeTtsConfig: _edgeTtsConfig,
-      reviewCards: _reviewCards,
-      totalReviews: _totalReviews,
-      newBestCount: _newBestCount,
+      reviewCards: _reviewStateDirty ? _reviewCards : null,
+      totalReviews: _reviewStateDirty ? _totalReviews : null,
+      newBestCount: _reviewStateDirty ? _newBestCount : null,
       updatedAt: _settingsUpdatedAt.isEmpty ? _settingsEpoch : _settingsUpdatedAt,
     );
     return document.toJson();
@@ -928,13 +947,8 @@ class AppState extends ChangeNotifier {
       final merged = Map<String, ReviewCard>.from(_reviewCards);
       var reviewChanged = false;
       for (final entry in doc.reviewCards!.entries) {
-        final local = merged[entry.key];
         final remote = entry.value;
-        if (local == null ||
-            remote.lastReviewedAt.compareTo(local.lastReviewedAt) > 0 ||
-            (remote.lastReviewedAt == local.lastReviewedAt &&
-                (remote.repetitions > local.repetitions ||
-                    remote.lapses > local.lapses))) {
+        if (ReviewCard.remoteWinsOver(merged[entry.key], remote)) {
           merged[entry.key] = remote;
           reviewChanged = true;
         }
@@ -990,11 +1004,15 @@ class AppState extends ChangeNotifier {
   /// authoritative (last-write-wins) document the cloud returns.
   Future<void> pushSettingsToCloud() async {
     if (!_cloudSyncConfig.isLoggedIn) return;
+    final includedReviewState = _reviewStateDirty;
     final saved = await _stateSync.pushSettings(
       config: _cloudSyncConfig,
       settings: _buildSettingsPayload(),
     );
     if (saved != null) {
+      if (includedReviewState) {
+        _reviewStateDirty = false;
+      }
       await _applySettingsDocument(saved);
     }
   }

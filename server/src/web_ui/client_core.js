@@ -899,6 +899,7 @@ async function loadLessons() {
   try {
     const data = await api('/api/lessons');
     state.lessons = Array.isArray(data.lessons) ? data.lessons : [];
+    applyGuestOverlay();
     if (Array.isArray(data.levels) && data.levels.length) state.levelGuide = data.levels;
     if (state.currentIdx >= state.lessons.length) state.currentIdx = 0;
     if (state.lastLessonId) {
@@ -1277,11 +1278,24 @@ async function addCustomLesson() {
   setLoading(btn, true);
   try {
     if (!state.token) {
-      state.lessons.push({ id: 'guest_' + Date.now(), text, translation: translation || '自定义练习句', ipa: '', difficulty, category, cues: [] });
+      const entry = {
+        id: guestLessonId(text, difficulty, category),
+        text,
+        translation: translation || '自定义练习句',
+        ipa: '',
+        difficulty,
+        category,
+        cues: [],
+      };
+      addGuestLessonEntry(entry);
+      applyGuestOverlay();
       openLesson(state.lessons.length - 1, 'dictation');
-      setStatus('已添加到当前会话（登录后可永久保存到云端）', false, 'customLessonStatus');
+      setStatus('已保存到本地，登录后自动同步到云端', false, 'customLessonStatus');
     } else {
-      await api('/api/lessons', { method: 'POST', body: { text, translation, difficulty, category } });
+      await api('/api/lessons', {
+        method: 'POST',
+        body: { text, translation, difficulty, category, clientId: customLessonClientId(text, difficulty, category) },
+      });
       $id('customText').value = '';
       $id('customTrans').value = '';
       setStatus('已保存到云端个人句库！', false, 'customLessonStatus');
@@ -1294,6 +1308,145 @@ async function addCustomLesson() {
   } finally {
     setLoading(btn, false);
   }
+}
+
+/* ---------- Personal sentence idempotency & guest lesson store ----------
+   Deterministic content-hash ids make sentence imports idempotent everywhere:
+   a batch retry, a login-time migration or a second device re-importing the
+   same sentence all reuse one `custom_<hash>` id instead of piling up
+   `custom_<random>` rows. Guest (signed-out) imports persist to localStorage
+   so they survive a page refresh, and migrate to the cloud on sign-in. */
+
+const GUEST_LESSONS_STORAGE_KEY = 'lp_guest_lessons_v1';
+const GUEST_LESSONS_MAX = 200;
+
+function fnv1a32(input, seed) {
+  let hash = seed >>> 0;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+}
+
+/**
+ * Stable 16-hex-char content fingerprint. Translation is deliberately
+ * excluded: the server already defaults it (`自定义练习句`), and the guest
+ * path stores a display translation while the signed-in path posts an empty
+ * one — the same sentence must map to the same id on both routes.
+ */
+function customLessonHash(text, difficulty, category) {
+  const basis = [String(text || ''), String(difficulty || ''), String(category || '')].join('\u0001');
+  return fnv1a32(basis, 0x811c9dc5) + fnv1a32(basis, 0x9747b28c);
+}
+
+function customLessonClientId(text, difficulty, category) {
+  return 'custom_' + customLessonHash(text, difficulty, category);
+}
+
+function guestLessonId(text, difficulty, category) {
+  return 'guest_' + customLessonHash(text, difficulty, category);
+}
+
+/**
+ * Pure guest-store reader: validates shape, caps the entry count, and never
+ * throws (a corrupted or quota-exceeded store degrades to an empty list).
+ * [storage] is injected so tests can run without a real localStorage.
+ */
+function readGuestLessonStore(storage, key, maxEntries) {
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((entry) => entry && typeof entry === 'object' && typeof entry.id === 'string' && typeof entry.text === 'string' && entry.text.length >= 3)
+      .slice(0, maxEntries);
+  } catch (err) {
+    console.warn('[lessons] guest lesson store unreadable:', err && err.message ? err.message : err);
+    return [];
+  }
+}
+
+/** Pure guest-store writer with the same cap; quota failures are non-fatal. */
+function writeGuestLessonStore(entries, storage, key, maxEntries) {
+  try {
+    storage.setItem(key, JSON.stringify(entries.slice(0, maxEntries)));
+  } catch (err) {
+    console.warn('[lessons] guest lesson store write failed:', err && err.message ? err.message : err);
+  }
+}
+
+/**
+ * Merges guest entries under the server-owned lesson list. Server entries
+ * win on id collision (a guest sentence that already migrated is served from
+ * the cloud), so the result never contains duplicates.
+ */
+function mergeGuestLessons(serverLessons, guestEntries) {
+  const seen = new Set(serverLessons.map((lesson) => String(lesson.id || '')));
+  const merged = serverLessons.slice();
+  for (const entry of guestEntries) {
+    if (seen.has(entry.id)) continue;
+    merged.push(entry);
+    seen.add(entry.id);
+  }
+  return merged;
+}
+
+function loadGuestLessons() {
+  return readGuestLessonStore(localStorage, GUEST_LESSONS_STORAGE_KEY, GUEST_LESSONS_MAX);
+}
+
+function saveGuestLessons(entries) {
+  writeGuestLessonStore(entries, localStorage, GUEST_LESSONS_STORAGE_KEY, GUEST_LESSONS_MAX);
+}
+
+/** Adds (or replaces, by id) one guest entry and persists the store. */
+function addGuestLessonEntry(entry) {
+  guestLessons = guestLessons.filter((existing) => existing.id !== entry.id);
+  guestLessons.push(entry);
+  saveGuestLessons(guestLessons);
+}
+
+/** Re-attaches the persisted guest lessons under the freshly loaded server list. */
+function applyGuestOverlay() {
+  const serverOwned = state.lessons.filter((lesson) => !String(lesson.id || '').startsWith('guest_'));
+  state.lessons = mergeGuestLessons(serverOwned, guestLessons);
+}
+
+let guestLessons = loadGuestLessons();
+
+/**
+ * Uploads persisted guest lessons to the personal library after sign-in.
+ * Deterministic clientIds make the migration idempotent (a retried login
+ * cannot duplicate rows); entries that fail stay local for the next attempt.
+ */
+async function migrateGuestLessonsToCloud() {
+  if (!state.token || !guestLessons.length) return;
+  const remaining = [];
+  let migrated = 0;
+  for (const entry of guestLessons) {
+    try {
+      await api('/api/lessons', {
+        method: 'POST',
+        body: {
+          text: entry.text,
+          translation: entry.translation,
+          difficulty: entry.difficulty,
+          category: entry.category,
+          clientId: customLessonClientId(entry.text, entry.difficulty, entry.category),
+        },
+      });
+      migrated += 1;
+    } catch (err) {
+      console.warn('[lessons] guest lesson migration failed:', entry.id, err && err.message ? err.message : err);
+      remaining.push(entry);
+    }
+  }
+  guestLessons = remaining;
+  saveGuestLessons(guestLessons);
+  if (migrated > 0) toast('已把 ' + migrated + ' 句游客练习同步到云端', 'ok');
+  if (remaining.length > 0) toast(remaining.length + ' 句练习暂未同步，已保留本地', 'warn');
 }
 
 /**
@@ -1323,9 +1476,9 @@ async function importBatchLessons() {
   try {
     const startIdx = state.lessons.length;
     if (!state.token) {
-      sentences.forEach((text, i) => {
-        state.lessons.push({
-          id: 'guest_batch_' + Date.now() + '_' + i,
+      sentences.forEach((text) => {
+        addGuestLessonEntry({
+          id: guestLessonId(text, difficulty, category),
           text,
           translation: '短文切分练习句',
           ipa: '',
@@ -1334,15 +1487,16 @@ async function importBatchLessons() {
           cues: [],
         });
       });
+      applyGuestOverlay();
       $id('batchText').value = '';
       renderLessonList();
       openLesson(startIdx, 'dictation');
-      setStatus('已切分并导入 ' + sentences.length + ' 句到当前会话', false, 'batchImportStatus');
+      setStatus('已切分并导入 ' + sentences.length + ' 句到本地，登录后自动同步到云端', false, 'batchImportStatus');
     } else {
       for (const text of sentences) {
         await api('/api/lessons', {
           method: 'POST',
-          body: { text, translation: '', difficulty, category },
+          body: { text, translation: '', difficulty, category, clientId: customLessonClientId(text, difficulty, category) },
         });
       }
       $id('batchText').value = '';
@@ -1641,6 +1795,8 @@ async function authRequest(path, mode = authMode) {
     toast(isRegister ? '注册成功，已自动登录' : '登录成功', 'ok');
     updateAuthUi();
     if (data.level) applyLevelView(data.level);
+    // Guest sentences saved while signed out move into the cloud library now.
+    await migrateGuestLessonsToCloud();
     await Promise.all([loadLessons(), fetchLevelAndHistory()]);
     if (typeof renderOverviewBriefing === 'function') renderOverviewBriefing();
     if (typeof loadLeaderboard === 'function') loadLeaderboard();

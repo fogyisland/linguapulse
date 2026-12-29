@@ -1876,7 +1876,15 @@ export class MysqlStore {
     const existingAt = existing ? normalizeTimestamp(existing.updatedAt) : 0;
     if (existing && existingAt > incomingAt) return existing;
     const updatedAt = new Date(incomingAt || Date.now()).toISOString();
-    const doc = { ...settings, updatedAt, syncedAt: new Date().toISOString() };
+    // Per-top-level-key merge — see store.js upsertSettings: sections absent
+    // from the incoming payload (e.g. reviewState on configuration-only
+    // pushes) must survive instead of being wiped by the replace.
+    const doc = {
+      ...existing,
+      ...settings,
+      updatedAt,
+      syncedAt: new Date().toISOString(),
+    };
     await this.pool.query(
       `INSERT INTO user_settings (user_id, payload, updated_at) VALUES (?, ?, ?)
        ON DUPLICATE KEY UPDATE payload = VALUES(payload), updated_at = VALUES(updated_at)`,

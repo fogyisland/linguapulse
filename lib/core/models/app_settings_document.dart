@@ -1,4 +1,4 @@
-import '../services/spaced_repetition.dart';
+import 'review_card.dart';
 import 'cloud_provider_config.dart';
 
 /// Serializable document mirroring the user's device configuration between

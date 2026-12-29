@@ -535,10 +535,13 @@ function showPhonemes(idx) {
   document.querySelectorAll('#spkReport .word-chip').forEach((el, i) => el.style.outline = i === selectedWordIdx ? '2px solid var(--indigo)' : 'none');
   const w = (a.words || [])[selectedWordIdx];
   if (!w) { panel.innerHTML = ''; return; }
+  const phonemes = w.phonemes || [];
   panel.innerHTML = '<div class="row between"><div><strong>' + esc(w.word) + '</strong> <span class="muted small">' + Math.round(w.accuracyScore) + ' 分</span></div>' +
     '<button type="button" class="btn-outline btn-sm" data-lp-click="speakWord" data-lp-args="' + lpJsonArgs([w.word]) + '">' + lpIcon('speaker', 14) + ' 听标准发音</button></div>' +
     '<div class="diff-wrap" style="margin-top:8px;">' +
-    (w.phonemes || []).map((p) => '<span class="chip ' + scoreChip(p.accuracyScore) + '" style="font-family:ui-monospace,monospace;">' + esc(p.symbol) + ' ' + Math.round(p.accuracyScore) + '</span>').join('') +
+    (phonemes.length
+      ? phonemes.map((p) => '<span class="chip ' + scoreChip(p.accuracyScore) + '" style="font-family:ui-monospace,monospace;">' + esc(p.symbol) + ' ' + Math.round(p.accuracyScore) + '</span>').join('')
+      : '<span class="muted small">该词暂无音素级数据：本地/服务端评分不做音素拆解，配置云端评测（Azure 等）后可获得完整音素诊断。</span>') +
     '</div>' +
     '<div class="small muted" style="margin-top:6px;">' + (w.errorType ? '问题类型：' + esc(w.errorType) : '发音基本到位，可对比示范朗读微调。') + '</div>';
 }
