@@ -6,7 +6,7 @@
 ## 0. 待办（2026-12-29 更新）
 
 - **[已完成 2026-12-28] 微信收款码**：用户已上传 `server/assets/donation/wechat-qr.jpg`（129,310 字节，JPEG 魔数正确），已随提交 `6b9b34a` 入库并在 `Up/server` 中发布；`about.js` 默认名探测自动识别，门户与各终端关于页已展示二维码。
-- **[待用户操作 · 需服务器权限] 部署最新 `Up/server` 到生产机**：线上 `https://english.docsop.com` 仍是旧构建（`/api/speech/models` 与 `/api/about` 曾返回 401）。最新包为 `Up/server`（3850 文件）或 `Up/server.rar`（4194 条目，SHA-256 见 §6 发布包表），部署后词表/关于/捐赠、深色模式、CSP 加固与安全接口才会在线上生效。
+- **[待用户操作 · 需服务器权限] 部署最新 `Up/server` 到生产机**：线上 `https://english.docsop.com` 仍是旧构建（`/api/speech/models` 与 `/api/about` 曾返回 401）。最新包为 `Up/server`（3851 文件）或 `Up/server.rar`（4195 条目，SHA-256 见 §6 发布包表），部署后词表/关于/捐赠、深色模式、CSP 加固、友情链接后台与安全接口才会在线上生效。
 - **[开发积压 · 已处理 2026-12-29]** §6.22 列出的 P1/P2 事项 **8 项已落地 6 项 + 1 项部分完成**（见 §6.24）：批量导入缺 `clientId` 幂等 ✅、游客批量导入刷新即丢 ✅（localStorage 持久化 + 登录补传）、复习卡整份文档上云膨胀 ✅（服务端按键合并 + 客户端脏段推送）、`ReviewCard` 日粒度合并语义 ✅（`lastReviewedAtMs` 毫秒仲裁）、`app_settings_document.dart` 反向依赖 ✅（数据类迁至 `core/models/review_card.dart`）、`pubspec.yaml` SDK 下限 ✅（`>=3.13.0`）、音素为空 ✅（门户评测词面板已加空态说明，G2P 拆解本身仍属 Phase 4）；**仅生词本云同步未实现**（设计备查见 §6.24 末）。
 - 平板上的 App 云端地址已切回 `https://english.docsop.com`（本地调试用的 `adb reverse` 方案已验证可行，需要时再用「我的 → 云端地址」临时切换）。
 
@@ -160,7 +160,7 @@
 | `Up/android/` | `lingua_pulse-android-phone.apk`（`main_android_mobile.dart`，`LP_TARGET=androidMobile`） | 144,333,311 字节（137.6 MB），SHA-256 `EE3A84BBCDE78EDF45B8F8FADDEF6BA21C2EEEAD41A3EA7232D70F304B36925D` |
 | `Up/android pad/` | `lingua_pulse-android-pad.apk`（`main_desktop_tablet.dart`，`LP_TARGET=desktopTablet`） | 144,333,311 字节（137.6 MB），SHA-256 `8056DEB12A8F22EED4730E098F6672C6F7D9DBFF7813AB7A6D2FD50CBCA73316` |
 | `Up/windows/` | `lingua_pulse.exe` + 依赖 DLL + `data/`（`main_desktop_tablet.dart`，`LP_TARGET=desktopTablet`） | 21 个文件，54,529,841 字节 |
-| `Up/server/` + `Up/server.rar` | Node 云服务 + Web 门户（`scripts/copy-to-up.py`） | 3850 文件 / 371,739,806 字节；rar 4194 条目 / 310,635,787 字节，SHA-256 `dc96c900c6a0159ac5475cf3f8b6bca80dd5f270cc84db5ac5dd0ccafda15011` |
+| `Up/server/` + `Up/server.rar` | Node 云服务 + Web 门户（`scripts/copy-to-up.py`） | 3851 文件 / 371,765,584 字节；rar 4195 条目 / 310,642,066 字节，SHA-256 `549fd7ab6906026130e4335260110982d321f8599e20d295c6b89d34ac6135e5` |
 
 > 两个 APK 均通过 `apksigner verify`，证书 `CN=LinguaPulse, OU=Mobile, O=Docosop, C=CN`（SHA-256 `79F47492…BCD7F8`）与 2026-12-27 keystore 一致。
 
@@ -703,5 +703,15 @@
 - **三端重建**：手机 APK 144,333,311 字节 SHA-256 `EE3A84BB…36925D` → **立即拷贝** → 平板 APK 144,333,311 字节 SHA-256 `8056DEB1…CA73316` → 拷贝 → Windows 构建 + `robocopy /MIR`（21 文件 / 54,529,841 字节，app.so 更新）；两次构建 144.7s / 59.5s / 52.1s。
 - **同步（2026-12-29 09:13:59–09:16:10，`scripts/copy-to-up.py`，耗时 134.2s）**：门禁全过后 `Up/server` **3850 文件 / 371,739,806 字节**，`Up/server.rar` **4194 条目 / 310,635,787 字节**，SHA-256 `dc96c900c6a0159ac5475cf3f8b6bca80dd5f270cc84db5ac5dd0ccafda15011`，`rar t` OK、平铺布局、50 个关键文件归档内哈希校验通过。
 - **生词本云同步设计备查（下一轮实现）**：现状门户 `client_studio.js` 生词本 `lp_wordbook_v1` 纯 localStorage，与 Flutter 端 mistake wordbook 各自独立。不做进 settings 文档（Flutter 端 settings 走 LWW 整段覆盖，会把另一端的生词本冲掉）；方案为**独立轻量接口**：`GET/PUT /api/users/me/wordbook`，服务端存独立行（JSON 与 MySQL 各加一表/一键），合并策略按 `word` 为键——`mistakes` 取 max、`lastAt` 取新、`mastered` 状态取「任一端已掌握」（幂等天然成立，无需 clientId）；客户端登录后拉取合并再推回，本地仍保留 localStorage 作离线缓存。
+
+### 6.25 友情链接：后台管理 + 门户右侧展示（2026-12-29）
+
+- **需求**：管理员在后台设置友情链接，前台网页右侧展示并可点击跳转（用户原话「放在网页的右边」）。提交 `848ec55`（12 文件 / 607 插入 / 12 删除，新增 `server/src/web_ui/client_admin_links.js`）。
+- **存储**：`siteSettings.friendLinks` 数组（`[{id, name, url, description, sortOrder, enabled, createdAt, updatedAt}]`，上限 50 条），复用 `getSiteSettings`/`saveSiteSettings` 浅合并——JSON 与 MySQL 两套存储**零迁移**。无 store 新方法，读写 helpers（`listFriendLinks`/`saveFriendLinks`/`sortFriendLinks`，损坏形状降级空列表）在 `app.js` 尾部 helper 区，`FRIEND_LINKS_MAX = 50`。
+- **端点**：公开 `GET /api/friend-links`（仅 enabled、按 sortOrder 升序稳定排序、`friendLinkPublicView` 只回 id/name/url/description）；管理员 `GET/POST/PUT/DELETE /api/admin/friend-links[/:id]`（照 announcements CRUD 模式），审计动作 `friend-link.create/update/delete`（`ADMIN_AUDIT_LABELS` 已登记）。校验 `normalizeFriendLinkPatch`（`admin_helpers.js`）：name 1–40、**URL 必须 `new URL` 解析成功且协议为 http/https（杜绝 `javascript:` 注入）**、description ≤120、sortOrder 0–9999；PUT 为 partial patch（保留未触及字段），POST 由服务端补默认（description ''、sortOrder 100、enabled true）与 `friend_` + randomUUID 前 8 位 id。
+- **后台**：`ADMIN_SECTIONS` 增 `links`（11 项，插在 site 与 releases 之间，同属侧栏「站点」分组）；`ADMIN_SECTION_META`/`adminState.links`/`refreshAdminSection` 分支同步；body.html 侧栏加 `adminTab-links`「友情链接」按钮；新模块 `client_admin_links.js`（表格 + 启用/停用切换 + `openAdminModal` 编辑器 + lpConfirm 删除确认 + 空态/上限文案，全部 `data-admin-action` 委托与 `esc()` 转义），`web_page.js` 合并清单与 `copy-to-up.py` KEY_FILES 各登记一处（50→51 项）。
+- **前台**：两个挂载点——首页 `hero-right` 内 `#heroFriendLinks` 卡与课程库 `.path-side` 末尾 `#pathFriendLinks` 卡，共用 `renderFriendLinks()`（`client_core.js`：`loadFriendLinks()` 拉 `/api/friend-links` 一次，失败降级隐藏）。`syncHeroMode` 的右栏可见性抽为 `syncHeroRightVisibility()`：登录显示统计；**游客在有链接时右栏也显示**（`hero.is-member` 类条件扩为 `loggedIn || hasLinks` 保持两栏布局），且游客态隐藏 `.hero-stats` 数字卡只露链接；`client_boot.js` 启动即拉取。样式 `styles.css`（1850 块）：hero 内固定浅纸墨色（跟随 `.hero-stat` 约定），课程页卡片走主题变量，链接行 hover/focus-visible 均有态。
+- **门禁（全绿）**：`node --check` **84 文件**（83+1 新）；`server npm test` **71/71**（friend-links 断言并入既有「announcements」用例：校验拒绝 `javascript:`/空名、未登录 401/403、CRUD、partial PUT 保留字段、公开列表仅 enabled 且不带内部字段）；MySQL **5/5**；smoke（HTML 108,589 / script 549,608 bytes）、nav、hidden（40 选择器）通过；CSS 1850 块平衡。无 Dart 改动，客户端无需重建。
+- **同步（2026-12-29 09:38:06–09:40:23，`scripts/copy-to-up.py`，耗时 140.8s）**：`Up/server` **3851 文件 / 371,765,584 字节**，`Up/server.rar` **4195 条目 / 310,642,066 字节**，SHA-256 `549fd7ab6906026130e4335260110982d321f8599e20d295c6b89d34ac6135e5`，`rar t` OK、平铺布局、**51 个关键文件**归档内哈希校验通过。
 
 
