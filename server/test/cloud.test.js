@@ -3585,6 +3585,96 @@ test('offline TTS (Kokoro) models are listed publicly and downloadable', async (
   }
 });
 
+test('friend links survive an async-settings store (MySQL regression)', async () => {
+  // The MySQL store implements getSiteSettings/saveSiteSettings as async
+  // methods; app.js once read them synchronously inside listFriendLinks,
+  // which turned every list into an empty array and made each POST overwrite
+  // the stored list with just the newest entry. This test simulates the
+  // MySQL store shape on top of the JSON store to pin the regression.
+  const { dir, store } = createTempStore();
+  const boundGet = store.getSiteSettings.bind(store);
+  const boundSave = store.saveSiteSettings.bind(store);
+  store.getSiteSettings = async () => boundGet();
+  store.saveSiteSettings = async (patch) => boundSave(patch);
+  const server = await startServer({ store, port: 0, host: '127.0.0.1' });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const reqJson = async (method, pathName, body, headers) => {
+    const res = await fetch(`${baseUrl}${pathName}`, {
+      method,
+      headers: body === undefined ? headers : { ...(headers || {}), 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: res.status, body: await res.json() };
+  };
+  try {
+    const reg = await reqJson('POST', '/api/auth/register', {
+      username: 'linkadmin',
+      password: 'LinkAdmin123',
+      displayName: '链接管理员',
+    });
+    assert.equal(reg.status, 201);
+    store.findUserByUsername('linkadmin').role = 'admin';
+    store._save();
+    const login = await reqJson('POST', '/api/auth/login', {
+      username: 'linkadmin',
+      password: 'LinkAdmin123',
+    });
+    const adminHeaders = { Authorization: `Bearer ${login.body.token}` };
+
+    // Create two links; both must still be listed afterwards.
+    const first = await reqJson(
+      'POST',
+      '/api/admin/friend-links',
+      { name: 'Flutter 中文社区', url: 'https://flutter.cn', sortOrder: 10, enabled: true },
+      adminHeaders,
+    );
+    assert.equal(first.status, 201);
+    const second = await reqJson(
+      'POST',
+      '/api/admin/friend-links',
+      { name: 'Dart 官网', url: 'https://dart.dev', sortOrder: 20, enabled: false },
+      adminHeaders,
+    );
+    assert.equal(second.status, 201);
+
+    const adminList = await reqJson('GET', '/api/admin/friend-links', undefined, adminHeaders);
+    assert.equal(adminList.status, 200);
+    assert.equal(adminList.body.total, 2, 'both created links must be listed');
+    assert.equal(adminList.body.items[0].name, 'Flutter 中文社区');
+    assert.equal(adminList.body.items[1].enabled, false);
+
+    // Public endpoint exposes enabled links only.
+    const publicList = await fetch(`${baseUrl}/api/friend-links`);
+    const publicBody = await publicList.json();
+    assert.equal(publicBody.total, 1);
+    assert.equal(publicBody.items[0].name, 'Flutter 中文社区');
+
+    // Toggle + delete keep the full list intact.
+    const secondId = adminList.body.items[1].id;
+    const toggle = await reqJson(
+      'PUT',
+      `/api/admin/friend-links/${secondId}`,
+      { enabled: true },
+      adminHeaders,
+    );
+    assert.equal(toggle.status, 200);
+    const afterToggle = await fetch(`${baseUrl}/api/friend-links`);
+    assert.equal((await afterToggle.json()).total, 2);
+    const removed = await reqJson(
+      'DELETE',
+      `/api/admin/friend-links/${secondId}`,
+      undefined,
+      adminHeaders,
+    );
+    assert.equal(removed.status, 200);
+    const afterDelete = await reqJson('GET', '/api/admin/friend-links', undefined, adminHeaders);
+    assert.equal(afterDelete.body.total, 1);
+  } finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('client releases: admins upload, edit, publish/delete installers and public downloads support ranges', async () => {
   const { dir, store } = createTempStore();
   const releasesDir = path.join(dir, 'releases');

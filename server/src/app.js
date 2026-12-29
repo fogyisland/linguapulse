@@ -288,7 +288,7 @@ export function createApp(initialStore, options = {}) {
       // Public friend links (enabled only, sorted by sortOrder asc). These
       // are rendered by the portal sidebar; disabled entries stay private.
       if (req.method === 'GET' && pathName === '/api/friend-links') {
-        const enabled = sortFriendLinks(listFriendLinks(store)).filter(
+        const enabled = sortFriendLinks(await listFriendLinks(store)).filter(
           (link) => link.enabled,
         );
         return sendJson(res, 200, {
@@ -2152,7 +2152,7 @@ export function createApp(initialStore, options = {}) {
 
         // ---------------- Admin: friend links ----------------
         if (req.method === 'GET' && pathName === '/api/admin/friend-links') {
-          const items = sortFriendLinks(listFriendLinks(store));
+          const items = sortFriendLinks(await listFriendLinks(store));
           return sendJson(res, 200, { items, total: items.length });
         }
         if (req.method === 'POST' && pathName === '/api/admin/friend-links') {
@@ -2161,7 +2161,7 @@ export function createApp(initialStore, options = {}) {
           if (!normalized.ok) {
             return sendJson(res, 400, { error: normalized.error });
           }
-          const current = listFriendLinks(store);
+          const current = await listFriendLinks(store);
           if (current.length >= FRIEND_LINKS_MAX) {
             return sendJson(res, 400, {
               error: `友情链接最多 ${FRIEND_LINKS_MAX} 条，请先删除不再使用的链接`,
@@ -2191,7 +2191,7 @@ export function createApp(initialStore, options = {}) {
         const friendLinkMatch = pathName.match(/^\/api\/admin\/friend-links\/([^/]+)$/);
         if (friendLinkMatch && req.method === 'PUT') {
           const linkId = decodePathSegment(friendLinkMatch[1]);
-          const current = listFriendLinks(store);
+          const current = await listFriendLinks(store);
           const index = current.findIndex((item) => item.id === linkId);
           if (index < 0) {
             return sendJson(res, 404, { error: '友情链接不存在' });
@@ -2221,7 +2221,7 @@ export function createApp(initialStore, options = {}) {
         }
         if (friendLinkMatch && req.method === 'DELETE') {
           const linkId = decodePathSegment(friendLinkMatch[1]);
-          const current = listFriendLinks(store);
+          const current = await listFriendLinks(store);
           const existing = current.find((item) => item.id === linkId);
           if (!existing) {
             return sendJson(res, 404, { error: '友情链接不存在' });
@@ -3617,11 +3617,13 @@ const REGISTRATION_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /**
  * Reads the stored friend links. Corrupted or missing shapes degrade to an
  * empty list so a bad siteSettings document can never break the portal.
+ * Async because the MySQL store reads site settings from the database —
+ * a missing await here silently turned every read into an empty list.
  */
-function listFriendLinks(store) {
+async function listFriendLinks(store) {
   let raw = null;
   try {
-    const settings = store.getSiteSettings();
+    const settings = await store.getSiteSettings();
     raw = settings && typeof settings === 'object' ? settings.friendLinks : null;
   } catch (err) {
     console.warn('读取友情链接失败:', err && err.message ? err.message : err);
