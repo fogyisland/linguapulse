@@ -774,3 +774,11 @@
 - **修复（提交 `0212c5d`）**：`listFriendLinks` 改 async + 5 调用点（公开 GET /api/friend-links、admin GET/POST/PUT/DELETE）全部 await；回归测试 `cloud.test.js`「friend links survive an async-settings store」——把 JSON store 的 get/save settings 包装成 async 模拟 MySQL 形状，验证创建两条不丢、公开端点只出 enabled、停用/删除链路完整。**反向验证**：git stash 修复后跑单测恰好复现 `actual: 0, expected: 2`（即用户现象），恢复后通过。
 - **门禁与打包**：npm test **74/74**；MySQL 5/5；copy-to-up.py 161.7s：`Up/server` 3860 文件 / 545,889,687 字节，`Up/server.rar` 4206 条目 / **443,382,376 字节**，SHA-256 `f8bfee202fb9b7a9860407b77ab3fcd9f25e78c3299388d30e862a486e16fffe`，55 关键文件校验通过。
 - **生产数据补救**：部署修复版后，库里 friendLinks 仅剩**最后创建的一条**会出现在列表；更早创建的已被覆盖、无法找回（除非有 site_settings 旧备份），需手动重建。
+
+### 6.31 /donate 回退首页修复：客户端 TAB_ORDER 漏登记 donate（2026-12-29）
+
+- **现象（用户二次报障）**：App「捐赠支持」点击后打开网页进入首页；直接访问 `https://english.docsop.com/donate` 依然显示首页。第一轮排查用 curl 看到 HTML 壳 `data-route="donate"` 就误判「已自愈」——**教训：curl 不执行 JS，SPA 路由必须在浏览器语境下验证**。
+- **根因（表漏登记）**：§6.28 加捐赠页时，服务端 `web_page.js PORTAL_TABS` 注册了 `donate`（HTML 壳/标题/路由正确），但客户端 `client_core.js` 的 `TAB_ORDER`（line 7）漏加。JS 启动读初始路由 → `switchTab('donate')` → `resolveTabAccess`/`tabFromPathname` 里 `TAB_ORDER.includes('donate') === false` → **回退 overview 并 pushState 把 URL 改写成 `/`**。连页内导航按钮（`data-tab="donate"`）也走同一回退——完全复现用户现象。`TAB_TITLES` 同样缺 donate 标题。
+- **修复（提交 `95e1ed9`）**：TAB_ORDER 在 download 后插入 `'donate'`（与服务端 PORTAL_TABS 顺序对齐）+ `TAB_TITLES` 补 `donate: '捐赠支持'`。回归测试双保险：①`cloud.test.js`「portal client TAB_ORDER covers every server route」——从两端源码文本各自提取路由表互相校验（未来新增 tab 漏登记直接红），并断言 panel/标题/loader 三件套齐备；②`check_nav_and_forms.mjs` 门禁 TAB_ORDER 计数 16→17 + 新增 donate 顶栏直达入口断言。**反向验证**：stash 修复后测试准确报 `missing server route "donate"`。
+- **门禁与打包**：npm test **75/75**；copy-to-up.py 162.7s：`Up/server` 3860 文件 / 545,892,364 字节，`Up/server.rar` SHA-256 `4875da4a5428943c5855207f95de2b0e7c7925f4f3fc079a2fb52e53ea2f579d`，55 关键文件校验通过。生产机需重新部署后生效。
+- **同轮排查（dashboard 训练记录）**：服务端链路实测 100% 正常（apitest01 模拟上报 → accepted/结算/任务推进/档案 timeline 全对）。「累计训练次数」只统计精听听写+口音评测（`recordDictationOutcome`/`recordPronunciationOutcome` 两个入口）；单词冲刺/绘本/词汇走 learning events 通道不计数。App 端看不到时按序自查：①「我的」页是否已登录云账号（游客模式只存本地）②云账号区「待上传 N 条」是否积压 ③训练类型是否属于计数口径。
