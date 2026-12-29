@@ -3748,8 +3748,12 @@ test('admin site voices render as a grouped select with a custom fallback', () =
     'adminDispatchContentAction must handle adminVoiceSelectChanged',
   );
   const groupMatches = [...content.matchAll(/\{ name: '([A-Za-z0-9-]+)'/g)];
-  assert.ok(groupMatches.length >= 20, 'voice catalogue should list a useful set of voices');
-  const voicePattern = /^en-[A-Z]{2}-[A-Za-z]+Neural$/;
+  assert.ok(groupMatches.length >= 70, 'voice catalogue should list a useful set of voices');
+  const groupCount = [...content.matchAll(/label: 'Edge TTS · [^']+'/g)].length;
+  assert.ok(groupCount >= 15, 'voice catalogue should group voices by source', `got ${groupCount} groups`);
+  // Short names may span language/dialect segments (zh-CN-liaoning-XiaobeiNeural)
+  // but must stay within the same charset the save handler enforces.
+  const voicePattern = /^[A-Za-z0-9-]+Neural$/;
   for (const match of groupMatches) {
     assert.match(
       match[1],

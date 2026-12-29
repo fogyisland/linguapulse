@@ -205,12 +205,43 @@ async function loadAdminSiteSection() {
 /* ---------- Admin: site voice catalogue ---------- */
 
 /**
- * Edge TTS English neural voices available for the site-wide reading voices.
- * Grouped by accent so the admin console renders them as optgroups ("voice
- * source" groups). Every entry is a real Edge TTS short name accepted by the
- * server-side TTS proxy and matched by browser Web Speech voices.
+ * Edge TTS neural voices available for the site-wide reading voices, grouped
+ * by voice source (language/accent) so the admin console renders optgroups.
+ * Every entry is a real Edge TTS short name accepted by the server-side TTS
+ * proxy and matched by browser Web Speech voices. English voices serve the
+ * learning content; CJK/European groups let admins narrate site copy or
+ * localized prompts in the matching accent.
  */
 const ADMIN_EDGE_VOICE_GROUPS = [
+  {
+    label: 'Edge TTS · 中文普通话',
+    voices: [
+      { name: 'zh-CN-XiaoxiaoNeural', note: '女声 · 新闻/小说 · 温暖' },
+      { name: 'zh-CN-XiaoyiNeural', note: '女声 · 动画/小说 · 活泼' },
+      { name: 'zh-CN-YunjianNeural', note: '男声 · 体育/小说 · 激情' },
+      { name: 'zh-CN-YunxiNeural', note: '男声 · 小说 · 阳光' },
+      { name: 'zh-CN-YunxiaNeural', note: '男声 · 动画 · 萌系' },
+      { name: 'zh-CN-YunyangNeural', note: '男声 · 新闻 · 专业沉稳' },
+    ],
+  },
+  {
+    label: 'Edge TTS · 中文方言',
+    voices: [
+      { name: 'zh-CN-liaoning-XiaobeiNeural', note: '东北话 · 女声 · 幽默' },
+      { name: 'zh-CN-shaanxi-XiaoniNeural', note: '陕西话 · 女声 · 明亮' },
+    ],
+  },
+  {
+    label: 'Edge TTS · 粤语与台湾',
+    voices: [
+      { name: 'zh-HK-HiuGaaiNeural', note: '粤语 · 女声' },
+      { name: 'zh-HK-HiuMaanNeural', note: '粤语 · 女声' },
+      { name: 'zh-HK-WanLungNeural', note: '粤语 · 男声' },
+      { name: 'zh-TW-HsiaoChenNeural', note: '台湾普通话 · 女声' },
+      { name: 'zh-TW-HsiaoYuNeural', note: '台湾普通话 · 女声' },
+      { name: 'zh-TW-YunJheNeural', note: '台湾普通话 · 男声' },
+    ],
+  },
   {
     label: 'Edge TTS · 美式英语',
     voices: [
@@ -219,21 +250,23 @@ const ADMIN_EDGE_VOICE_GROUPS = [
       { name: 'en-US-EmmaMultilingualNeural', note: '女声 · 多语种' },
       { name: 'en-US-BrianMultilingualNeural', note: '男声 · 多语种' },
       { name: 'en-US-AriaNeural', note: '女声（系统默认）' },
-      { name: 'en-US-JennyNeural', note: '女声' },
-      { name: 'en-US-GuyNeural', note: '男声' },
-      { name: 'en-US-AnaNeural', note: '童声' },
-      { name: 'en-US-ChristopherNeural', note: '男声' },
-      { name: 'en-US-EricNeural', note: '男声' },
-      { name: 'en-US-RogerNeural', note: '男声' },
+      { name: 'en-US-JennyNeural', note: '女声 · 友好' },
+      { name: 'en-US-MichelleNeural', note: '女声 · 友好' },
+      { name: 'en-US-AnaNeural', note: '女童声' },
+      { name: 'en-US-GuyNeural', note: '男声 · 新闻' },
+      { name: 'en-US-ChristopherNeural', note: '男声 · 权威' },
+      { name: 'en-US-EricNeural', note: '男声 · 理性' },
+      { name: 'en-US-SteffanNeural', note: '男声 · 理性' },
+      { name: 'en-US-RogerNeural', note: '男声 · 活泼' },
     ],
   },
   {
     label: 'Edge TTS · 英式英语',
     voices: [
       { name: 'en-GB-SoniaNeural', note: '女声' },
-      { name: 'en-GB-RyanNeural', note: '男声' },
       { name: 'en-GB-LibbyNeural', note: '女声' },
-      { name: 'en-GB-MaisieNeural', note: '童声' },
+      { name: 'en-GB-MaisieNeural', note: '女童声' },
+      { name: 'en-GB-RyanNeural', note: '男声' },
       { name: 'en-GB-ThomasNeural', note: '男声' },
       { name: 'en-GB-OliviaNeural', note: '女声' },
     ],
@@ -243,6 +276,7 @@ const ADMIN_EDGE_VOICE_GROUPS = [
     voices: [
       { name: 'en-AU-NatashaNeural', note: '女声' },
       { name: 'en-AU-WilliamNeural', note: '男声' },
+      { name: 'en-AU-WilliamMultilingualNeural', note: '男声 · 多语种' },
     ],
   },
   {
@@ -262,6 +296,75 @@ const ADMIN_EDGE_VOICE_GROUPS = [
       { name: 'en-SG-WayneNeural', note: '新加坡 · 男声' },
       { name: 'en-HK-YanNeural', note: '香港 · 女声' },
       { name: 'en-HK-AdamNeural', note: '香港 · 男声' },
+    ],
+  },
+  {
+    label: 'Edge TTS · 日语',
+    voices: [
+      { name: 'ja-JP-NanamiNeural', note: '女声' },
+      { name: 'ja-JP-KeitaNeural', note: '男声' },
+    ],
+  },
+  {
+    label: 'Edge TTS · 韩语',
+    voices: [
+      { name: 'ko-KR-SunHiNeural', note: '女声' },
+      { name: 'ko-KR-InJoonNeural', note: '男声' },
+    ],
+  },
+  {
+    label: 'Edge TTS · 法语',
+    voices: [
+      { name: 'fr-FR-DeniseNeural', note: '女声' },
+      { name: 'fr-FR-VivienneMultilingualNeural', note: '女声 · 多语种' },
+      { name: 'fr-FR-HenriNeural', note: '男声' },
+      { name: 'fr-FR-RemyMultilingualNeural', note: '男声 · 多语种' },
+    ],
+  },
+  {
+    label: 'Edge TTS · 德语',
+    voices: [
+      { name: 'de-DE-KatjaNeural', note: '女声' },
+      { name: 'de-DE-AmalaNeural', note: '女声' },
+      { name: 'de-DE-SeraphinaMultilingualNeural', note: '女声 · 多语种' },
+      { name: 'de-DE-ConradNeural', note: '男声' },
+      { name: 'de-DE-KillianNeural', note: '男声' },
+      { name: 'de-DE-FlorianMultilingualNeural', note: '男声 · 多语种' },
+    ],
+  },
+  {
+    label: 'Edge TTS · 西班牙语',
+    voices: [
+      { name: 'es-ES-ElviraNeural', note: '女声' },
+      { name: 'es-ES-XimenaNeural', note: '女声' },
+    ],
+  },
+  {
+    label: 'Edge TTS · 意大利语',
+    voices: [
+      { name: 'it-IT-ElsaNeural', note: '女声' },
+      { name: 'it-IT-IsabellaNeural', note: '女声' },
+    ],
+  },
+  {
+    label: 'Edge TTS · 葡萄牙语（巴西）',
+    voices: [
+      { name: 'pt-BR-FranciscaNeural', note: '女声' },
+      { name: 'pt-BR-AntonioNeural', note: '男声' },
+    ],
+  },
+  {
+    label: 'Edge TTS · 越南语',
+    voices: [
+      { name: 'vi-VN-HoaiMyNeural', note: '女声' },
+      { name: 'vi-VN-NamMinhNeural', note: '男声' },
+    ],
+  },
+  {
+    label: 'Edge TTS · 俄语',
+    voices: [
+      { name: 'ru-RU-SvetlanaNeural', note: '女声' },
+      { name: 'ru-RU-DmitryNeural', note: '男声' },
     ],
   },
 ];
@@ -345,7 +448,7 @@ function handleAdminVoiceSelectChanged(select) {
 function adminSiteIdentityPanelHtml(st, site) {
   return '<div class="card admin-panel">' +
     '<h3 class="admin-panel-title">站点身份与音色设置</h3>' +
-    '<p class="small muted au-note">这里的名称、描述与音色配置会同步到门户页眉/标题、公开站点信息接口以及初始化状态文件。音色从下拉列表按来源分组选择（Edge TTS 在线神经音色，按美式/英式/澳式/其他英语区归类）；清单外的音色选「自定义音色」手动输入名称。单句朗读用于词汇、绘本与听写跟读，对话英语用于日常口语与商务对话课程。浏览器会按说话人名称匹配本机音色，匹配不到时使用系统英文音色。</p>' +
+    '<p class="small muted au-note">这里的名称、描述与音色配置会同步到门户页眉/标题、公开站点信息接口以及初始化状态文件。音色从下拉列表按来源分组选择（Edge TTS 在线神经音色，覆盖中文普通话/方言/粤语台湾、英语各口音及日韩法德等语种，共 70+ 个）；清单外的音色选「自定义音色」手动输入名称。学习内容请优先选择英语音色——中文音色朗读英文会带明显口音。单句朗读用于词汇、绘本与听写跟读，对话英语用于日常口语与商务对话课程。浏览器会按说话人名称匹配本机音色，匹配不到时使用系统英文音色。</p>' +
     '<form class="admin-form" data-admin-submit="saveAdminSite">' +
       '<div class="admin-form-grid">' +
         '<label class="form-row" for="adminSiteName"><span>站点名称</span>' +
