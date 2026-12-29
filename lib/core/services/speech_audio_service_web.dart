@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import '../models/cloud_provider_config.dart';
+import 'local_tts_service.dart';
 
 /// Web implementation of [SpeechAudioService] using [just_audio] with
 /// in-memory data URIs / bundled assets (no `dart:io` temp files or `Process`).
@@ -131,6 +132,8 @@ class SpeechAudioService {
     String? audioAssetPath,
     EdgeTtsConfig? edgeTtsConfig,
     String? authToken,
+    LocalTtsService? localTtsEngine,
+    String? ttsModelDirPath,
   }) async {
     await stop();
     if (edgeTtsConfig != null &&

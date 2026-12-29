@@ -13,10 +13,12 @@ import 'cloud_adapters/cloud_adapter_factory.dart';
 import 'cloud_adapters/cloud_speech_adapter.dart';
 import 'cloud_state_sync.dart';
 import 'cloud_sync_service.dart';
+import 'local_tts_service.dart';
 import 'spaced_repetition.dart';
 import 'config_repository.dart';
 import 'edge_speech_engine.dart';
 import 'hybrid_speech_router.dart';
+import 'tts_model_manager.dart';
 
 /// Central application state.
 ///
@@ -32,14 +34,21 @@ class AppState extends ChangeNotifier {
     EdgeSpeechEngine? edgeEngine,
     CloudSyncService? cloudSyncService,
     AsrModelManager? asrModelManager,
+    TtsModelManager? ttsModelManager,
+    LocalTtsService? localTtsEngine,
   })  : _configRepo = configRepository ?? ConfigRepository(),
         _edgeEngine = edgeEngine ?? EdgeSpeechEngine(),
         _cloudSync = cloudSyncService ?? CloudSyncService(),
         _asrModels = asrModelManager ?? AsrModelManager(),
-        _ownsAsrModels = asrModelManager == null {
+        _ownsAsrModels = asrModelManager == null,
+        _ttsModels = ttsModelManager ?? TtsModelManager(),
+        _ownsTtsModels = ttsModelManager == null,
+        _localTts = localTtsEngine ?? LocalTtsService(),
+        _ownsLocalTts = localTtsEngine == null {
     _router = HybridSpeechRouter(edgeEngine: _edgeEngine);
     _stateSync = CloudStateSync(service: _cloudSync);
     _asrModels.addListener(_onAsrModelChanged);
+    _ttsModels.addListener(_onTtsModelChanged);
   }
 
   final ConfigRepository _configRepo;
@@ -47,6 +56,10 @@ class AppState extends ChangeNotifier {
   final CloudSyncService _cloudSync;
   final AsrModelManager _asrModels;
   final bool _ownsAsrModels;
+  final TtsModelManager _ttsModels;
+  final bool _ownsTtsModels;
+  final LocalTtsService _localTts;
+  final bool _ownsLocalTts;
   late final HybridSpeechRouter _router;
   late final CloudStateSync _stateSync;
 
@@ -311,6 +324,12 @@ class AppState extends ChangeNotifier {
   /// Manager for the downloadable offline ASR model package.
   AsrModelManager get asrModels => _asrModels;
 
+  /// Manager for the downloadable offline TTS (Kokoro) model package.
+  TtsModelManager get ttsModels => _ttsModels;
+
+  /// On-device neural TTS engine used as the offline fallback voice.
+  LocalTtsService get localTts => _localTts;
+
   /// Origin used for model catalog + downloads (the signed-in cloud server,
   /// or the production domain for guests).
   String get modelDownloadBaseUrl {
@@ -356,6 +375,43 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _onTtsModelChanged() {
+    // Warm up the synthesis engine as soon as the model lands on disk so the
+    // first offline playback does not pay the load cost.
+    final path = _ttsModels.localModelPath;
+    if (_ttsModels.isReady && path != null && !_localTts.isReady) {
+      unawaited(
+        _localTts
+            .ensureLoaded(path)
+            .catchError((Object _) => false),
+      );
+    }
+    notifyListeners();
+  }
+
+  /// Downloads the offline TTS model, verifies it and preloads the local
+  /// synthesis engine so playback works without any network.
+  Future<void> downloadTtsModel() async {
+    final ok = await _ttsModels.downloadModel(baseUrl: modelDownloadBaseUrl);
+    if (ok) {
+      final path = _ttsModels.localModelPath;
+      if (path != null) {
+        await _localTts.ensureLoaded(path);
+      }
+      debugPrint(
+        'TTS model installed; local engine ready=${_localTts.isReady}',
+      );
+    }
+    notifyListeners();
+  }
+
+  /// Removes the downloaded TTS model and unloads the local engine.
+  Future<void> deleteTtsModel() async {
+    await _localTts.unload();
+    await _ttsModels.deleteModel();
+    notifyListeners();
+  }
+
   /// Downloads the offline ASR model with progress + SHA-256 verification,
   /// then reloads the on-device engine so evaluations work without network.
   Future<void> downloadAsrModel() async {
@@ -377,6 +433,11 @@ class AppState extends ChangeNotifier {
   Future<void> init() async {
     await _edgeEngine.initialize();
     await _asrModels.refreshLocalStatus();
+    await _ttsModels.refreshLocalStatus();
+    final ttsModelPath = _ttsModels.localModelPath;
+    if (ttsModelPath != null && !_localTts.isReady) {
+      unawaited(_localTts.ensureLoaded(ttsModelPath).catchError((Object _) => false));
+    }
     _routingMode = await _configRepo.loadRoutingMode();
     _activeProvider = await _configRepo.loadActiveProvider();
     _configs = await _configRepo.loadAllConfigs();
@@ -1131,6 +1192,13 @@ class AppState extends ChangeNotifier {
     _asrModels.removeListener(_onAsrModelChanged);
     if (_ownsAsrModels) {
       _asrModels.dispose();
+    }
+    _ttsModels.removeListener(_onTtsModelChanged);
+    if (_ownsTtsModels) {
+      _ttsModels.dispose();
+    }
+    if (_ownsLocalTts) {
+      _localTts.dispose();
     }
     _edgeEngine.dispose();
     super.dispose();

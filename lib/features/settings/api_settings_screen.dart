@@ -8,6 +8,7 @@ import '../../core/theme/theme_controller.dart';
 import '../about/about_screen.dart';
 import 'widgets/asr_model_card.dart';
 import 'widgets/cloud_account_section.dart';
+import 'widgets/tts_model_card.dart';
 
 /// "我的" tab.
 ///
@@ -36,6 +37,8 @@ class ApiSettingsScreen extends StatelessWidget {
             key: ValueKey(appState.settingsRevision),
           ),
         ],
+        const SizedBox(height: 12),
+        const TtsModelCard(),
         const SizedBox(height: 12),
         const CloudEndpointCard(),
         const SizedBox(height: 12),

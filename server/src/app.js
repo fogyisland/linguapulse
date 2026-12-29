@@ -19,6 +19,7 @@ import {
 } from './speech_assessment.js';
 import { handleTtsSpeech } from './tts_proxy.js';
 import { listAsrModels } from './asr_models.js';
+import { listTtsModels } from './tts_models.js';
 import {
   buildSpeechEnv,
   normalizeSpeechSettingsPatch,
@@ -745,6 +746,14 @@ export function createApp(initialStore, options = {}) {
       if (req.method === 'GET' && pathName === '/api/speech/models') {
         return sendJson(res, 200, {
           models: listAsrModels(),
+          generatedAt: new Date().toISOString(),
+        });
+      }
+
+      // Downloadable offline TTS (Kokoro) model catalog for the mobile app.
+      if (req.method === 'GET' && pathName === '/api/speech/tts-models') {
+        return sendJson(res, 200, {
+          models: listTtsModels(),
           generatedAt: new Date().toISOString(),
         });
       }
@@ -2961,6 +2970,7 @@ const ASSET_CONTENT_TYPES = {
   '.wav': 'audio/wav',
   '.m4a': 'audio/mp4',
   '.onnx': 'application/octet-stream',
+  '.bin': 'application/octet-stream',
   '.txt': 'text/plain; charset=utf-8',
 };
 

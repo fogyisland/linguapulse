@@ -83,6 +83,8 @@ class _DictationScreenState extends State<DictationScreen>
         audioAssetPath: lesson.audioAssetPath,
         edgeTtsConfig: appState.edgeTtsConfig,
         authToken: appState.cloudSyncConfig.token,
+        localTtsEngine: appState.localTts,
+        ttsModelDirPath: appState.ttsModels.localModelPath,
       );
       if (!mounted || !_isPlaying) return;
       if (!_loopAudio) {
@@ -413,7 +415,9 @@ class _DictationScreenState extends State<DictationScreen>
           translation: lesson.translation,
           engineLabel: usingEdgePort
               ? 'Edge 神经网络 · ${appState.edgeTtsConfig.voice}'
-              : '系统离线语音引擎',
+              : appState.localTts.isReady
+                  ? 'Kokoro 离线真声 · 本地模型'
+                  : '系统离线语音引擎',
           isPlaying: _isPlaying,
           loopAudio: _loopAudio,
           playbackSpeed: _playbackSpeed,

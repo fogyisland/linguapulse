@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import '../models/cloud_provider_config.dart';
+import 'local_tts_service.dart';
 import 'system_tts_service.dart';
 
 /// Cross-platform audio service for lesson sentence TTS playback (Dictation),
@@ -16,8 +17,10 @@ import 'system_tts_service.dart';
 ///    from the server-side Edge-TTS gateway (OpenAI `/v1/audio/speech`),
 ///    authenticating with the config key or the cloud account token, saves
 ///    to a temp file, and plays MP3/WAV.
-/// 2. Falls back automatically to Windows `System.Speech.Synthesis` offline TTS
-///    (or [audioAssetPath] on mobile) when Edge-TTS is disabled or unreachable.
+/// 2. Falls back to the on-device Kokoro neural voice when the offline model
+///    is installed ([localTtsEngine] + [ttsModelDirPath]).
+/// 3. Falls back automatically to Windows `System.Speech.Synthesis` offline TTS
+///    (or [audioAssetPath] on mobile) when both are disabled or unreachable.
 class SpeechAudioService {
   SpeechAudioService({http.Client? httpClient})
       : _httpClient = httpClient ?? http.Client();
@@ -149,13 +152,17 @@ class SpeechAudioService {
   /// Speaks [text] at [speed] (0.75x - 1.25x) and awaits completion or [stop].
   ///
   /// When [edgeTtsConfig] is enabled the audio is fetched through the server
-  /// Edge-TTS proxy; otherwise (or on failure) the offline voice is used.
+  /// Edge-TTS proxy; otherwise (or on failure) the offline voice is used. When
+  /// [localTtsEngine] and [ttsModelDirPath] are provided the on-device Kokoro
+  /// neural voice takes priority over the platform system TTS engine.
   Future<void> speakText({
     required String text,
     double speed = 1.0,
     String? audioAssetPath,
     EdgeTtsConfig? edgeTtsConfig,
     String? authToken,
+    LocalTtsService? localTtsEngine,
+    String? ttsModelDirPath,
   }) async {
     await stop();
     _isPlaying = true;
@@ -185,6 +192,27 @@ class SpeechAudioService {
         } catch (error) {
           // Graceful fallback to local offline TTS when the proxy fails.
           debugPrint('LinguaPulse Edge TTS proxy failed, using offline voice: $error');
+        }
+      }
+
+      // On-device neural voice (Kokoro via sherpa-onnx) once the offline
+      // model is downloaded; fails silently into the system-TTS branches.
+      if (localTtsEngine != null && ttsModelDirPath != null) {
+        try {
+          final tempDir = await getTemporaryDirectory();
+          final wav = await localTtsEngine.synthesizeFromModelDir(
+            text,
+            modelDirPath: ttsModelDirPath,
+            outputDirPath: '${tempDir.path}${Platform.pathSeparator}tts_local',
+            speed: speed,
+          );
+          if (!_isPlaying) return;
+          if (wav != null) {
+            await _playAudioFileInternal(wav.path, isWav: true);
+            return;
+          }
+        } catch (error) {
+          debugPrint('LinguaPulse local Kokoro TTS failed: $error');
         }
       }
 

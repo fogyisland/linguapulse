@@ -625,6 +625,8 @@ class _StoryReaderPageState extends State<StoryReaderPage> {
         text: story.pages[_pageIndex.value].text,
         edgeTtsConfig: widget.edgeTtsConfig,
         authToken: context.read<AppState>().cloudSyncConfig.token,
+        localTtsEngine: context.read<AppState>().localTts,
+        ttsModelDirPath: context.read<AppState>().ttsModels.localModelPath,
       );
     } finally {
       if (mounted) setState(() => _isSpeaking = false);

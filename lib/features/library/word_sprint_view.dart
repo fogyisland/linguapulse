@@ -187,6 +187,8 @@ class _WordSprintViewState extends State<WordSprintView> {
         text: text,
         edgeTtsConfig: appState.edgeTtsConfig,
         authToken: appState.cloudSyncConfig.token,
+        localTtsEngine: appState.localTts,
+        ttsModelDirPath: appState.ttsModels.localModelPath,
       );
     } catch (_) {}
   }

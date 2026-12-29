@@ -3544,6 +3544,47 @@ test('offline ASR models are listed publicly and served with range support', asy
   }
 });
 
+test('offline TTS (Kokoro) models are listed publicly and downloadable', async () => {
+  const { dir, store } = createTempStore();
+  const server = await startServer({ store, port: 0, host: '127.0.0.1' });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const catalogRes = await fetch(`${baseUrl}/api/speech/tts-models`);
+    assert.equal(catalogRes.status, 200);
+    const catalog = await catalogRes.json();
+    const model = catalog.models.find(
+      (m) => m.id === 'kokoro-int8-multi-lang-v1_1',
+    );
+    assert.ok(model, 'kokoro model should be listed');
+    assert.equal(model.engine, 'kokoro');
+    assert.equal(model.files.length, 4);
+    const expectedNames = new Set([
+      'model.int8.onnx',
+      'voices.bin',
+      'tokens.txt',
+      'lexicon-us-en.txt',
+    ]);
+    for (const file of model.files) {
+      assert.ok(expectedNames.has(file.name), `unexpected file ${file.name}`);
+      assert.ok(file.size > 0, `${file.name} size must be positive`);
+      assert.match(file.sha256, /^[0-9a-f]{64}$/);
+
+      const fileRes = await fetch(`${baseUrl}${file.url}`);
+      assert.equal(fileRes.status, 200);
+      const bytes = Buffer.from(await fileRes.arrayBuffer());
+      assert.equal(bytes.length, file.size);
+      assert.equal(
+        crypto.createHash('sha256').update(bytes).digest('hex'),
+        file.sha256,
+      );
+    }
+    assert.equal(model.totalBytes, model.files.reduce((s, f) => s + f.size, 0));
+  } finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('client releases: admins upload, edit, publish/delete installers and public downloads support ranges', async () => {
   const { dir, store } = createTempStore();
   const releasesDir = path.join(dir, 'releases');

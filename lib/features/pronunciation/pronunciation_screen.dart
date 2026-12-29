@@ -84,6 +84,8 @@ class _PronunciationScreenState extends State<PronunciationScreen>
         text: text,
         edgeTtsConfig: appState.edgeTtsConfig,
         authToken: appState.cloudSyncConfig.token,
+        localTtsEngine: appState.localTts,
+        ttsModelDirPath: appState.ttsModels.localModelPath,
       );
     } catch (error) {
       debugPrint('LinguaPulse model audio playback failed: $error');

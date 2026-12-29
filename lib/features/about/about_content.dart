@@ -218,7 +218,7 @@ class AboutContent {
       AboutPoint(
         title: '离线可用',
         detail:
-            '端侧 sherpa-onnx Moonshine 识别、云端 Edge-TTS / Piper 合成、离线 ASR 模型与词表数据都随包发布，断网也能继续学习。',
+            '端侧 sherpa-onnx Moonshine 识别、Kokoro 离线朗读模型与云端 Edge-TTS / Piper 合成互为回退，离线 ASR / TTS 模型与词表数据都可从服务器下载，断网也能继续学习。',
       ),
       AboutPoint(
         title: '质量门禁',
@@ -311,7 +311,7 @@ class AboutContent {
       'Flutter 3.50 / Dart 3.14（material_ui / cupertino_ui）',
       'Node.js >= 22（原生 ESM，无 Web 框架）',
       'MySQL 5.7+ / JSON 双存储引擎',
-      'sherpa-onnx 2.0.4（端侧 Moonshine ASR）',
+      'sherpa-onnx 2.0.4（端侧 Moonshine ASR + Kokoro TTS）',
       'just_audio 0.10.6（客户端播放）',
       'Edge-TTS 7.4.3 + Piper 1.9.2（服务端合成）',
       'Azure Speech 短音频 REST（可选的付费层级评测）',
@@ -346,6 +346,10 @@ class AboutContent {
       AboutThirdParty(
         name: 'sherpa-onnx（csukuangfj/sherpa-onnx-moonshine-tiny-en-int8）',
         detail: '端侧离线 ASR 模型，MIT',
+      ),
+      AboutThirdParty(
+        name: 'sherpa-onnx（csukuangfj/kokoro-int8-multi-lang-v1_1 英文子集）',
+        detail: '端侧离线朗读模型（Kokoro · Apache-2.0）',
       ),
       AboutThirdParty(
         name: 'skywind3000/ECDICT',

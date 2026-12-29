@@ -68,6 +68,10 @@ server/releases/
 # `node scripts/download_asr_model.js`; the manifest is tracked)
 server/assets/models/asr/moonshine-tiny-en-int8/
 
+# Regenerable TTS model binaries (fetch with
+# `node scripts/download_tts_model.js`; the manifest is tracked)
+server/assets/models/tts/kokoro-int8-multi-lang-v1_1/
+
 # Local tooling caches
 .flutter-plugins-dependencies
 *.bak
