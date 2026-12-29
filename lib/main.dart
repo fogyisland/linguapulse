@@ -14,6 +14,7 @@ import 'features/library/library_screen.dart';
 import 'features/pronunciation/pronunciation_screen.dart';
 import 'features/settings/api_settings_screen.dart';
 import 'features/about/about_screen.dart';
+import 'features/splash/splash_screen.dart';
 
 void main() => launchLinguaPulse();
 
@@ -51,7 +52,7 @@ class LinguaPulseApp extends StatelessWidget {
       darkTheme: AppTheme.dark(platform: profile.targetPlatform),
       themeMode: themeController.themeMode,
       scrollBehavior: _TargetScrollBehavior(profile.scrollPhysics),
-      home: MainShell(profile: profile),
+      home: SplashScreen(profile: profile),
     );
   }
 }
