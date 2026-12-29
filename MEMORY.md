@@ -782,3 +782,12 @@
 - **修复（提交 `95e1ed9`）**：TAB_ORDER 在 download 后插入 `'donate'`（与服务端 PORTAL_TABS 顺序对齐）+ `TAB_TITLES` 补 `donate: '捐赠支持'`。回归测试双保险：①`cloud.test.js`「portal client TAB_ORDER covers every server route」——从两端源码文本各自提取路由表互相校验（未来新增 tab 漏登记直接红），并断言 panel/标题/loader 三件套齐备；②`check_nav_and_forms.mjs` 门禁 TAB_ORDER 计数 16→17 + 新增 donate 顶栏直达入口断言。**反向验证**：stash 修复后测试准确报 `missing server route "donate"`。
 - **门禁与打包**：npm test **75/75**；copy-to-up.py 162.7s：`Up/server` 3860 文件 / 545,892,364 字节，`Up/server.rar` SHA-256 `4875da4a5428943c5855207f95de2b0e7c7925f4f3fc079a2fb52e53ea2f579d`，55 关键文件校验通过。生产机需重新部署后生效。
 - **同轮排查（dashboard 训练记录）**：服务端链路实测 100% 正常（apitest01 模拟上报 → accepted/结算/任务推进/档案 timeline 全对）。「累计训练次数」只统计精听听写+口音评测（`recordDictationOutcome`/`recordPronunciationOutcome` 两个入口）；单词冲刺/绘本/词汇走 learning events 通道不计数。App 端看不到时按序自查：①「我的」页是否已登录云账号（游客模式只存本地）②云账号区「待上传 N 条」是否积压 ③训练类型是否属于计数口径。
+
+### 6.32 后台音色下拉化 + init-state 测试隔离（2026-12-29）
+
+- **需求**：后台三个朗读音色（默认/单句/对话）从纯文本输入改为**按来源分组的下拉列表**，音色来源可选；确认 admin 手机端 responsive 现状。
+- **实现（提交 `5b6ff66`）**：①`client_admin_content.js` 新增 `ADMIN_EDGE_VOICE_GROUPS`（31 个真实 Edge TTS 英文神经音色，按美式/英式/澳式/其他英语区 4 组 optgroup，标注性别），`adminVoiceFieldHtml()` 生成 select + 隐藏文本输入兜底——清单外名称自动落「自定义音色」模式显示原输入框，原 input id 保留为值载体，`saveAdminSite` 零改动；可留空字段带空选项。②`client_admin_core.js` `adminDispatchContentAction` 新增 `adminVoiceSelectChanged` 分支（element 传参打通）。③清单外的 required 空值边界：强制自定义模式，避免下拉预览与保存值不一致。
+- **InitManager 新增 `INIT_STATE_PATH` env**：admin 保存站点会同步写 `server/data/init-state.json`（serverRoot 固定无开关），E2E 曾因此污染真实 init 状态（defaultVoice 被写成测试值 en-GB-ThomasNeuralCustom，本地原值不可恢复已还原为系统默认 en-US-AriaNeural——生产机文件独立未受影响）。修复：`stateFilePath` 支持 env 覆盖（注意 processEnv 赋值需先于引用），测试服务器指向临时目录，污染防护生效。
+- **验证**：npm test **76/76**（新增音色清单格式/select 接线回归）；Playwright E2E **25/25**（手机 390×844 + 桌面 1280 双视口：分组数、默认值 en-US-AriaNeural、自定义模式保存→重载持久化→切回清单项同步、无横向溢出、select 视口内、手机截图确认）；copy-to-up.py 160.5s 全绿（SHA-256 `26fce037…`）。
+- **E2E 环境坑（重要教训）**：①本地 `.env` 含 MySQL 配置，`env.js` 不覆盖已存在 env → 测试脚本必须预置 `DB_TYPE=json` + `MYSQL_URL=''` + `MYSQL_HOST=''` 压制；②Windows ESM 动态 import 绝对路径必须 `file://` URL；③**with_server.py 在 Windows 不杀净 node 子进程树**——20 个残留进程导致新 server EADDRINUSE 静默崩、端口探测误判 ready、E2E 跑在持有旧内存态的僵尸进程上（每轮结果互相污染，诡异断言失败的真凶）；对策：每次跑前按端口杀 listener + 换独立端口。
+- **admin responsive 现状（确认）**：已有系统性适配——900px 侧栏转顶部横向标签流、`admin-table-wrap` 横向滚动、560px 表单单列、720px 控件 16px 防 iOS 缩放；select 原生自适应无需额外样式。
