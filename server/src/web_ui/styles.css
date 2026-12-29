@@ -3290,6 +3290,24 @@ a.btn-primary, a.btn-outline, a.btn-ghost {
   background: var(--surface-2); border: 1px solid var(--border);
 }
 .admin-progress-track i { display: block; height: 100%; width: 0; background: var(--brand-solid); transition: width 0.15s linear; }
+
+/* ---------- Admin: donation settings ---------- */
+.admin-donation-row {
+  display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap;
+  margin: 12px 0;
+}
+.admin-donation-qr { display: grid; gap: 6px; justify-items: center; }
+.admin-donation-preview {
+  width: 168px; height: 168px; object-fit: contain; padding: 8px;
+  border-radius: 12px; background: #fff; border: 1px solid var(--border);
+}
+.admin-donation-preview.is-empty {
+  display: grid; place-items: center; text-align: center;
+  font-size: 12px; font-weight: 700; color: var(--muted);
+  border-style: dashed; background: var(--surface);
+}
+.admin-donation-controls { flex: 1 1 260px; min-width: 0; display: grid; gap: 8px; }
+
 .admin-release-hints { display: grid; gap: 3px; margin: 0 0 10px; line-height: 1.5; }
 .admin-release-actions { flex-wrap: wrap; }
 .admin-release-filename { font-weight: 700; word-break: break-all; }
