@@ -20,6 +20,7 @@ import {
 import { handleTtsSpeech } from './tts_proxy.js';
 import { listAsrModels } from './asr_models.js';
 import { listTtsModels } from './tts_models.js';
+import { readVoiceCatalog, refreshVoiceCatalog, startVoiceCatalogScheduler } from './voice_catalog.js';
 import {
   buildSpeechEnv,
   normalizeSpeechSettingsPatch,
@@ -1509,6 +1510,38 @@ export function createApp(initialStore, options = {}) {
           }
         }
 
+        // ---------------- Admin: Edge TTS voice catalog ----------------
+        // The catalogue is synced daily by the scheduler; this endpoint lets
+        // the admin console read it and trigger a manual audit.
+        if (req.method === 'GET' && pathName === '/api/admin/voice-catalog') {
+          return sendJson(res, 200, { catalog: await readVoiceCatalog(store) });
+        }
+        if (req.method === 'POST' && pathName === '/api/admin/voice-catalog/refresh') {
+          try {
+            const doc = await refreshVoiceCatalog(store, { source: 'manual' });
+            await recordAdminAudit(
+              store,
+              authUser,
+              'voice-catalog.refresh',
+              'voice-catalog',
+              'site',
+              `手动核对 Edge TTS 音色目录：${doc.count} 个音色`,
+            );
+            return sendJson(res, 200, {
+              ok: true,
+              fetchedAt: doc.fetchedAt,
+              count: doc.count,
+              catalog: await readVoiceCatalog(store),
+            });
+          } catch (error) {
+            console.warn('[voice-catalog] manual refresh failed:', error?.message || error);
+            return sendJson(res, 502, {
+              error: '音色目录刷新失败：' + (error?.message || error),
+              catalog: await readVoiceCatalog(store),
+            });
+          }
+        }
+
         // ---------------- Admin: about page settings ----------------
         if (pathName === '/api/admin/about') {
           if (req.method === 'GET') {
@@ -2739,6 +2772,9 @@ export function startServer({
   registerLimiter = null,
   speakingLimiter = null,
   speechFetch = null,
+  // Off by default so unit/integration tests never hit the upstream voice
+  // endpoint; server.js turns it on for real deployments.
+  voiceCatalogScheduler = 'off',
 }) {
   const server = http.createServer(
     createApp(store, {
@@ -2749,6 +2785,13 @@ export function startServer({
       speechFetch,
     }),
   );
+  if (voiceCatalogScheduler === 'on') {
+    try {
+      startVoiceCatalogScheduler(store);
+    } catch (error) {
+      console.warn('[voice-catalog] scheduler failed to start:', error?.message || error);
+    }
+  }
   return new Promise((resolve) => {
     server.listen(port, host, () => resolve(server));
   });

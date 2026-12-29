@@ -551,6 +551,7 @@ function adminDispatchContentAction(action, arg, element) {
   if (action === 'openAdminStory') { openAdminStory(arg); return true; }
   if (action === 'adminContentPage') { adminContentPage(Number(arg) || 0); return true; }
   if (action === 'adminVoiceSelectChanged') { handleAdminVoiceSelectChanged(element); return true; }
+  if (action === 'refreshAdminVoiceCatalog') { refreshAdminVoiceCatalogAction(); return true; }
   if (action === 'saveAdminSite') { saveAdminSite(); return true; }
   if (action === 'saveAdminPolicy') { saveAdminPolicy(); return true; }
   if (action === 'saveAdminDonation') { saveAdminDonation(); return true; }

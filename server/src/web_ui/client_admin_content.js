@@ -183,16 +183,26 @@ async function loadAdminSiteSection() {
   adminSetContentBusy(true);
   box.innerHTML = adminStatusHtml('加载站点配置…');
   try {
-    const data = await api('/api/admin/site', { signal: controller ? controller.signal : undefined });
-    st.info = data.site || {};
-    st.policy = data.policy || {};
-    st.donation = data.donation || st.donation || {};
-    st.donationQr = data.donationQr || st.donationQr || { available: false, url: '', bytes: 0 };
-    st.donationLimits = data.donationLimits || st.donationLimits || { maxQrBytes: 10485760, targetQrBytes: 1048576 };
-    st.about = data.about || st.about || { projects: [], projectsText: '' };
-    st.storageType = data.storageType || 'json';
-    st.updatedAt = data.updatedAt || null;
+    // The voice catalogue loads alongside the site document; if it fails the
+    // form still renders with the curated fallback list.
+    const [data, catalogResult] = await Promise.allSettled([
+      api('/api/admin/site', { signal: controller ? controller.signal : undefined }),
+      loadAdminVoiceCatalog(controller),
+    ]);
+    if (data.status === 'rejected') throw data.reason;
+    const payload = data.value;
+    st.info = payload.site || {};
+    st.policy = payload.policy || {};
+    st.donation = payload.donation || st.donation || {};
+    st.donationQr = payload.donationQr || st.donationQr || { available: false, url: '', bytes: 0 };
+    st.donationLimits = payload.donationLimits || st.donationLimits || { maxQrBytes: 10485760, targetQrBytes: 1048576 };
+    st.about = payload.about || st.about || { projects: [], projectsText: '' };
+    st.storageType = payload.storageType || 'json';
+    st.updatedAt = payload.updatedAt || null;
     renderAdminSiteSection();
+    if (catalogResult.status === 'rejected') {
+      console.warn('[admin] voice catalog unavailable, using fallback list', catalogResult.reason);
+    }
   } catch (err) {
     if (err && err.isAborted) return;
     box.innerHTML = adminErrorHtml('加载站点配置失败', err);
@@ -376,6 +386,156 @@ const ADMIN_VOICE_KNOWN_NAMES = ADMIN_EDGE_VOICE_GROUPS.flatMap(
   (group) => group.voices.map((voice) => voice.name),
 );
 
+/* ---------- Admin: voice catalog sync (daily upstream audit) ---------- */
+
+const ADMIN_VOICE_CATALOG_STATE = {
+  loading: false,
+  catalog: null,
+  error: '',
+};
+
+/** Chinese labels for the locales the catalogue most commonly contains. */
+const ADMIN_VOICE_LOCALE_LABELS = {
+  'zh-CN': '中文（普通话）',
+  'zh-HK': '粤语（香港）',
+  'zh-TW': '台湾普通话',
+  'en-US': '英语（美式）',
+  'en-GB': '英语（英式）',
+  'en-AU': '英语（澳式）',
+  'en-CA': '英语（加拿大）',
+  'en-IE': '英语（爱尔兰）',
+  'en-IN': '英语（印度）',
+  'en-NZ': '英语（新西兰）',
+  'en-ZA': '英语（南非）',
+  'en-SG': '英语（新加坡）',
+  'en-HK': '英语（香港）',
+  'en-NG': '英语（尼日利亚）',
+  'en-PH': '英语（菲律宾）',
+  'ja-JP': '日语',
+  'ko-KR': '韩语',
+  'fr-FR': '法语（法国）',
+  'fr-CA': '法语（加拿大）',
+  'de-DE': '德语',
+  'de-AT': '德语（奥地利）',
+  'de-CH': '德语（瑞士）',
+  'es-ES': '西班牙语（西班牙）',
+  'es-MX': '西班牙语（墨西哥）',
+  'es-AR': '西班牙语（阿根廷）',
+  'es-US': '西班牙语（美国）',
+  'it-IT': '意大利语',
+  'pt-BR': '葡萄牙语（巴西）',
+  'pt-PT': '葡萄牙语（葡萄牙）',
+  'vi-VN': '越南语',
+  'ru-RU': '俄语',
+  'nl-NL': '荷兰语',
+  'pl-PL': '波兰语',
+  'tr-TR': '土耳其语',
+  'ar-EG': '阿拉伯语（埃及）',
+  'ar-SA': '阿拉伯语（沙特）',
+  'id-ID': '印尼语',
+  'ms-MY': '马来语',
+  'th-TH': '泰语',
+  'el-GR': '希腊语',
+  'sv-SE': '瑞典语',
+  'da-DK': '丹麦语',
+  'nb-NO': '挪威语',
+  'fi-FI': '芬兰语',
+  'cs-CZ': '捷克语',
+  'hu-HU': '匈牙利语',
+  'ro-RO': '罗马尼亚语',
+  'uk-UA': '乌克兰语',
+  'he-IL': '希伯来语',
+  'fa-IR': '波斯语',
+  'hi-IN': '印地语',
+  'bn-IN': '孟加拉语',
+  'ta-IN': '泰米尔语',
+  'te-IN': '泰卢固语',
+  'ml-IN': '马拉雅拉姆语',
+};
+
+/** Loads the synced catalogue; failures degrade to the curated fallback list. */
+async function loadAdminVoiceCatalog(controller) {
+  ADMIN_VOICE_CATALOG_STATE.loading = true;
+  ADMIN_VOICE_CATALOG_STATE.error = '';
+  try {
+    const data = await api('/api/admin/voice-catalog', {
+      signal: controller ? controller.signal : undefined,
+    });
+    ADMIN_VOICE_CATALOG_STATE.catalog = data.catalog || null;
+  } catch (err) {
+    if (err && err.isAborted) throw err;
+    ADMIN_VOICE_CATALOG_STATE.error = err?.message || String(err);
+  } finally {
+    ADMIN_VOICE_CATALOG_STATE.loading = false;
+  }
+}
+
+/** Manual audit trigger wired to the admin refresh button. */
+async function refreshAdminVoiceCatalogAction() {
+  const btn = $id('adminVoiceRefreshBtn');
+  if (btn) setLoading(btn, true);
+  try {
+    const data = await api('/api/admin/voice-catalog/refresh', { method: 'POST' });
+    ADMIN_VOICE_CATALOG_STATE.catalog = data.catalog || null;
+    ADMIN_VOICE_CATALOG_STATE.error = '';
+    toast('音色目录已核对：' + (data.count || 0) + ' 个音色', 'ok');
+  } catch (err) {
+    ADMIN_VOICE_CATALOG_STATE.error = err?.message || String(err);
+    toast('音色目录核对失败：' + ADMIN_VOICE_CATALOG_STATE.error, 'err');
+  } finally {
+    if (btn) setLoading(btn, false);
+    renderAdminSiteSection();
+  }
+}
+
+/**
+ * Builds the grouped option data for the voice selects: the synced upstream
+ * catalogue when available (grouped by locale), otherwise the curated
+ * fallback groups. Group labels carry a Chinese language name plus locale.
+ */
+function buildAdminVoiceGroups() {
+  const catalog = ADMIN_VOICE_CATALOG_STATE.catalog;
+  if (catalog && Array.isArray(catalog.voices) && catalog.voices.length) {
+    const byLocale = new Map();
+    catalog.voices.forEach((voice) => {
+      const locale = voice.locale || 'unknown';
+      if (!byLocale.has(locale)) byLocale.set(locale, []);
+      const genderNote =
+        voice.gender === 'Female' ? '女声' : voice.gender === 'Male' ? '男声' : '';
+      const tags = [
+        genderNote,
+        voice.categories && voice.categories[0],
+        voice.personalities && voice.personalities[0],
+      ].filter(Boolean);
+      byLocale.get(locale).push({ name: voice.shortName, note: tags.join(' · ') });
+    });
+    return Array.from(byLocale.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([locale, voices]) => ({
+        label: (ADMIN_VOICE_LOCALE_LABELS[locale] || locale) + ' (' + locale + ')',
+        voices,
+      }));
+  }
+  return ADMIN_EDGE_VOICE_GROUPS;
+}
+
+/** Renders the sync status line + manual audit button above the voice fields. */
+function adminVoiceCatalogStatusHtml() {
+  const catalog = ADMIN_VOICE_CATALOG_STATE.catalog;
+  const groups = buildAdminVoiceGroups();
+  const total = groups.reduce((sum, group) => sum + group.voices.length, 0);
+  const fetched = catalog && catalog.fetchedAt ? adminFormatDateTime(catalog.fetchedAt) : null;
+  const detail = fetched
+    ? '音色目录上次核对：' + esc(fetched) +
+      '（' + (catalog.source === 'manual' ? '手动' : '每日自动') + '，' +
+      esc(String(catalog.count || total)) + ' 个音色 / ' + groups.length + ' 组）'
+    : '音色目录尚未核对，当前使用内置精选清单（' + total + ' 个 / ' + groups.length + ' 组）；服务端每日 03:17 自动核对上游。';
+  return '<div class="small muted" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">' +
+    '<span>' + detail + '</span>' +
+    '<button type="button" class="btn-outline btn-sm" id="adminVoiceRefreshBtn" data-admin-action="refreshAdminVoiceCatalog">立即核对</button>' +
+  '</div>';
+}
+
 /**
  * Renders one site voice field as a grouped <select> ("voice source" groups)
  * plus a hidden free-text input for names outside the catalogue. The original
@@ -387,7 +547,9 @@ function adminVoiceFieldHtml(fieldId, label, value, options) {
   const required = Boolean(options && options.required);
   const hint = (options && options.hint) || '';
   const normalized = String(value || '').trim();
-  const isKnown = ADMIN_VOICE_KNOWN_NAMES.indexOf(normalized) >= 0;
+  const groups = buildAdminVoiceGroups();
+  const knownNames = new Set(groups.flatMap((group) => group.voices.map((voice) => voice.name)));
+  const isKnown = knownNames.has(normalized);
   // A required field with an empty stored value must surface the custom input
   // so the mismatch between the select preview and the saved value is visible.
   const isCustom = !isKnown && (!allowEmpty || normalized !== '');
@@ -398,7 +560,7 @@ function adminVoiceFieldHtml(fieldId, label, value, options) {
   if (allowEmpty) {
     parts.push('<option value=""' + (normalized === '' ? ' selected' : '') + '>（留空 = 使用默认朗读音色）</option>');
   }
-  ADMIN_EDGE_VOICE_GROUPS.forEach((group) => {
+  groups.forEach((group) => {
     parts.push('<optgroup label="' + esc(group.label) + '">');
     group.voices.forEach((voice) => {
       const optionLabel = voice.note ? voice.name + '（' + voice.note + '）' : voice.name;
@@ -448,8 +610,9 @@ function handleAdminVoiceSelectChanged(select) {
 function adminSiteIdentityPanelHtml(st, site) {
   return '<div class="card admin-panel">' +
     '<h3 class="admin-panel-title">站点身份与音色设置</h3>' +
-    '<p class="small muted au-note">这里的名称、描述与音色配置会同步到门户页眉/标题、公开站点信息接口以及初始化状态文件。音色从下拉列表按来源分组选择（Edge TTS 在线神经音色，覆盖中文普通话/方言/粤语台湾、英语各口音及日韩法德等语种，共 70+ 个）；清单外的音色选「自定义音色」手动输入名称。学习内容请优先选择英语音色——中文音色朗读英文会带明显口音。单句朗读用于词汇、绘本与听写跟读，对话英语用于日常口语与商务对话课程。浏览器会按说话人名称匹配本机音色，匹配不到时使用系统英文音色。</p>' +
+    '<p class="small muted au-note">这里的名称、描述与音色配置会同步到门户页眉/标题、公开站点信息接口以及初始化状态文件。音色从下拉列表按来源分组选择；清单外的音色选「自定义音色」手动输入名称。学习内容请优先选择英语音色——中文音色朗读英文会带明显口音。单句朗读用于词汇、绘本与听写跟读，对话英语用于日常口语与商务对话课程。浏览器会按说话人名称匹配本机音色，匹配不到时使用系统英文音色。</p>' +
     '<form class="admin-form" data-admin-submit="saveAdminSite">' +
+      adminVoiceCatalogStatusHtml() +
       '<div class="admin-form-grid">' +
         '<label class="form-row" for="adminSiteName"><span>站点名称</span>' +
           '<input id="adminSiteName" type="text" maxlength="80" value="' + esc(site.name || '') + '" required /></label>' +

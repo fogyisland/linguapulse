@@ -99,7 +99,16 @@ if (initManager.isCompleted()) {
   }
 }
 
-const server = await startServer({ store, port, host, init: initManager });
+// The daily voice-catalog audit is a deployment-only feature: startServer
+// defaults it to 'off' so tests never hit the upstream endpoint. It can still
+// be silenced per-process with VOICE_CATALOG_SCHEDULER=off (isolated servers).
+const server = await startServer({
+  store,
+  port,
+  host,
+  init: initManager,
+  voiceCatalogScheduler: 'on',
+});
 console.log(`LinguaPulse Cloud listening on http://localhost:${port}`);
 
 let shuttingDown = false;

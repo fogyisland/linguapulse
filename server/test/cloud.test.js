@@ -12,6 +12,13 @@ import { evaluateUserProficiency } from '../src/evaluator.js';
 import { deriveProgress } from '../src/progress_engine.js';
 import { startServer } from '../src/app.js';
 import {
+  computeNextRunMs,
+  fetchEdgeVoiceCatalog,
+  normalizeVoiceEntries,
+  readVoiceCatalog,
+  refreshVoiceCatalog,
+} from '../src/voice_catalog.js';
+import {
   MAX_RELEASE_BYTES,
   receiveReleaseUpload,
 } from '../src/client_releases.js';
@@ -3767,6 +3774,160 @@ test('admin site voices render as a grouped select with a custom fallback', () =
       content.includes("adminVoiceFieldHtml('" + fieldId + "'"),
       `field ${fieldId} must render via adminVoiceFieldHtml`,
     );
+  }
+  // The catalogue sync UI must be present: status line, manual audit button
+  // and the dispatcher wiring for the refresh action.
+  assert.ok(
+    content.includes('adminVoiceCatalogStatusHtml()'),
+    'site identity panel must embed the voice catalog status line',
+  );
+  assert.ok(
+    content.includes('buildAdminVoiceGroups()'),
+    'voice selects must build groups from the synced catalog with curated fallback',
+  );
+  assert.ok(
+    core.includes("if (action === 'refreshAdminVoiceCatalog')"),
+    'adminDispatchContentAction must handle refreshAdminVoiceCatalog',
+  );
+});
+
+test('voice catalog: upstream sync, persistence, failure retention and scheduling', async () => {
+  const rawUpstream = [
+    {
+      ShortName: 'zh-CN-XiaoxiaoNeural',
+      Gender: 'Female',
+      Locale: 'zh-CN',
+      FriendlyName: 'Microsoft Xiaoxiao Online (Natural) - Chinese (Mandarin)',
+      VoiceTag: { ContentCategories: ['News'], VoicePersonalities: ['Warm'] },
+    },
+    {
+      ShortName: 'en-US-AriaNeural',
+      Gender: 'Female',
+      Locale: 'en-US',
+      FriendlyName: 'Microsoft Aria Online (Natural) - English (United States)',
+      VoiceTag: { ContentCategories: ['News'], VoicePersonalities: ['Positive'] },
+    },
+    // Duplicates, malformed and non-object entries are dropped.
+    { ShortName: 'en-US-AriaNeural', Gender: 'Female', Locale: 'en-US' },
+    { ShortName: '', Locale: 'en-US' },
+    null,
+    'garbage',
+  ];
+  const normalized = normalizeVoiceEntries(rawUpstream);
+  assert.equal(normalized.length, 2);
+  assert.equal(normalized[0].shortName, 'en-US-AriaNeural');
+  assert.deepEqual(normalized[0].categories, ['News']);
+  assert.deepEqual(normalized[0].personalities, ['Positive']);
+  assert.equal(normalized[1].locale, 'zh-CN');
+  assert.deepEqual(normalizeVoiceEntries(null), []);
+  assert.deepEqual(normalizeVoiceEntries('nope'), []);
+
+  // Endpoint fallback: the first host fails, the second serves the list, and
+  // both requests carry the Edge TTS DRM query parameters.
+  const calls = [];
+  const okBody = async () => rawUpstream;
+  const fallbackFetch = (url) => {
+    calls.push(String(url));
+    if (calls.length === 1) {
+      return Promise.resolve({ ok: false, status: 503, json: okBody });
+    }
+    return Promise.resolve({ ok: true, status: 200, json: okBody });
+  };
+  const voices = await fetchEdgeVoiceCatalog({ fetchImpl: fallbackFetch });
+  assert.equal(voices.length, 2);
+  assert.equal(calls.length, 2);
+  assert.match(calls[0], /api\.msedgeservices\.com/);
+  assert.match(calls[1], /speech\.platform\.bing\.com/);
+  assert.match(calls[0], /TrustedClientToken=/);
+  assert.match(calls[0], /Sec-MS-GEC=/);
+
+  // Every endpoint failing must throw with a structured message so callers
+  // keep serving the previous cached catalogue.
+  const deadFetch = async () => ({ ok: false, status: 500, json: okBody });
+  await assert.rejects(
+    () => fetchEdgeVoiceCatalog({ fetchImpl: deadFetch }),
+    /音色接口不可用/,
+  );
+
+  // Persist + read round-trip (source flag preserved); a failed refresh must
+  // keep the previous document untouched.
+  const { dir, store } = createTempStore();
+  const goodFetch = async () => ({ ok: true, status: 200, json: okBody });
+  const doc = await refreshVoiceCatalog(store, { fetchImpl: goodFetch, source: 'manual' });
+  assert.equal(doc.count, 2);
+  assert.equal(doc.source, 'manual');
+  const saved = await readVoiceCatalog(store);
+  assert.ok(saved);
+  assert.equal(saved.count, 2);
+  assert.equal(saved.source, 'manual');
+  assert.equal(saved.voices[0].shortName, 'en-US-AriaNeural');
+  await assert.rejects(() => refreshVoiceCatalog(store, { fetchImpl: deadFetch }));
+  const afterFailure = await readVoiceCatalog(store);
+  assert.ok(afterFailure, 'failed refresh must not clear the cached catalogue');
+  assert.equal(afterFailure.count, 2);
+
+  // Corrupt stored documents degrade to null instead of poisoning renders.
+  await store.saveSiteSettings({ voiceCatalog: 'corrupt' });
+  assert.equal(await readVoiceCatalog(store), null);
+  await store.saveSiteSettings({ voiceCatalog: { voices: [] } });
+  assert.equal(await readVoiceCatalog(store), null);
+
+  // Daily audit at 03:17 local time, rolling to tomorrow when already past.
+  const beforeRun = new Date(2026, 11, 29, 1, 0, 0).getTime();
+  assert.equal(
+    computeNextRunMs(beforeRun),
+    new Date(2026, 11, 29, 3, 17, 0).getTime() - beforeRun,
+  );
+  const afterRun = new Date(2026, 11, 29, 10, 0, 0).getTime();
+  assert.equal(
+    computeNextRunMs(afterRun),
+    new Date(2026, 11, 30, 3, 17, 0).getTime() - afterRun,
+  );
+});
+
+test('voice catalog admin endpoints: GET returns the synced catalogue', async () => {
+  const { dir, store } = createTempStore();
+  const server = await startServer({ store, port: 0, host: '127.0.0.1' });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const admin = await (
+      await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'voiceadmin', password: 'pass1234' }),
+      })
+    ).json();
+    store.findUserByUsername('voiceadmin').role = 'admin';
+    store._save();
+    const adminHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${admin.token}` };
+
+    // Before any sync the catalogue is absent and the console falls back to
+    // the curated list.
+    const empty = await (await fetch(`${baseUrl}/api/admin/voice-catalog`, { headers: adminHeaders })).json();
+    assert.equal(empty.status === undefined ? 200 : empty.status, 200);
+    assert.equal(empty.catalog, null);
+
+    // Seed a catalogue the way the scheduler would, then read it back.
+    const okBody = async () => [
+      { ShortName: 'en-US-AriaNeural', Gender: 'Female', Locale: 'en-US', FriendlyName: 'Aria', VoiceTag: {} },
+      { ShortName: 'zh-CN-XiaoxiaoNeural', Gender: 'Female', Locale: 'zh-CN', FriendlyName: 'Xiaoxiao', VoiceTag: {} },
+    ];
+    const savedDoc = await refreshVoiceCatalog(store, {
+      fetchImpl: async () => ({ ok: true, status: 200, json: okBody }),
+    });
+    assert.equal(savedDoc.count, 2);
+    const seeded = await (await fetch(`${baseUrl}/api/admin/voice-catalog`, { headers: adminHeaders })).json();
+    assert.ok(seeded.catalog);
+    assert.equal(seeded.catalog.count, 2);
+    assert.equal(seeded.catalog.voices[0].shortName, 'en-US-AriaNeural');
+
+    // Anonymous and non-admin callers are rejected.
+    const anon = await fetch(`${baseUrl}/api/admin/voice-catalog`);
+    assert.equal(anon.status, 401);
+    const refresh = await fetch(`${baseUrl}/api/admin/voice-catalog/refresh`, { method: 'POST' });
+    assert.equal(refresh.status, 401);
+  } finally {
+    server.close();
   }
 });
 
