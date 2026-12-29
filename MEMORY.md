@@ -6,7 +6,7 @@
 ## 0. 待办（2026-12-29 更新）
 
 - **[已完成 2026-12-28] 微信收款码**：用户已上传 `server/assets/donation/wechat-qr.jpg`（129,310 字节，JPEG 魔数正确），已随提交 `6b9b34a` 入库并在 `Up/server` 中发布；`about.js` 默认名探测自动识别，门户与各终端关于页已展示二维码。
-- **[待用户操作 · 需服务器权限] 部署最新 `Up/server` 到生产机**：线上 `https://english.docsop.com` 仍是旧构建（`/api/speech/models` 与 `/api/about` 曾返回 401）。最新包为 `Up/server`（3851 文件）或 `Up/server.rar`（4195 条目，SHA-256 见 §6 发布包表），部署后词表/关于/捐赠、深色模式、CSP 加固、友情链接后台与安全接口才会在线上生效。
+- **[待用户操作 · 需服务器权限] 部署最新 `Up/server` 到生产机**：线上 `https://english.docsop.com` 仍是旧构建（`/api/speech/models` 与 `/api/about` 曾返回 401）。最新包为 `Up/server`（3852 文件）或 `Up/server.rar`（4195 条目，SHA-256 见 §6 发布包表），部署后词表/关于/捐赠、深色模式、CSP 加固、友情链接后台、注册规则配置与安全接口才会在线上生效。客户端安装包已同步重建（2026-12-29，见 §6.26）。
 - **[开发积压 · 已处理 2026-12-29]** §6.22 列出的 P1/P2 事项 **8 项已落地 6 项 + 1 项部分完成**（见 §6.24）：批量导入缺 `clientId` 幂等 ✅、游客批量导入刷新即丢 ✅（localStorage 持久化 + 登录补传）、复习卡整份文档上云膨胀 ✅（服务端按键合并 + 客户端脏段推送）、`ReviewCard` 日粒度合并语义 ✅（`lastReviewedAtMs` 毫秒仲裁）、`app_settings_document.dart` 反向依赖 ✅（数据类迁至 `core/models/review_card.dart`）、`pubspec.yaml` SDK 下限 ✅（`>=3.13.0`）、音素为空 ✅（门户评测词面板已加空态说明，G2P 拆解本身仍属 Phase 4）；**仅生词本云同步未实现**（设计备查见 §6.24 末）。
 - 平板上的 App 云端地址已切回 `https://english.docsop.com`（本地调试用的 `adb reverse` 方案已验证可行，需要时再用「我的 → 云端地址」临时切换）。
 
@@ -160,7 +160,7 @@
 | `Up/android/` | `lingua_pulse-android-phone.apk`（`main_android_mobile.dart`，`LP_TARGET=androidMobile`） | 144,333,311 字节（137.6 MB），SHA-256 `EE3A84BBCDE78EDF45B8F8FADDEF6BA21C2EEEAD41A3EA7232D70F304B36925D` |
 | `Up/android pad/` | `lingua_pulse-android-pad.apk`（`main_desktop_tablet.dart`，`LP_TARGET=desktopTablet`） | 144,333,311 字节（137.6 MB），SHA-256 `8056DEB12A8F22EED4730E098F6672C6F7D9DBFF7813AB7A6D2FD50CBCA73316` |
 | `Up/windows/` | `lingua_pulse.exe` + 依赖 DLL + `data/`（`main_desktop_tablet.dart`，`LP_TARGET=desktopTablet`） | 21 个文件，54,529,841 字节 |
-| `Up/server/` + `Up/server.rar` | Node 云服务 + Web 门户（`scripts/copy-to-up.py`） | 3851 文件 / 371,765,584 字节；rar 4195 条目 / 310,642,066 字节，SHA-256 `549fd7ab6906026130e4335260110982d321f8599e20d295c6b89d34ac6135e5` |
+| `Up/server/` + `Up/server.rar` | Node 云服务 + Web 门户（`scripts/copy-to-up.py`） | 3852 文件 / 371,787,273 字节；rar 4195 条目 / 310,645,561 字节，SHA-256 `91b455d4fcf0639d98a2b33adf972df3feef0857d667b7fface4dee9303c9e55` |
 
 > 两个 APK 均通过 `apksigner verify`，证书 `CN=LinguaPulse, OU=Mobile, O=Docosop, C=CN`（SHA-256 `79F47492…BCD7F8`）与 2026-12-27 keystore 一致。
 
@@ -713,5 +713,20 @@
 - **前台**：两个挂载点——首页 `hero-right` 内 `#heroFriendLinks` 卡与课程库 `.path-side` 末尾 `#pathFriendLinks` 卡，共用 `renderFriendLinks()`（`client_core.js`：`loadFriendLinks()` 拉 `/api/friend-links` 一次，失败降级隐藏）。`syncHeroMode` 的右栏可见性抽为 `syncHeroRightVisibility()`：登录显示统计；**游客在有链接时右栏也显示**（`hero.is-member` 类条件扩为 `loggedIn || hasLinks` 保持两栏布局），且游客态隐藏 `.hero-stats` 数字卡只露链接；`client_boot.js` 启动即拉取。样式 `styles.css`（1850 块）：hero 内固定浅纸墨色（跟随 `.hero-stat` 约定），课程页卡片走主题变量，链接行 hover/focus-visible 均有态。
 - **门禁（全绿）**：`node --check` **84 文件**（83+1 新）；`server npm test` **71/71**（friend-links 断言并入既有「announcements」用例：校验拒绝 `javascript:`/空名、未登录 401/403、CRUD、partial PUT 保留字段、公开列表仅 enabled 且不带内部字段）；MySQL **5/5**；smoke（HTML 108,589 / script 549,608 bytes）、nav、hidden（40 选择器）通过；CSS 1850 块平衡。无 Dart 改动，客户端无需重建。
 - **同步（2026-12-29 09:38:06–09:40:23，`scripts/copy-to-up.py`，耗时 140.8s）**：`Up/server` **3851 文件 / 371,765,584 字节**，`Up/server.rar` **4195 条目 / 310,642,066 字节**，SHA-256 `549fd7ab6906026130e4335260110982d321f8599e20d295c6b89d34ac6135e5`，`rar t` OK、平铺布局、**51 个关键文件**归档内哈希校验通过。
+
+### 6.26 注册规则可配置 + 客户端注册弹框 + 友链 dispatch 修复（2026-12-29）
+
+- **需求演进**：①客户端注册必须弹框录入必填项（用户名/密码/邮箱等）②桌面端与移动端支持账户注册 ③服务端提供注册规则设置。提交 `83d2024`（14 文件 / 1238 插入 / 25 删除，新增 `lib/features/settings/widgets/register_account_dialog.dart` 与 `test/register_account_dialog_test.dart`）。
+- **注册规则（服务端可配置）**：`sitePolicy.registration = { requireEmail, minUsernameLength(2–32), minPasswordLength(8–64), requireStrongPassword }`（`admin_helpers.js`：`DEFAULT_SITE_POLICY.registration`、`registrationRulesFromStored` 钳位兜底、`normalizeRegistrationRulesPatch` 严格校验、`sitePolicyFromStored` 统一出口规范化）。`saveSitePolicy` 是顶层浅合并，**嵌套 rules 的局部更新必须在 `PUT /api/admin/site` handler 里先与现存规则折叠成整段再写**。`/api/site-info` 公开返回 policy（含 registration），客户端按规则渲染。
+- **注册校验（`app.js` register handler）**：用户名按规则最小长度、密码过 `validatePassword`（8/64 硬边界）+ 规则最小长度 + 强密码（须同时含字母和数字）、email 提供时格式（`REGISTRATION_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/`）与 ≤120 校验、`requireEmail` 时必填、`displayName` trim 后 ≤40；每步失败均落 `recordAuthLog`。后台「站点配置」面板（`client_admin_content.js adminSitePolicyPanelHtml`）新增注册规则四控件 + `saveAdminPolicy` 带上 registration。
+- **Flutter 注册弹框**：新组件 `RegisterAccountDialog`（`showDialog`，`barrierDismissible:false`）：initState 经 `AppState.fetchRegistrationRules()`（`CloudSyncService.fetchRegistrationRules` 拉 `/api/site-info`，失败回退默认）拉规则 → 用户名/密码/确认密码必填 + 邮箱按规则必填或选填 + 昵称选填（≤40）→ `AutovalidateMode.onUserInteraction` 内联校验 → 提交调 `registerCloudAccount(email, displayName)`（service/app_state 均加参数透传）→ 成功 pop 返回消息并自动登录同步；**服务端错误（如 409 用户名重复）留在弹框内供重试**，不关弹框。`cloud_account_section.dart` `_register()` 从「复用登录框静默注册」改为打开弹框；密码/确认框带可见性切换。
+- **Web 门户**：注册表单加 `authEmailField`（`body.html`）；`client_core.js` 顶层 `registrationRules` + `applyRegistrationRulesToForm()`（label「邮箱（必填/选填）」、required/minLength 属性、密码 label 提示）+ `applyPublicSitePolicy` 存规则 + `syncAuthPageMode` 显隐 + `resetAuthForm` 清空 + `authRequest` 按规则校验并随 body 提交 email。
+- **友链 dispatch 真 bug 修复**：`adminDispatchAction` 分发链（core/users/tracking/logs/announcements/content/releases/speech/audit）**漏了友链模块**——表格按钮 `data-admin-action="openAdminFriendLinkEditor"` 等落入 unknown-action warn，弹窗打不开。`client_admin_core.js` 新增 `adminDispatchLinksAction`（open/save/toggle/delete 四动作，arg2='true' 转布尔）并接入链。教训：**新增 admin 分区必须同步在分发链注册**（与 ADMIN_SECTIONS、侧栏按钮三处一致）。
+- **门禁（全绿）**：`node --check` 84 文件；CSS 1851 块；smoke（HTML 108,867 / script 555,914 bytes）、nav、hidden（**41 选择器**，+email 字段）通过；`npm test` **71/71**（cloud.test.js 新增注册规则用例：规则类型/范围 400、局部更新折叠、site-info 公开暴露、短用户名/短密码/弱密码/缺邮箱/坏邮箱全拒、合法注册 `user.email` 回显、`site.policy_update` 审计数 2→**5**）；MySQL 5/5；`flutter analyze` 我方 0 issue（余 2 条既有 info）；`flutter test` **91/91**（85 基线 + 6 新弹框测试：规则渲染、空表单拦截、弱密码、密码不一致、成功注册请求体含 email/displayName 并关弹框、服务端拒绝留弹框重试）。
+- **踩坑**：①Playwright 字符串 `wait_for_function`/表达式 `evaluate` 在 `script-src 'self'` CSP 下被拦（内部走 eval）——改 `page.evaluate` 箭头函数 + Python 轮询；②PowerShell `>` 重定向破坏 adb 二进制截图——用 `screencap /sdcard/x.png` + `adb pull`；③`apksigner` 需 `JAVA_HOME=D:\Android\jdk\jdk-21.0.13.1+2`（`D:\Android\jdk` 本身不是 JDK 根）；④`uiautomator dump` 对 Flutter 动画界面报 idle 失败；⑤给「我的」页未登录卡片加长文案会把 `appearance-dark-switch` 挤出初始视口，`theme_toggle_test.dart` 直接断言该 key 已构建——文案必须精简。
+- **E2E（真实浏览器，临时 JSON store + Playwright 14 项全过）**：游客侧栏 1 条启用链接/名称/href、hero 游客两栏、数字卡隐藏（本轮修复 `.hero-stats[hidden]` 被 `display:grid` 覆盖的 CSS 特性 bug，styles.css 补 `[hidden]{display:none}`）；admin 登录→links 分区表格 2 条→**UI 新建第三条→表格 3 条**→公开 API 即时 2 条启用→首页即时 2 条。截图存 `D:\Temp\opencode\shots\`。
+- **三端重建（2026-12-29 10:57–11:05）**：手机 APK `48CA29D985163B6453A8C0C8AA77C1F49A30462011C5C89D9E75B25220B7A807` → `Up\android\lingua_pulse-android-phone.apk`；平板 APK `E965060A1EE2584497C7D6FAF713D79CF9D412FF6FE801AEC04567F109C1C3EE` → `Up\android pad\lingua_pulse-android-pad.apk`（哈希不同 ✓）；Windows 56.3s 构建 + `robocopy /MIR`（exit 1 = 成功）。
+- **四端验证**：①服务器端 npm test 71/71 + MySQL 5/5 + 浏览器 E2E 14/14；②桌面端 `Up\windows\lingua_pulse.exe` 新构建运行 293s 无崩溃（289MB）；③平板真机（Xiaomi 24018RPACC）`adb install -r` Success、启动、进程存活零崩溃（dropbox/logcat 无 fatal；UI 深度驱动因用户正在使用设备而主动停止）；④手机端无设备连接，以构建 + `apksigner verify`（CN=LinguaPulse，与平板同证书）+ 91/91 测试为口径。
+- **同步（10:52:41–10:55:07，耗时 150.7s）**：`Up/server` **3852 文件 / 371,787,273 字节**，`Up/server.rar` **4195 条目 / 310,645,561 字节**，SHA-256 `91b455d4fcf0639d98a2b33adf972df3feef0857d667b7fface4dee9303c9e55`，51 关键文件校验通过。一次性 E2E 服务脚本已删除，未入库。
 
 
