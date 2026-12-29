@@ -6,8 +6,8 @@ import zlib from 'node:zlib';
  * Renders the full-featured LinguaPulse English Learning Web Portal
  * served on one independent URL per workspace:
  *   / (overview)  /daily  /curriculum  /vocabulary  /wordlists  /stories
- *   /dictation /speaking /profile  /account  /download  /admin  /about
- *   /login (standalone sign-in / registration page)
+ *   /dictation /speaking /profile  /account  /download  /donate  /admin
+ *   /about  /login (standalone sign-in / registration page)
  *
  * The overview is the default home page served at `/`; the legacy `/overview`
  * path, `/index.html` and trailing slashes redirect to the canonical route
@@ -35,6 +35,7 @@ const PORTAL_TABS = [
   'profile',
   'account',
   'download',
+  'donate',
   'admin',
   'help',
   'about',
@@ -60,6 +61,7 @@ const PORTAL_TITLES = {
   profile: '学习档案 · LinguaPulse',
   account: '个人中心 · LinguaPulse',
   download: '客户端下载 · LinguaPulse',
+  donate: '捐赠支持 · LinguaPulse',
   help: '帮助导航 · LinguaPulse',
   about: '关于项目 · LinguaPulse',
   admin: '管理后台 · LinguaPulse',
@@ -118,6 +120,7 @@ function loadAssets() {
     resourceScript: read('client_resources.js'),
     accountScript: read('client_account.js'),
     downloadScript: read('client_download.js'),
+    donateScript: read('client_donate.js'),
     wordListScript: read('client_word_lists.js'),
     wordSprintScript: read('client_word_sprint.js'),
     helpScript: read('client_help.js'),
@@ -162,6 +165,7 @@ export function getPortalAssets() {
     assets.resourceScript,
     assets.accountScript,
     assets.downloadScript,
+    assets.donateScript,
     assets.wordListScript,
     assets.wordSprintScript,
     assets.helpScript,

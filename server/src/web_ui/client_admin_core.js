@@ -7,7 +7,7 @@
    ========================================================================== */
 
 /* ---------- Admin console ---------- */
-const ADMIN_SECTIONS = ['overview', 'tracking', 'users', 'logs', 'announcements', 'content', 'site', 'links', 'releases', 'speech', 'system'];
+const ADMIN_SECTIONS = ['overview', 'tracking', 'users', 'logs', 'announcements', 'content', 'site', 'donations', 'links', 'releases', 'speech', 'system'];
 const ADMIN_SECTION_META = {
   overview: { title: '系统概览', subtitle: '站点关键指标、近 7 日趋势、近期注册/登录/审计动态与快捷入口。' },
   tracking: { title: '数据追踪', subtitle: '跨用户追踪训练量、平均分、达标率、绘本阅读与词汇练习，含分布分析、待关注用户与 CSV 导出。' },
@@ -16,6 +16,7 @@ const ADMIN_SECTION_META = {
   announcements: { title: '站点公告', subtitle: '发布门户总览展示的公告，支持置顶、草稿与发布状态管理。' },
   content: { title: '内容校对', subtitle: '检索绘本并在阅读器中校对句子与绘本信息。' },
   site: { title: '站点配置', subtitle: '站点身份、场景音色、开放注册/维护模式等运行策略，以及关于页与微信收款码设置。' },
+  donations: { title: '捐赠管理', subtitle: '确认或谢绝门户提交的捐赠意向、登记线下捐赠，并维护捐赠目标与进度。' },
   links: { title: '友情链接', subtitle: '维护门户首页右侧与课程库页边栏展示的友情链接，支持启用/停用、排序与描述。' },
   releases: { title: '客户端发布', subtitle: '上传、编辑、发布或下架 Android 手机、Android 平板与 Windows 客户端安装包。' },
   speech: { title: 'Azure 语音评测', subtitle: '配置口语评测提供商、Azure 区域/终结点与上传限制；订阅 Key 只写不回显。' },
@@ -28,6 +29,8 @@ const ADMIN_AUTH_EVENT_LABELS = { login: '登录', register: '注册' };
 const ADMIN_AUTH_STATUS_LABELS = { success: '成功', failed: '失败', blocked: '已拦截' };
 const ADMIN_ANNOUNCEMENT_TYPE_LABELS = { info: '通知', tip: '提示', warn: '重要提醒' };
 const ADMIN_ANNOUNCEMENT_STATUS_LABELS = { published: '已发布', draft: '草稿' };
+const ADMIN_DONATION_STATUS_LABELS = { pending: '待确认', confirmed: '已确认', rejected: '已谢绝' };
+const ADMIN_DONATION_SOURCE_LABELS = { portal: '门户提交', admin: '后台登记' };
 const ADMIN_TRACKING_KIND_LABELS = {
   dictation: '精听听写',
   pronunciation: '口音评测',
@@ -46,6 +49,11 @@ const ADMIN_AUDIT_LABELS = {
   'announcement.create': '新建公告',
   'announcement.update': '更新公告',
   'announcement.delete': '删除公告',
+  'donation.create': '登记捐赠',
+  'donation.update': '更新捐赠记录',
+  'donation.delete': '删除捐赠记录',
+  'donation.qr_upload': '上传收款码',
+  'donation.qr_remove': '移除收款码',
   'friend-link.create': '新建友情链接',
   'friend-link.update': '更新友情链接',
   'friend-link.delete': '删除友情链接',
@@ -105,6 +113,7 @@ const adminState = {
   users: { q: '', role: '', status: '', plan: '', sort: 'createdAt', limit: 10, offset: 0, total: 0, items: [], selected: new Set(), loading: false, requestId: 0 },
   logs: { q: '', event: '', status: '', limit: 15, offset: 0, total: 0, items: [], stats: null, loading: false, requestId: 0 },
   announcements: { q: '', status: '', limit: 10, offset: 0, total: 0, items: [], loading: false, requestId: 0 },
+  donations: { q: '', status: '', limit: 10, offset: 0, total: 0, items: [], stats: null, loading: false, requestId: 0 },
   links: { items: [], loading: false, requestId: 0 },
   content: { q: '', level: '', limit: 10, offset: 0, total: 0, items: [], status: null, loading: false, requestId: 0 },
   site: { info: null, policy: null, donation: null, donationQr: null, donationLimits: null, about: null, storageType: '', updatedAt: null, loading: false },
@@ -302,6 +311,11 @@ function applyAdminUrlFilters(section, params) {
     st.q = q;
     st.status = adminUrlEnum(params, 'status', ['published', 'draft']);
     st.offset = (page - 1) * st.limit;
+  } else if (section === 'donations') {
+    const st = adminState.donations;
+    st.q = q;
+    st.status = adminUrlEnum(params, 'status', ['pending', 'confirmed', 'rejected']);
+    st.offset = (page - 1) * st.limit;
   } else if (section === 'content') {
     const st = adminState.content;
     st.q = q;
@@ -364,6 +378,9 @@ function adminStateUrlQuery() {
   } else if (section === 'announcements') {
     const st = adminState.announcements;
     setIf('q', st.q); setIf('status', st.status); setPage(st);
+  } else if (section === 'donations') {
+    const st = adminState.donations;
+    setIf('q', st.q); setIf('status', st.status); setPage(st);
   } else if (section === 'content') {
     const st = adminState.content;
     setIf('q', st.q); setIf('level', st.level); setPage(st);
@@ -407,6 +424,7 @@ function refreshAdminSection() {
   if (adminState.section === 'announcements') return loadAdminAnnouncementsSection();
   if (adminState.section === 'content') return loadAdminContentSection();
   if (adminState.section === 'site') return loadAdminSiteSection();
+  if (adminState.section === 'donations') return loadAdminDonationsSection();
   if (adminState.section === 'links') return loadAdminLinksSection();
   if (adminState.section === 'releases') return loadAdminReleasesSection();
   if (adminState.section === 'speech') return loadAdminSpeechSection();

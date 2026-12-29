@@ -65,6 +65,13 @@ export const SCHEMA_MIGRATIONS = Object.freeze([
     description:
       '为 users 表补充 plan 字段（free/pro），用于区分免费与付费用户并路由本地/云端口语评测。',
   }),
+  Object.freeze({
+    version: 9,
+    id: 'donations',
+    title: '捐赠记录',
+    description:
+      '创建 donations 表，记录门户捐赠申请（金额、昵称、留言）与管理员确认状态，支撑捐赠目标进度与爱心榜单。',
+  }),
 ]);
 
 /** Latest architecture version understood by this server release. */

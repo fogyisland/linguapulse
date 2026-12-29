@@ -794,6 +794,7 @@ function switchTab(name, btnEl, options = {}) {
   if (tab === 'download' && typeof loadDownloadPage === 'function') loadDownloadPage();
   if (tab === 'help' && typeof loadHelpPage === 'function') loadHelpPage();
   if (tab === 'about' && typeof loadAboutPage === 'function') loadAboutPage();
+  if (tab === 'donate' && typeof loadDonatePage === 'function') loadDonatePage();
   if (tab === 'admin') loadAdminConsole();
   if (tab === 'login') enterAuthPage({ fresh: previousTab !== 'login' });
 }

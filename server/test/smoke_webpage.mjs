@@ -33,8 +33,11 @@ try {
   assert.ok(html.includes('id="wordListBrowser"'), 'word list browser container present');
   assert.ok(html.includes('id="tab-about"'), 'about workspace present');
   assert.ok(html.includes('id="aboutBody"'), 'about body container present');
+  assert.ok(html.includes('id="tab-donate"'), 'donate workspace present');
+  assert.ok(html.includes('id="donateBody"'), 'donate body container present');
   assert.ok(html.includes('id="adminTab-releases"'), 'admin releases section tab present');
   assert.ok(html.includes('id="adminTab-speech"'), 'admin speech section tab present');
+  assert.ok(html.includes('id="adminTab-donations"'), 'admin donations section tab present');
   assert.ok(!html.includes('id="authModal"'), 'legacy auth modal removed');
 
   const downloadPage = await fetch(`${base}/download`);
@@ -84,10 +87,25 @@ try {
   assert.ok(aboutJson.author && aboutJson.author.email, 'about payload carries the author contact');
   assert.ok(aboutJson.donation && typeof aboutJson.donation.enabled === 'boolean', 'about payload carries the donation block');
 
+  const donatePage = await fetch(`${base}/donate`);
+  assert.equal(donatePage.status, 200, 'standalone /donate route reachable');
+  const donateHtml = await donatePage.text();
+  assert.ok(donateHtml.includes('data-route="donate"'), 'donate route attribute');
+  assert.ok(donateHtml.includes('id="tab-donate"'), 'donate page contains the workspace panel');
+  assert.ok(donateHtml.includes('id="donateBody"'), 'donate page contains the content container');
+  assert.ok(donateHtml.includes('data-tab="donate"'), 'donate page highlights nav entry');
+  const donateSummaryApi = await fetch(`${base}/api/donations/summary`);
+  assert.equal(donateSummaryApi.status, 200, 'donation summary API reachable');
+  const donateSummaryJson = await donateSummaryApi.json();
+  assert.equal(typeof donateSummaryJson.enabled, 'boolean', 'donation summary carries enabled flag');
+  assert.ok(Array.isArray(donateSummaryJson.recent), 'donation summary carries the recent list');
+  const donateListApi = await fetch(`${base}/api/donations`);
+  assert.equal(donateListApi.status, 200, 'donation leaderboard API reachable');
+
   // Every workspace route must mark its own panel on the server-rendered first
   // paint; otherwise the client bootstrap hides the panel and the page renders
   // empty (this previously broke the newly added word list route).
-  for (const route of ['overview', 'daily', 'curriculum', 'vocabulary', 'wordlists', 'stories', 'dictation', 'speaking', 'profile', 'account', 'download', 'about', 'admin']) {
+  for (const route of ['overview', 'daily', 'curriculum', 'vocabulary', 'wordlists', 'stories', 'dictation', 'speaking', 'profile', 'account', 'download', 'donate', 'about', 'admin']) {
     const routeRes = await fetch(`${base}/${route === 'overview' ? '' : route}`);
     assert.equal(routeRes.status, 200, `route /${route} is reachable`);
     const routeHtml = await routeRes.text();
@@ -161,6 +179,9 @@ try {
   assert.ok(script.includes('function openWordList'), 'word list browser entry present');
   assert.ok(script.includes('function loadAboutPage'), 'about workspace script present');
   assert.ok(script.includes('function renderAboutPage'), 'about page renderer present');
+  assert.ok(script.includes('function loadDonatePage'), 'donate workspace script present');
+  assert.ok(script.includes('function renderDonatePage'), 'donate page renderer present');
+  assert.ok(script.includes('function loadAdminDonationsSection'), 'admin donations script present');
   assert.ok(script.includes('function loadAdminReleasesSection'), 'admin releases script present');
   assert.ok(script.includes('function loadAdminSpeechSection'), 'admin speech script present');
 

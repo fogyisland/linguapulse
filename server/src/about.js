@@ -15,6 +15,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { normalizeDonationGoalCents, normalizeDonationGoalNote } from './donations.js';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export const MAX_DONATION_QR_BYTES = 10 * 1024 * 1024;
@@ -206,6 +208,8 @@ export function defaultDonationSettings() {
     note: '扫码支持小额捐助，用于服务器、离线语音模型与带宽成本；金额随意。',
     qrUrl: '',
     qrUpdatedAt: '',
+    goalCents: 0,
+    goalNote: '服务器与维护费用',
     updatedAt: '',
   };
 }
@@ -220,12 +224,19 @@ export function readDonationSettings(siteSettings) {
   const raw = siteSettings && typeof siteSettings.donation === 'object' && siteSettings.donation
     ? siteSettings.donation
     : {};
+  const goalCents = Math.trunc(Number(raw.goalCents));
   return {
     enabled: raw.enabled === undefined ? base.enabled : Boolean(raw.enabled),
     wechatId: typeof raw.wechatId === 'string' ? raw.wechatId.slice(0, 60) : base.wechatId,
     note: typeof raw.note === 'string' ? raw.note.slice(0, 300) : base.note,
     qrUrl: QR_URL_RE.test(String(raw.qrUrl || '')) ? String(raw.qrUrl) : '',
     qrUpdatedAt: typeof raw.qrUpdatedAt === 'string' ? raw.qrUpdatedAt : '',
+    goalCents: Number.isFinite(goalCents) && goalCents > 0
+      ? Math.min(goalCents, 100_000_000)
+      : 0,
+    goalNote: typeof raw.goalNote === 'string' && raw.goalNote.trim()
+      ? raw.goalNote.trim().slice(0, 60)
+      : base.goalNote,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : '',
   };
 }
@@ -260,6 +271,16 @@ export function normalizeDonationPatch(patch) {
       return { ok: false, error: '收款码地址必须是 /assets/donation/ 下的图片路径' };
     }
     out.qrUrl = qrUrl;
+  }
+  if (patch.goalCents !== undefined) {
+    const goalResult = normalizeDonationGoalCents(patch.goalCents);
+    if (!goalResult.ok) return goalResult;
+    out.goalCents = goalResult.goalCents;
+  }
+  if (patch.goalNote !== undefined) {
+    const goalNoteResult = normalizeDonationGoalNote(patch.goalNote);
+    if (!goalNoteResult.ok) return goalNoteResult;
+    out.goalNote = goalNoteResult.goalNote;
   }
   return { ok: true, donation: out };
 }
@@ -397,6 +418,8 @@ export function donationView(donation, env = process.env) {
     note: merged.note,
     qrUrl: qr.available ? qr.url : '',
     qrUpdatedAt: merged.qrUpdatedAt,
+    goalCents: merged.goalCents,
+    goalNote: merged.goalNote,
   };
 }
 

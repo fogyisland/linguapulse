@@ -353,6 +353,9 @@ export class MysqlStore {
       case 8:
         await this.ensureUserPlanColumn(executor);
         return;
+      case 9:
+        await this.ensureDonationsTable(executor);
+        return;
       default:
         throw new Error(`未知的架构迁移版本：v${version}`);
     }
@@ -481,6 +484,27 @@ export class MysqlStore {
         updated_at    VARCHAR(32)   NOT NULL,
         published_at  VARCHAR(32)   NULL,
         INDEX idx_announcements_pub (published, pinned, created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    );
+  }
+
+  /** Creates the donation records table (v9). */
+  async ensureDonationsTable(executor = this.pool) {
+    await executor.query(
+      `CREATE TABLE IF NOT EXISTS donations (
+        id            VARCHAR(64)   PRIMARY KEY,
+        amount_cents  INT           NOT NULL,
+        nickname      VARCHAR(64)   NOT NULL DEFAULT '',
+        message       VARCHAR(200)  NOT NULL DEFAULT '',
+        status        VARCHAR(16)   NOT NULL DEFAULT 'pending',
+        source        VARCHAR(16)   NOT NULL DEFAULT 'portal',
+        note          VARCHAR(200)  NOT NULL DEFAULT '',
+        created_by    VARCHAR(64)   NULL,
+        created_at    VARCHAR(32)   NOT NULL,
+        updated_at    VARCHAR(32)   NOT NULL,
+        confirmed_at  VARCHAR(32)   NULL,
+        INDEX idx_donations_status (status, confirmed_at),
+        INDEX idx_donations_created (created_at)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     );
   }
@@ -1379,6 +1403,151 @@ export class MysqlStore {
 
   async deleteAnnouncement(id) {
     const [res] = await this.pool.query('DELETE FROM announcements WHERE id = ?', [id]);
+    return res.affectedRows > 0;
+  }
+
+  /* ---------- Donation records ---------- */
+
+  async listDonations({
+    q = '',
+    status = '',
+    confirmedOnly = false,
+    limit = 20,
+    offset = 0,
+    maxLimit = 200,
+  } = {}) {
+    const clauses = [];
+    const params = [];
+    if (confirmedOnly) clauses.push("status = 'confirmed'");
+    const statusFilter = String(status || '').trim().toLowerCase();
+    if (statusFilter) {
+      clauses.push('status = ?');
+      params.push(statusFilter);
+    }
+    const needle = String(q || '').trim().toLowerCase();
+    if (needle) {
+      const like = `%${escapeLikePattern(needle)}%`;
+      clauses.push(
+        `(LOWER(nickname) LIKE ? ESCAPE '\\\\' OR LOWER(message) LIKE ? ESCAPE '\\\\' OR LOWER(id) LIKE ? ESCAPE '\\\\')`,
+      );
+      params.push(like, like, like);
+    }
+    const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+    const cap = Math.min(2000, Math.max(1, Math.trunc(Number(maxLimit)) || 200));
+    const safeLimit = Math.min(cap, Math.max(1, Math.trunc(Number(limit)) || 20));
+    const safeOffset = Math.max(0, Math.trunc(Number(offset)) || 0);
+    const [countRows] = await this.pool.query(
+      `SELECT COUNT(*) AS count FROM donations ${where}`,
+      params,
+    );
+    const [rows] = await this.pool.query(
+      `SELECT * FROM donations ${where}
+       ORDER BY COALESCE(confirmed_at, created_at) DESC
+       LIMIT ${safeLimit} OFFSET ${safeOffset}`,
+      params,
+    );
+    return {
+      total: Number(countRows[0]?.count || 0),
+      limit: safeLimit,
+      offset: safeOffset,
+      items: rows.map(mapDonationRow),
+    };
+  }
+
+  /** Aggregates confirmed totals and the pending queue size in one query. */
+  async getDonationStats() {
+    try {
+      const [[row]] = await this.pool.query(
+        `SELECT COUNT(*) AS total,
+                COALESCE(SUM(CASE WHEN status = 'confirmed' THEN amount_cents ELSE 0 END), 0) AS confirmed_cents,
+                COALESCE(SUM(status = 'confirmed'), 0) AS supporters,
+                COALESCE(SUM(status = 'pending'), 0) AS pending
+         FROM donations`,
+      );
+      return {
+        total: Number(row?.total || 0),
+        confirmedCents: Number(row?.confirmed_cents || 0),
+        supporters: Number(row?.supporters || 0),
+        pending: Number(row?.pending || 0),
+      };
+    } catch (error) {
+      if (error?.code === 'ER_NO_SUCH_TABLE') {
+        return { total: 0, confirmedCents: 0, supporters: 0, pending: 0 };
+      }
+      throw error;
+    }
+  }
+
+  async getDonation(id) {
+    const [rows] = await this.pool.query(
+      'SELECT * FROM donations WHERE id = ? LIMIT 1',
+      [id],
+    );
+    return rows[0] ? mapDonationRow(rows[0]) : null;
+  }
+
+  async createDonation(data = {}, actorId = null) {
+    const now = new Date().toISOString();
+    const status = ['pending', 'confirmed', 'rejected'].includes(data.status)
+      ? data.status
+      : 'pending';
+    const id = `don_${crypto.randomUUID()}`;
+    await this.pool.query(
+      `INSERT INTO donations
+       (id, amount_cents, nickname, message, status, source, note, created_by, created_at, updated_at, confirmed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        Math.max(1, Math.trunc(Number(data.amountCents) || 0)) || 1,
+        String(data.nickname || '').trim(),
+        String(data.message || '').trim(),
+        status,
+        data.source === 'admin' ? 'admin' : 'portal',
+        String(data.note || '').trim(),
+        actorId || null,
+        now,
+        now,
+        status === 'confirmed' ? now : null,
+      ],
+    );
+    return this.getDonation(id);
+  }
+
+  async updateDonation(id, patch = {}, actorId = null) {
+    const existing = await this.getDonation(id);
+    if (!existing) return null;
+    const now = new Date().toISOString();
+    const next = { ...existing };
+    if (patch.status !== undefined && ['pending', 'confirmed', 'rejected'].includes(patch.status)) {
+      if (patch.status === 'confirmed' && existing.status !== 'confirmed') {
+        next.confirmedAt = now;
+      }
+      if (patch.status !== 'confirmed') next.confirmedAt = null;
+      next.status = patch.status;
+    }
+    if (patch.amountCents !== undefined) {
+      next.amountCents = Math.max(1, Math.trunc(Number(patch.amountCents) || existing.amountCents));
+    }
+    for (const key of ['nickname', 'message', 'note']) {
+      if (patch[key] !== undefined) next[key] = String(patch[key]).trim();
+    }
+    if (actorId) next.createdBy = actorId;
+    next.updatedAt = now;
+    await this.pool.query(
+      `UPDATE donations
+       SET amount_cents = ?, nickname = ?, message = ?, status = ?, note = ?,
+           created_by = ?, updated_at = ?, confirmed_at = ?
+       WHERE id = ?`,
+      [
+        next.amountCents, next.nickname, next.message, next.status, next.note,
+        next.createdBy, next.updatedAt, next.confirmedAt || null, id,
+      ],
+    );
+    return this.getDonation(id);
+  }
+
+  async deleteDonation(id) {
+    const [res] = await this.pool.query('DELETE FROM donations WHERE id = ?', [id]);
     return res.affectedRows > 0;
   }
 
@@ -2508,6 +2677,22 @@ function mapAnnouncementRow(r) {
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     publishedAt: r.published_at || null,
+  };
+}
+
+function mapDonationRow(r) {
+  return {
+    id: r.id,
+    amountCents: Number(r.amount_cents) || 0,
+    nickname: r.nickname || '',
+    message: r.message || '',
+    status: r.status || 'pending',
+    source: r.source || 'portal',
+    note: r.note || '',
+    createdBy: r.created_by || null,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    confirmedAt: r.confirmed_at || null,
   };
 }
 

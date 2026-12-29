@@ -73,6 +73,14 @@ import {
   readDonationSettings,
   saveDonationQr,
 } from './about.js';
+import {
+  DonationRateLimiter,
+  donationAdminView,
+  donationPublicView,
+  normalizeDonationAdminCreate,
+  normalizeDonationAdminPatch,
+  normalizeDonationSubmit,
+} from './donations.js';
 import { getLandingBundle, getPortalAsset, matchPortalRoute } from './web_page.js';
 import { getInitBundle } from './init_page.js';
 import { getContentManifest } from './resources/content_manifest.js';
@@ -131,6 +139,10 @@ export function createApp(initialStore, options = {}) {
       ipMaxFailures: speakingIpMax,
       windowMs: 15 * 60 * 1000,
     });
+  const donationSubmitMax = Number(process.env.DONATION_RATE_LIMIT_MAX || 5);
+  const donationLimiter =
+    options.donationLimiter ||
+    new DonationRateLimiter(donationSubmitMax, 60 * 60 * 1000);
   const storeRef = { current: initialStore };
   if (init) {
     init.activateStore = async (activeStore) => {
@@ -283,6 +295,103 @@ export function createApp(initialStore, options = {}) {
           total: enabled.length,
           generatedAt: new Date().toISOString(),
         });
+      }
+
+      // Public donation summary: goal progress + latest confirmed records.
+      // Used by the portal donate workspace and the client about pages.
+      if (req.method === 'GET' && pathName === '/api/donations/summary') {
+        const settings = (await store.getSiteSettings()) || {};
+        const donation = readDonationSettings(settings);
+        const qr = donationQrStatus(donation);
+        const stats = await store.getDonationStats();
+        const recent = await store.listDonations({
+          confirmedOnly: true,
+          limit: 10,
+          offset: 0,
+        });
+        return sendJson(res, 200, {
+          enabled: donation.enabled && qr.available,
+          goalCents: donation.goalCents,
+          goalNote: donation.goalNote,
+          raisedCents: stats.confirmedCents,
+          supporters: stats.supporters,
+          recent: recent.items.map(donationPublicView),
+          donation: {
+            note: donation.note,
+            wechatId: donation.wechatId,
+            qrUrl: qr.available ? qr.url : '',
+          },
+          generatedAt: new Date().toISOString(),
+        });
+      }
+
+      // Public confirmed donation leaderboard (paginated).
+      if (req.method === 'GET' && pathName === '/api/donations') {
+        const limit = Math.min(
+          100,
+          Math.max(1, Number(url.searchParams.get('limit')) || 20),
+        );
+        const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);
+        const result = await store.listDonations({
+          confirmedOnly: true,
+          limit,
+          offset,
+        });
+        return sendJson(res, 200, {
+          items: result.items.map(donationPublicView),
+          total: result.total,
+          limit: result.limit,
+          offset: result.offset,
+          generatedAt: new Date().toISOString(),
+        });
+      }
+
+      // Public pledge submission: creates a pending record that an
+      // administrator confirms after the WeChat transfer arrives.
+      if (req.method === 'POST' && pathName === '/api/donations') {
+        const settings = (await store.getSiteSettings()) || {};
+        const donation = readDonationSettings(settings);
+        const qr = donationQrStatus(donation);
+        if (!donation.enabled || !qr.available) {
+          return sendJson(res, 403, { error: '当前未开放捐助通道' });
+        }
+        const body = await readJsonBody(req);
+        const normalized = normalizeDonationSubmit(body);
+        if (!normalized.ok) {
+          return sendJson(res, 400, { error: normalized.error });
+        }
+        // Only submissions that pass validation consume rate-limit quota, so
+        // a typo in the amount never locks a legitimate supporter out.
+        const ip = getClientIp(req) || 'unknown';
+        if (!donationLimiter.allow(ip)) {
+          return sendJson(res, 429, { error: '提交过于频繁，请稍后再试' });
+        }
+        const record = await store.createDonation({
+          ...normalized.donation,
+          status: 'pending',
+          source: 'portal',
+        });
+        return sendJson(res, 201, {
+          ok: true,
+          donation: donationPublicView(record),
+        });
+      }
+
+      // Public status tracker for pledges submitted on this device: the
+      // portal stores record ids in localStorage and polls their status.
+      if (req.method === 'GET' && pathName === '/api/donations/mine') {
+        const rawIds = String(url.searchParams.get('ids') || '');
+        const ids = rawIds
+          .split(',')
+          .map((id) => id.trim())
+          .filter((id) => /^don_[0-9a-f-]{8,64}$/i.test(id))
+          .slice(0, 20);
+        const items = [];
+        for (const id of ids) {
+          const record = await store.getDonation(id);
+          if (record) items.push(donationPublicView(record));
+        }
+        return sendJson(res, 200, { items, generatedAt: new Date().toISOString() });
       }
 
       // Public download catalogue: only published client releases are listed,
@@ -1531,6 +1640,90 @@ export function createApp(initialStore, options = {}) {
             removed.removed ? 'removed' : 'noop',
           );
           return sendJson(res, 200, { ok: true, donation: next });
+        }
+
+        // ---------------- Admin: donation records ----------------
+        if (req.method === 'GET' && pathName === '/api/admin/donations') {
+          const { limit, offset } = parseAdminPageParams(url, {
+            defaultLimit: 20,
+            maxLimit: 100,
+          });
+          const status = String(url.searchParams.get('status') || '').trim().toLowerCase();
+          const allowedStatus = ['pending', 'confirmed', 'rejected'];
+          const result = await store.listDonations({
+            q: url.searchParams.get('q') || '',
+            status: allowedStatus.includes(status) ? status : '',
+            limit,
+            offset,
+          });
+          const stats = await store.getDonationStats();
+          return sendJson(res, 200, {
+            ...result,
+            items: result.items.map(donationAdminView),
+            stats,
+          });
+        }
+        if (req.method === 'POST' && pathName === '/api/admin/donations') {
+          const body = await readJsonBody(req);
+          const normalized = normalizeDonationAdminCreate(body);
+          if (!normalized.ok) {
+            return sendJson(res, 400, { error: normalized.error });
+          }
+          const record = await store.createDonation(
+            {
+              ...normalized.donation,
+              status: normalized.donation.confirmed ? 'confirmed' : 'pending',
+              source: 'admin',
+            },
+            authUser.id,
+          );
+          await recordAdminAudit(
+            store,
+            authUser,
+            'donation.create',
+            'donation',
+            record.id,
+            `${record.amountCents} cents, ${record.status}`,
+          );
+          return sendJson(res, 201, { ok: true, donation: donationAdminView(record) });
+        }
+        const adminDonationMatch = pathName.match(/^\/api\/admin\/donations\/([^/]+)$/);
+        if (req.method === 'PATCH' && adminDonationMatch) {
+          const id = decodePathSegment(adminDonationMatch[1]);
+          const body = await readJsonBody(req);
+          const normalized = normalizeDonationAdminPatch(body);
+          if (!normalized.ok) {
+            return sendJson(res, 400, { error: normalized.error });
+          }
+          const record = await store.updateDonation(id, normalized.patch, authUser.id);
+          if (!record) {
+            return sendJson(res, 404, { error: '捐赠记录不存在' });
+          }
+          await recordAdminAudit(
+            store,
+            authUser,
+            'donation.update',
+            'donation',
+            record.id,
+            `status=${record.status}`,
+          );
+          return sendJson(res, 200, { ok: true, donation: donationAdminView(record) });
+        }
+        if (req.method === 'DELETE' && adminDonationMatch) {
+          const id = decodePathSegment(adminDonationMatch[1]);
+          const removed = await store.deleteDonation(id);
+          if (!removed) {
+            return sendJson(res, 404, { error: '捐赠记录不存在' });
+          }
+          await recordAdminAudit(
+            store,
+            authUser,
+            'donation.delete',
+            'donation',
+            id,
+            'removed',
+          );
+          return sendJson(res, 200, { ok: true });
         }
 
         // ---------------- Admin: speech assessment runtime settings ----------------

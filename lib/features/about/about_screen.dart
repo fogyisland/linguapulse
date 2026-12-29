@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/models/cloud_sync_models.dart';
 import '../../core/services/app_state.dart';
@@ -140,6 +141,7 @@ class _AboutScreenState extends State<AboutScreen> {
             title: '支持项目',
             child: _DonationBlock(
               donation: content.donation,
+              summary: content.donationSummary,
               baseUrl: _resolveBaseUrl(),
             ),
           ),
@@ -683,12 +685,31 @@ class _ThirdPartyList extends StatelessWidget {
   }
 }
 
+/// Formats integer cents as `¥1,234.56` (trailing zeros trimmed).
+String _formatYuan(int cents) {
+  final yuan = cents / 100;
+  final text = yuan
+      .toStringAsFixed(2)
+      .replaceFirst(RegExp(r'0+$'), '')
+      .replaceFirst(RegExp(r'\.$'), '');
+  return '¥$text';
+}
+
 /// Donation block with the WeChat QR code fetched from the cloud.
+///
+/// When the live donation summary is available it also shows the server cost
+/// goal progress and a link to the full web donate workspace (amount entry,
+/// pledge tracking and leaderboard).
 class _DonationBlock extends StatelessWidget {
-  const _DonationBlock({required this.donation, required this.baseUrl});
+  const _DonationBlock({
+    required this.donation,
+    required this.baseUrl,
+    this.summary,
+  });
 
   final AboutDonation donation;
   final String baseUrl;
+  final AboutDonationSummary? summary;
 
   String get _qrUrl {
     final path = donation.qrUrl;
@@ -696,6 +717,23 @@ class _DonationBlock extends StatelessWidget {
     if (path.startsWith('http')) return path;
     final clean = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
     return '$clean$path';
+  }
+
+  String get _donatePageUrl {
+    final clean = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    return '$clean/donate';
+  }
+
+  Future<void> _openDonatePage() async {
+    final uri = Uri.parse(_donatePageUrl);
+    try {
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok) {
+        debugPrint('Failed to open donate page: $_donatePageUrl');
+      }
+    } catch (error) {
+      debugPrint('Failed to open donate page: $error');
+    }
   }
 
   @override
@@ -721,6 +759,7 @@ class _DonationBlock extends StatelessWidget {
         ],
       );
     }
+    final summary = this.summary;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -736,6 +775,41 @@ class _DonationBlock extends StatelessWidget {
           style: theme.textTheme.bodySmall?.copyWith(
             height: 1.5,
             color: AppTheme.muted(context),
+          ),
+        ),
+        if (summary != null) ...[
+          const SizedBox(height: 10),
+          _DonationProgress(
+            goalCents: donation.goalCents,
+            raisedCents: summary.raisedCents,
+            supporters: summary.supporters,
+            goalNote: donation.goalNote,
+          ),
+        ],
+        const SizedBox(height: 10),
+        InkWell(
+          borderRadius: AppTheme.borderRadius,
+          onTap: _openDonatePage,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.favorite, size: 15),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    '捐赠支持 · 填写金额与查看爱心榜单',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                const Icon(Icons.open_in_new, size: 13),
+              ],
+            ),
           ),
         ),
         if (donation.wechatId.isNotEmpty) ...[
@@ -778,6 +852,103 @@ class _DonationBlock extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Goal progress row: raised / goal amounts, supporter count and a bar.
+class _DonationProgress extends StatelessWidget {
+  const _DonationProgress({
+    required this.goalCents,
+    required this.raisedCents,
+    required this.supporters,
+    required this.goalNote,
+  });
+
+  final int goalCents;
+  final int raisedCents;
+  final int supporters;
+  final String goalNote;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final overGoal = goalCents > 0 && raisedCents > goalCents;
+    final percent =
+        goalCents > 0 ? (raisedCents / goalCents).clamp(0.0, 1.0) : 0.0;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppTheme.muted(context).withValues(alpha: 0.06),
+        borderRadius: AppTheme.borderRadius,
+        border: Border.all(color: AppTheme.border(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Wrap instead of Row+Spacer: keeps one line when it fits and never
+          // overflows on narrow screens (or under test fonts where every
+          // glyph is a full-width square).
+          Wrap(
+            spacing: 6,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                _formatYuan(raisedCents),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+              if (goalCents > 0)
+                Text(
+                  '/ 目标 ${_formatYuan(goalCents)}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.muted(context),
+                  ),
+                ),
+              Text(
+                '$supporters 位支持者',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.muted(context),
+                ),
+              ),
+            ],
+          ),
+          if (goalCents > 0) ...[
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: percent,
+                minHeight: 8,
+                backgroundColor: AppTheme.border(context),
+              ),
+            ),
+            if (overGoal) ...[
+              const SizedBox(height: 6),
+              Text(
+                '已超出目标，超出部分将用于后续版本维护与新功能开发，感谢每一位支持者！',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  height: 1.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.muted(context),
+                ),
+              ),
+            ],
+          ],
+          const SizedBox(height: 6),
+          Text(
+            '目标用途：$goalNote',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppTheme.muted(context),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

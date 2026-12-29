@@ -66,12 +66,20 @@ class AboutDonation {
     required this.wechatId,
     required this.note,
     required this.qrUrl,
+    this.goalCents = 0,
+    this.goalNote = '服务器与维护费用',
   });
 
   final bool enabled;
   final String wechatId;
   final String note;
   final String qrUrl;
+
+  /// Server cost goal in integer cents (0 = no goal configured).
+  final int goalCents;
+
+  /// What the goal pays for, shown next to the progress bar.
+  final String goalNote;
 
   static const AboutDonation fallback = AboutDonation(
     enabled: false,
@@ -88,6 +96,51 @@ class AboutDonation {
       wechatId: '${json['wechatId'] ?? ''}'.trim(),
       note: '${json['note'] ?? fallback.note}'.trim(),
       qrUrl: '${json['qrUrl'] ?? ''}'.trim(),
+      goalCents: _nonNegativeInt(json['goalCents']),
+      goalNote: _goalNote(json['goalNote']),
+    );
+  }
+
+  static int _nonNegativeInt(Object? value) {
+    final parsed = int.tryParse('${value ?? ''}');
+    return parsed != null && parsed > 0 ? parsed : 0;
+  }
+
+  static String _goalNote(Object? value) {
+    final note = '${value ?? ''}'.trim();
+    return note.isEmpty ? '服务器与维护费用' : note;
+  }
+}
+
+/// Live donation goal progress fetched from `GET /api/donations/summary`.
+class AboutDonationSummary {
+  const AboutDonationSummary({
+    required this.raisedCents,
+    required this.supporters,
+  });
+
+  /// Confirmed donations in integer cents.
+  final int raisedCents;
+
+  /// Number of confirmed supporters.
+  final int supporters;
+
+  static const AboutDonationSummary empty = AboutDonationSummary(
+    raisedCents: 0,
+    supporters: 0,
+  );
+
+  /// Parses the summary payload; missing or malformed fields fall back to 0.
+  factory AboutDonationSummary.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return empty;
+    int read(Object? value) {
+      final parsed = int.tryParse('${value ?? ''}');
+      return parsed != null && parsed > 0 ? parsed : 0;
+    }
+
+    return AboutDonationSummary(
+      raisedCents: read(json['raisedCents']),
+      supporters: read(json['supporters']),
     );
   }
 }
@@ -115,6 +168,7 @@ class AboutContent {
     required this.authorLinks,
     required this.projects,
     required this.donation,
+    this.donationSummary,
   });
 
   final String projectName;
@@ -137,6 +191,9 @@ class AboutContent {
   final List<AboutLink> authorLinks;
   final List<AboutProject> projects;
   final AboutDonation donation;
+
+  /// Live goal progress from `GET /api/donations/summary`; null when offline.
+  final AboutDonationSummary? donationSummary;
 
   /// Bundled copy used before the cloud payload arrives (and when offline).
   static const AboutContent fallback = AboutContent(
@@ -323,6 +380,37 @@ class AboutContent {
     ],
     donation: AboutDonation.fallback,
   );
+
+  /// Returns a copy carrying the live donation goal progress.
+  ///
+  /// The summary arrives from a second endpoint (`GET
+  /// /api/donations/summary`) and stays best-effort: a failure keeps the
+  /// bundled/about payload intact with `donationSummary` untouched.
+  AboutContent withDonationSummary(AboutDonationSummary? donationSummary) {
+    return AboutContent(
+      projectName: projectName,
+      tagline: tagline,
+      summary: summary,
+      version: version,
+      repository: repository,
+      siteUrl: siteUrl,
+      principles: principles,
+      architecture: architecture,
+      dataFlow: dataFlow,
+      modules: modules,
+      stack: stack,
+      quality: quality,
+      thirdParty: thirdParty,
+      authorName: authorName,
+      authorDisplayName: authorDisplayName,
+      organization: organization,
+      email: email,
+      authorLinks: authorLinks,
+      projects: projects,
+      donation: donation,
+      donationSummary: donationSummary,
+    );
+  }
 
   /// Merges the live cloud payload into the bundled copy.
   ///

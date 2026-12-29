@@ -8,14 +8,17 @@ import 'package:provider/provider.dart';
 
 /// Stub loader: returns the canned cloud payload (or `null` when offline).
 class _StubAboutService extends AboutService {
-  _StubAboutService(this.payload);
+  _StubAboutService(this.payload, [this.summary]);
 
   final Map<String, dynamic>? payload;
+  final AboutDonationSummary? summary;
 
   @override
   Future<AboutContent?> load({required String baseUrl}) async {
     if (payload == null) return null;
-    return AboutContent.fromCloud(payload!);
+    final content = AboutContent.fromCloud(payload!);
+    if (summary == null) return content;
+    return content.withDonationSummary(summary);
   }
 }
 
@@ -23,6 +26,7 @@ class _StubAboutService extends AboutService {
 Future<void> pumpAboutScreen(
   WidgetTester tester, {
   Map<String, dynamic>? payload,
+  AboutDonationSummary? summary,
 }) async {
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
@@ -32,7 +36,7 @@ Future<void> pumpAboutScreen(
     ChangeNotifierProvider(
       create: (_) => AppState(),
       child: MaterialApp(
-        home: AboutScreen(service: _StubAboutService(payload)),
+        home: AboutScreen(service: _StubAboutService(payload, summary)),
       ),
     ),
   );
@@ -90,6 +94,8 @@ void main() {
           'wechatId': 'lp-support',
           'note': '感谢支持服务器成本',
           'qrUrl': '/assets/donation/wechat-qr.png',
+          'goalCents': 1000000,
+          'goalNote': '服务器与维护费用',
         },
       });
       expect(merged.version, '1.1.0');
@@ -97,6 +103,41 @@ void main() {
       expect(merged.donation.enabled, isTrue);
       expect(merged.donation.wechatId, 'lp-support');
       expect(merged.donation.qrUrl, '/assets/donation/wechat-qr.png');
+      expect(merged.donation.goalCents, 1000000);
+      expect(merged.donation.goalNote, '服务器与维护费用');
+    });
+
+    test('donation summary parses goal progress and tolerates bad input', () {
+      final summary = AboutDonationSummary.fromJson({
+        'raisedCents': 17050,
+        'supporters': 3,
+      });
+      expect(summary.raisedCents, 17050);
+      expect(summary.supporters, 3);
+
+      // Malformed / negative / missing fields degrade to zero.
+      final empty = AboutDonationSummary.fromJson(null);
+      expect(empty.raisedCents, 0);
+      expect(empty.supporters, 0);
+      final bad = AboutDonationSummary.fromJson({
+        'raisedCents': 'not-a-number',
+        'supporters': -4,
+      });
+      expect(bad.raisedCents, 0);
+      expect(bad.supporters, 0);
+    });
+
+    test('withDonationSummary carries the progress into the payload copy', () {
+      const base = AboutContent.fallback;
+      const summary = AboutDonationSummary(
+        raisedCents: 5000,
+        supporters: 1,
+      );
+      final merged = base.withDonationSummary(summary);
+      expect(merged.donationSummary, isNotNull);
+      expect(merged.donationSummary!.raisedCents, 5000);
+      expect(merged.donation.enabled, base.donation.enabled);
+      expect(merged.projectName, base.projectName);
     });
   });
 
@@ -153,6 +194,38 @@ void main() {
       expect(find.textContaining('感谢支持服务器与离线模型成本'), findsOneWidget);
       expect(find.textContaining('lp-support'), findsOneWidget);
       expect(find.byType(Image), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('shows the donation goal progress and the donate page link',
+        (tester) async {
+      await pumpAboutScreen(
+        tester,
+        payload: {
+          'donation': {
+            'enabled': true,
+            'wechatId': 'lp-support',
+            'note': '感谢支持',
+            'qrUrl': '/assets/donation/wechat-qr.png',
+            'goalCents': 1000000,
+            'goalNote': '服务器与维护费用',
+          },
+        },
+        summary: const AboutDonationSummary(
+          raisedCents: 17050,
+          supporters: 3,
+        ),
+      );
+
+      await revealAboutText(tester, '目标用途：服务器与维护费用');
+      expect(find.textContaining('¥170.5'), findsOneWidget);
+      expect(find.textContaining('目标 ¥10000'), findsOneWidget);
+      expect(find.textContaining('3 位支持者'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(
+        find.text('捐赠支持 · 填写金额与查看爱心榜单'),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
   });

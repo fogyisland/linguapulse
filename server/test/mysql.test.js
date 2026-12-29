@@ -72,6 +72,7 @@ test('mysql: fresh schema init creates all tables and stays idempotent', { skip:
       'auth_logs',
       'content_seed_state',
       'custom_lessons',
+      'donations',
       'learning_events',
       'schema_migrations',
       'site_settings',
@@ -1271,7 +1272,7 @@ test('mysql: accounts, auth, sync, settings, progress, lessons, admin cascade', 
     assert.equal(noopUpgrade.body.applied.length, 0);
     assert.equal(noopUpgrade.body.upToDate, true);
 
-    // Simulate pending migrations v4..v8 while the server is running.
+    // Simulate pending migrations v4..v9 while the server is running.
     await store.pool.query('DELETE FROM schema_migrations WHERE version >= 4');
     await store.pool.query(
       'ALTER TABLE content_seed_state DROP COLUMN content_fingerprint',
@@ -1288,7 +1289,7 @@ test('mysql: accounts, auth, sync, settings, progress, lessons, admin cascade', 
     assert.equal(pendingSystem.body.schema.upToDate, false);
     assert.deepEqual(
       pendingSystem.body.schema.pending.map((migration) => migration.version),
-      [4, 5, 6, 7, 8],
+      [4, 5, 6, 7, 8, 9],
     );
 
     // Non-admin callers cannot trigger an architecture upgrade.
@@ -1308,7 +1309,7 @@ test('mysql: accounts, auth, sync, settings, progress, lessons, admin cascade', 
     assert.equal(upgrade.body.toVersion, SCHEMA_VERSION);
     assert.deepEqual(
       upgrade.body.applied.map((migration) => migration.version),
-      [4, 5, 6, 7, 8],
+      [4, 5, 6, 7, 8, 9],
     );
     assert.equal(upgrade.body.schema.currentVersion, SCHEMA_VERSION);
     assert.equal(upgrade.body.schema.upToDate, true);

@@ -298,6 +298,12 @@ function adminDonationPanelHtml(st, donation, donationQr, about) {
       '</div>' +
       '<label class="form-row" for="adminDonationNote"><span>捐助说明（最多 300 字）</span>' +
         '<textarea id="adminDonationNote" rows="3" maxlength="300">' + esc(info.note || '') + '</textarea></label>' +
+      '<div class="admin-form-grid">' +
+        '<label class="form-row" for="adminDonationGoal"><span>捐赠目标金额（元，0 = 不设目标，驱动门户进度条）</span>' +
+          '<input id="adminDonationGoal" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="' + (Number(info.goalCents) > 0 ? Number(info.goalCents) / 100 : 0) + '" /></label>' +
+        '<label class="form-row" for="adminDonationGoalNote"><span>目标用途说明（最多 60 字）</span>' +
+          '<input id="adminDonationGoalNote" type="text" maxlength="60" placeholder="例如：服务器与维护费用" value="' + esc(info.goalNote || '') + '" /></label>' +
+      '</div>' +
       '<div class="admin-donation-row">' +
         '<div class="admin-donation-qr">' + preview +
           '<span class="small muted">' + (qr.available ? '当前收款码（' + Math.max(1, Math.round((Number(qr.bytes) || 0) / 1024)) + ' KB）' : '尚未上传收款码') + '</span>' +
@@ -369,14 +375,23 @@ async function saveAdminDonation() {
   const enabled = $id('adminDonationEnabled') ? $id('adminDonationEnabled').checked : false;
   const wechatId = ($id('adminDonationWechatId') ? $id('adminDonationWechatId').value : '').trim();
   const note = ($id('adminDonationNote') ? $id('adminDonationNote').value : '').trim();
+  const goalInput = $id('adminDonationGoal');
+  const goalNote = ($id('adminDonationGoalNote') ? $id('adminDonationGoalNote').value : '').trim();
+  const goalYuan = goalInput ? Number(goalInput.value) : 0;
+  if (!Number.isFinite(goalYuan) || goalYuan < 0 || goalYuan > 1000000) {
+    toast('捐赠目标金额必须在 0 ~ 1000000 元之间', 'warn');
+    return;
+  }
+  const goalCents = Math.round(goalYuan * 100);
   if (wechatId.length > 60) { toast('微信号最多 60 个字符', 'warn'); return; }
   if (note.length > 300) { toast('捐助说明最多 300 个字符', 'warn'); return; }
+  if (goalNote.length > 60) { toast('目标用途说明最多 60 个字符', 'warn'); return; }
   const btn = $id('adminDonationSaveBtn');
   setLoading(btn, true);
   try {
     const data = await api('/api/admin/donation', {
       method: 'PUT',
-      body: { donation: { enabled, wechatId, note } },
+      body: { donation: { enabled, wechatId, note, goalCents, goalNote } },
     });
     adminState.site.donation = data.donation || adminState.site.donation;
     toast('关于页配置已保存', 'ok');
@@ -559,6 +574,268 @@ function adminUploadDonationQrFile(file, onProgress) {
     };
     xhr.send(file);
   });
+}
+
+/* ---------- Admin: donation records ---------- */
+
+/** Formats cents as a yuan string for admin tables. */
+function adminDonationYuan(cents) {
+  const yuan = Math.round(Number(cents) || 0) / 100;
+  return '¥' + yuan.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+}
+
+function adminDonationStatusBadge(status) {
+  const label = ADMIN_DONATION_STATUS_LABELS[status] || status;
+  const css = { pending: 'donate-tag-pending', confirmed: 'donate-tag-confirmed', rejected: 'donate-tag-rejected' }[status] || '';
+  return '<span class="tag ' + css + '">' + esc(label) + '</span>';
+}
+
+async function loadAdminDonationsSection() {
+  const box = $id('adminContent');
+  if (!box) return;
+  const st = adminState.donations;
+  st.loading = true;
+  const requestId = ++st.requestId;
+  const controller = adminBeginRequest();
+  adminSetContentBusy(true);
+  box.innerHTML = adminStatusHtml('加载捐赠记录…');
+  try {
+    const params = new URLSearchParams({
+      q: st.q,
+      status: st.status,
+      limit: String(st.limit),
+      offset: String(st.offset),
+    });
+    const data = await api('/api/admin/donations?' + params.toString(), { signal: controller ? controller.signal : undefined });
+    if (requestId !== st.requestId) return;
+    st.total = Number(data.total) || 0;
+    st.items = Array.isArray(data.items) ? data.items : [];
+    st.stats = data.stats || st.stats;
+    if (st.offset > 0 && st.items.length === 0 && st.total > 0) {
+      st.offset = Math.max(0, Math.floor((st.total - 1) / st.limit) * st.limit);
+      st.loading = false;
+      return loadAdminDonationsSection();
+    }
+    renderAdminDonationsSection();
+  } catch (err) {
+    if (err && err.isAborted) return;
+    if (requestId !== st.requestId) return;
+    box.innerHTML = adminErrorHtml('加载捐赠记录失败', err);
+  } finally {
+    if (requestId === st.requestId) {
+      st.loading = false;
+      adminEndRequest(controller);
+    }
+  }
+}
+
+function adminDonationsToolbarHtml(st) {
+  return '<div class="admin-toolbar">' +
+    '<div class="search-box admin-search">' + ADMIN_SEARCH_ICON +
+      '<input id="adminDonationSearch" type="search" placeholder="搜索昵称、留言或记录编号…" value="' + esc(st.q) + '" ' +
+      'data-admin-input="applyAdminDonationFilters" data-admin-enter="applyAdminDonationFilters" aria-label="搜索捐赠记录" />' +
+    '</div>' +
+    '<select id="adminDonationStatus" data-admin-change="applyAdminDonationFilters" aria-label="按状态筛选">' +
+      adminOptions([['', '全部状态'], ['pending', '待确认'], ['confirmed', '已确认'], ['rejected', '已谢绝']], st.status) +
+    '</select>' +
+    '<button type="button" class="btn-primary btn-sm" data-admin-action="applyAdminDonationFilters">筛选</button>' +
+    '<button type="button" class="btn-ghost btn-sm" data-admin-action="resetAdminDonationFilters">重置</button>' +
+    '<button type="button" class="btn-primary btn-sm" data-admin-action="openAdminDonationCreator">＋ 登记线下捐赠</button>' +
+  '</div>';
+}
+
+function adminDonationRowHtml(item) {
+  const id = esc(item.id);
+  const message = String(item.message || '').trim();
+  const note = String(item.note || '').trim();
+  const meta = [];
+  if (message) meta.push('留言：' + message);
+  if (note) meta.push('备注：' + note);
+  return '<tr>' +
+    '<td><div class="admin-story-title">' + adminDonationYuan(item.amountCents) + '</div>' +
+      '<div class="small muted">' + (meta.length ? esc(meta.join(' · ')) : '无留言') + '</div></td>' +
+    '<td>' + esc(String(item.nickname || '').trim() || '爱心人士') + '</td>' +
+    '<td>' + adminDonationStatusBadge(item.status) + '</td>' +
+    '<td><span class="tag">' + esc(ADMIN_DONATION_SOURCE_LABELS[item.source] || item.source) + '</span></td>' +
+    '<td class="small muted au-nowrap">' + esc(adminFormatDateTime(item.confirmedAt || item.createdAt)) + '</td>' +
+    '<td><div class="admin-actions">' +
+      (item.status !== 'confirmed'
+        ? '<button type="button" class="btn-primary btn-sm" data-admin-action="setAdminDonationStatus" data-admin-arg="' + id + '" data-admin-arg2="confirmed">确认</button>' : '') +
+      (item.status !== 'rejected'
+        ? '<button type="button" class="btn-outline btn-sm" data-admin-action="setAdminDonationStatus" data-admin-arg="' + id + '" data-admin-arg2="rejected">谢绝</button>' : '') +
+      (item.status === 'confirmed'
+        ? '<button type="button" class="btn-ghost btn-sm" data-admin-action="setAdminDonationStatus" data-admin-arg="' + id + '" data-admin-arg2="pending">撤销确认</button>' : '') +
+      '<button type="button" class="danger-btn btn-sm" data-admin-action="deleteAdminDonation" data-admin-arg="' + id + '">删除</button>' +
+    '</div></td>' +
+  '</tr>';
+}
+
+function adminDonationsBodyHtml(st) {
+  if (!st.items.length) {
+    return '<div class="empty-state">' + (st.q || st.status
+      ? '没有符合条件的捐赠记录。'
+      : '还没有捐赠记录。门户访客提交的捐赠意向会出现在这里等待确认。') + '</div>';
+  }
+  const rows = st.items.map(adminDonationRowHtml).join('');
+  return '<div class="admin-table-wrap"><table class="admin-table">' +
+    '<thead><tr><th>金额与留言</th><th>署名</th><th>状态</th><th>来源</th><th>时间</th><th>操作</th></tr></thead>' +
+    '<tbody>' + rows + '</tbody>' +
+  '</table></div>' +
+  adminPagerHtml(st, 'adminDonationPage');
+}
+
+function renderAdminDonationsSection() {
+  const box = $id('adminContent');
+  if (!box) return;
+  const st = adminState.donations;
+  const stats = st.stats || { confirmedCents: 0, supporters: 0, pending: 0, total: 0 };
+  const goal = adminState.site.donation || {};
+  const goalCents = Number(goal.goalCents) || 0;
+  const percent = goalCents > 0 ? Math.min(100, Math.round((stats.confirmedCents / goalCents) * 100)) : 0;
+  box.innerHTML = '<div class="card admin-panel">' +
+    '<h3 class="admin-panel-title">捐赠管理</h3>' +
+    '<p class="small muted au-note-sm">访客在门户「捐赠支持」页提交的捐赠意向显示为「待确认」；核对微信到账后点「确认」即计入捐赠进度并上榜。确认后金额将计入目标进度（当前目标：' +
+      (goalCents > 0 ? adminDonationYuan(goalCents) + '，已完成 ' + percent + '%' : '未设置，可在「站点配置」中配置') + '）。</p>' +
+    '<div class="admin-stat-grid">' +
+      adminStatCard('已确认总额', adminDonationYuan(stats.confirmedCents), goalCents > 0 ? '目标 ' + adminDonationYuan(goalCents) : '未设目标') +
+      adminStatCard('支持者', stats.supporters, '位') +
+      adminStatCard('待确认', stats.pending, '笔意向等待核对') +
+      adminStatCard('记录总数', stats.total, '含已谢绝') +
+    '</div>' +
+    adminDonationsToolbarHtml(st) +
+    '<div class="small muted au-count">共 ' + st.total + ' 条记录' +
+      (st.q || st.status ? ' · 已应用筛选条件' : '') + '</div>' +
+    adminDonationsBodyHtml(st) +
+  '</div>';
+}
+
+function findAdminDonation(id) {
+  return adminState.donations.items.find(function (item) { return item.id === id; }) || null;
+}
+
+function applyAdminDonationFilters() {
+  const st = adminState.donations;
+  const search = $id('adminDonationSearch');
+  const status = $id('adminDonationStatus');
+  st.q = search ? search.value.trim() : '';
+  st.status = status ? status.value : '';
+  st.offset = 0;
+  syncAdminUrl();
+  loadAdminDonationsSection();
+}
+
+function resetAdminDonationFilters() {
+  const st = adminState.donations;
+  st.q = '';
+  st.status = '';
+  st.offset = 0;
+  syncAdminUrl();
+  loadAdminDonationsSection();
+}
+
+function adminDonationPage(dir) {
+  const st = adminState.donations;
+  const next = st.offset + dir * st.limit;
+  if (next < 0) return;
+  if (dir > 0 && next >= st.total) return;
+  st.offset = next;
+  syncAdminUrl();
+  loadAdminDonationsSection();
+}
+
+/** Confirms / rejects / re-opens a donation record. */
+async function setAdminDonationStatus(id, status) {
+  const item = findAdminDonation(id);
+  const summary = item ? adminDonationYuan(item.amountCents) + '（' + (String(item.nickname || '').trim() || '爱心人士') + '）' : id;
+  const prompts = {
+    confirmed: { text: '确定确认捐赠 ' + summary + ' 吗？确认后将计入捐赠目标进度并展示在门户爱心榜单。', ok: '确认捐赠', tone: 'ok' },
+    rejected: { text: '确定谢绝捐赠 ' + summary + ' 吗？谢绝的记录不会展示在门户。', ok: '谢绝', tone: 'warn' },
+    pending: { text: '确定将 ' + summary + ' 撤回为待确认吗？撤回后将从捐赠进度与榜单中移除。', ok: '撤回', tone: 'warn' },
+  };
+  const prompt = prompts[status] || prompts.confirmed;
+  if (!(await lpConfirm(prompt.text, { okText: prompt.ok }))) return;
+  try {
+    await api('/api/admin/donations/' + encodeURIComponent(id), {
+      method: 'PATCH',
+      body: { status: status },
+    });
+    toast(prompt.ok + '成功', 'ok');
+    await loadAdminDonationsSection();
+  } catch (err) {
+    toast('操作失败：' + err.message, 'err');
+  }
+}
+
+async function deleteAdminDonation(id) {
+  const item = findAdminDonation(id);
+  const summary = item ? adminDonationYuan(item.amountCents) + '（' + (String(item.nickname || '').trim() || '爱心人士') + '）' : id;
+  if (!(await lpConfirm('确定要删除捐赠记录 ' + summary + ' 吗？删除后无法恢复。', { okText: '删除记录' }))) return;
+  try {
+    await api('/api/admin/donations/' + encodeURIComponent(id), { method: 'DELETE' });
+    toast('捐赠记录已删除', 'ok');
+    await loadAdminDonationsSection();
+  } catch (err) {
+    toast('删除失败：' + err.message, 'err');
+  }
+}
+
+/** Opens the manual registration modal for offline (already received) donations. */
+function openAdminDonationCreator() {
+  openAdminModal(
+    adminModalHeader('登记线下捐赠') +
+    '<form class="admin-form" data-admin-submit="saveAdminDonationCreate">' +
+      '<div class="admin-form-grid">' +
+        '<label class="form-row" for="adminDonationCreateAmount"><span>金额（元，1 ~ 100000）</span>' +
+          '<input id="adminDonationCreateAmount" type="number" min="1" max="100000" step="0.01" required inputmode="decimal" /></label>' +
+        '<label class="form-row" for="adminDonationCreateNickname"><span>署名（选填，最长 24 字）</span>' +
+          '<input id="adminDonationCreateNickname" type="text" maxlength="24" placeholder="未填显示「爱心人士」" /></label>' +
+      '</div>' +
+      '<label class="form-row" for="adminDonationCreateMessage"><span>留言（选填，最长 60 字）</span>' +
+        '<input id="adminDonationCreateMessage" type="text" maxlength="60" /></label>' +
+      '<label class="form-row" for="adminDonationCreateNote"><span>管理员备注（选填，最长 200 字，仅后台可见）</span>' +
+        '<input id="adminDonationCreateNote" type="text" maxlength="200" placeholder="例如：微信转账单号" /></label>' +
+      '<label class="row admin-policy-toggle" for="adminDonationCreateConfirmed">' +
+        '<input id="adminDonationCreateConfirmed" type="checkbox" checked />' +
+        '<span>登记为已确认（计入目标进度并上榜；取消勾选则保存为待确认）</span></label>' +
+      '<div class="row au-end au-mt-10">' +
+        '<button type="button" class="btn-ghost btn-sm" data-admin-action="close-modal">取消</button>' +
+        '<button type="submit" class="btn-primary btn-sm" id="adminDonationCreateSaveBtn">保存记录</button>' +
+      '</div>' +
+    '</form>'
+  );
+}
+
+async function saveAdminDonationCreate() {
+  const amountInput = $id('adminDonationCreateAmount');
+  const yuan = amountInput ? Number(amountInput.value) : 0;
+  if (!Number.isFinite(yuan) || yuan < 1 || yuan > 100000) {
+    toast('金额必须在 1 ~ 100000 元之间', 'warn');
+    return;
+  }
+  const nickname = ($id('adminDonationCreateNickname') ? $id('adminDonationCreateNickname').value : '').trim();
+  const message = ($id('adminDonationCreateMessage') ? $id('adminDonationCreateMessage').value : '').trim();
+  const note = ($id('adminDonationCreateNote') ? $id('adminDonationCreateNote').value : '').trim();
+  const confirmed = $id('adminDonationCreateConfirmed') ? $id('adminDonationCreateConfirmed').checked : true;
+  const btn = $id('adminDonationCreateSaveBtn');
+  setLoading(btn, true);
+  try {
+    await api('/api/admin/donations', {
+      method: 'POST',
+      body: {
+        amount: yuan,
+        nickname: nickname,
+        message: message,
+        note: note,
+        confirmed: confirmed,
+      },
+    });
+    toast(confirmed ? '捐赠已登记并确认' : '捐赠已登记为待确认', 'ok');
+    closeAdminModal();
+    await loadAdminDonationsSection();
+  } catch (err) {
+    toast('登记失败：' + err.message, 'err');
+    setLoading(btn, false);
+  }
 }
 
 async function saveAdminSite() {

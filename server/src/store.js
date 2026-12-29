@@ -51,6 +51,7 @@ export class CloudStore {
       auditLogs: [],
       authLogs: [],
       announcements: [],
+      donations: [],
       learningEvents: [],
     };
     this._load();
@@ -90,6 +91,7 @@ export class CloudStore {
         announcements: Array.isArray(parsed.announcements)
           ? parsed.announcements
           : [],
+        donations: Array.isArray(parsed.donations) ? parsed.donations : [],
         learningEvents: Array.isArray(parsed.learningEvents)
           ? parsed.learningEvents
           : [],
@@ -594,6 +596,120 @@ export class CloudStore {
     const before = this.data.announcements.length;
     this.data.announcements = this.data.announcements.filter((item) => item.id !== id);
     if (this.data.announcements.length === before) return false;
+    this._save();
+    return true;
+  }
+
+  /* ---------- Donation records ---------- */
+
+  listDonations({
+    q = '',
+    status = '',
+    confirmedOnly = false,
+    limit = 20,
+    offset = 0,
+    maxLimit = 200,
+  } = {}) {
+    const needle = String(q || '').trim().toLowerCase();
+    const statusFilter = String(status || '').trim().toLowerCase();
+    const items = [...this.data.donations]
+      .filter((item) => {
+        if (confirmedOnly && item.status !== 'confirmed') return false;
+        if (statusFilter && item.status !== statusFilter) return false;
+        if (!needle) return true;
+        return (
+          String(item.nickname || '').toLowerCase().includes(needle) ||
+          String(item.message || '').toLowerCase().includes(needle) ||
+          String(item.id || '').toLowerCase().includes(needle)
+        );
+      })
+      .sort((a, b) => {
+        const aAt = a.confirmedAt || a.createdAt || '';
+        const bAt = b.confirmedAt || b.createdAt || '';
+        return String(bAt).localeCompare(String(aAt));
+      });
+    const cap = Math.min(2000, Math.max(1, Math.trunc(Number(maxLimit)) || 200));
+    const safeLimit = Math.min(cap, Math.max(1, Math.trunc(Number(limit)) || 20));
+    const safeOffset = Math.max(0, Math.trunc(Number(offset)) || 0);
+    return {
+      total: items.length,
+      limit: safeLimit,
+      offset: safeOffset,
+      items: items.slice(safeOffset, safeOffset + safeLimit),
+    };
+  }
+
+  /** Aggregates confirmed totals and pending queue size in one pass. */
+  getDonationStats() {
+    const list = Array.isArray(this.data.donations) ? this.data.donations : [];
+    let confirmedCents = 0;
+    let supporters = 0;
+    let pending = 0;
+    for (const item of list) {
+      if (item.status === 'confirmed') {
+        confirmedCents += Math.max(0, Math.trunc(Number(item.amountCents) || 0));
+        supporters += 1;
+      } else if (item.status === 'pending') {
+        pending += 1;
+      }
+    }
+    return { total: list.length, confirmedCents, supporters, pending };
+  }
+
+  getDonation(id) {
+    return this.data.donations.find((item) => item.id === id) || null;
+  }
+
+  createDonation(data = {}, actorId = null) {
+    const now = new Date().toISOString();
+    const status = ['pending', 'confirmed', 'rejected'].includes(data.status)
+      ? data.status
+      : 'pending';
+    const donation = {
+      id: `don_${crypto.randomUUID()}`,
+      amountCents: Math.max(1, Math.trunc(Number(data.amountCents) || 0)) || 1,
+      nickname: String(data.nickname || '').trim(),
+      message: String(data.message || '').trim(),
+      status,
+      source: data.source === 'admin' ? 'admin' : 'portal',
+      note: String(data.note || '').trim(),
+      createdBy: actorId || null,
+      confirmedAt: status === 'confirmed' ? now : null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.data.donations.push(donation);
+    this._save();
+    return donation;
+  }
+
+  updateDonation(id, patch = {}, actorId = null) {
+    const item = this.getDonation(id);
+    if (!item) return null;
+    const now = new Date().toISOString();
+    if (patch.status !== undefined && ['pending', 'confirmed', 'rejected'].includes(patch.status)) {
+      if (patch.status === 'confirmed' && item.status !== 'confirmed') {
+        item.confirmedAt = now;
+      }
+      if (patch.status !== 'confirmed') item.confirmedAt = null;
+      item.status = patch.status;
+    }
+    if (patch.amountCents !== undefined) {
+      item.amountCents = Math.max(1, Math.trunc(Number(patch.amountCents) || item.amountCents));
+    }
+    for (const key of ['nickname', 'message', 'note']) {
+      if (patch[key] !== undefined) item[key] = String(patch[key]).trim();
+    }
+    if (actorId) item.createdBy = actorId;
+    item.updatedAt = now;
+    this._save();
+    return item;
+  }
+
+  deleteDonation(id) {
+    const before = this.data.donations.length;
+    this.data.donations = this.data.donations.filter((item) => item.id !== id);
+    if (this.data.donations.length === before) return false;
     this._save();
     return true;
   }

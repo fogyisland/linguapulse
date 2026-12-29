@@ -2634,7 +2634,7 @@ test('learning records, event tracking, admin analytics & MCP endpoint', async (
     return { status: res.status, body, headers: res.headers };
   };
   try {
-    assert.equal(SCHEMA_VERSION, 8);
+    assert.equal(SCHEMA_VERSION, 9);
     const adminReg = await reqJson('POST', '/api/auth/register', {
       username: 'trackadmin',
       password: 'AdminPass123',
@@ -4760,6 +4760,190 @@ test('about page: public project metadata plus admin donation settings and QR up
     assert.equal(badProjects.status, 400);
     const aboutAfterBad = await reqJson('GET', '/api/about');
     assert.equal(aboutAfterBad.body.author.projects.length, 2, 'a rejected edit keeps the previous list');
+  } finally {
+    if (previousDonationDir === undefined) delete process.env.DONATION_DIR;
+    else process.env.DONATION_DIR = previousDonationDir;
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('donations: portal submit, admin confirm, goal progress, leaderboard & rate limit', async () => {
+  const { dir, store } = createTempStore();
+  const server = await startServer({ store, port: 0, host: '127.0.0.1' });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const reqJson = async (method, pathName, body, headers) => {
+    const res = await fetch(`${baseUrl}${pathName}`, {
+      method,
+      headers: body === undefined ? headers : { ...(headers || {}), 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const parsed = await res.json().catch(() => ({}));
+    return { status: res.status, body: parsed };
+  };
+  const donationDir = path.join(dir, 'donation-assets');
+  fs.mkdirSync(donationDir, { recursive: true });
+  fs.writeFileSync(path.join(donationDir, 'wechat-qr.png'), Buffer.from([0x89, 0x50]));
+  const previousDonationDir = process.env.DONATION_DIR;
+  process.env.DONATION_DIR = donationDir;
+  try {
+    const adminReg = await reqJson('POST', '/api/auth/register', {
+      username: 'donationadmin',
+      password: 'AdminPass123',
+      displayName: '捐赠管理员',
+    });
+    assert.equal(adminReg.status, 201);
+    const adminRecord = store.findUserByUsername('donationadmin');
+    adminRecord.role = 'admin';
+    store._save();
+    const adminLogin = await reqJson('POST', '/api/auth/login', {
+      username: 'donationadmin',
+      password: 'AdminPass123',
+    });
+    assert.equal(adminLogin.status, 200);
+    const adminHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${adminLogin.body.token}`,
+    };
+    const adminGetHeaders = { Authorization: `Bearer ${adminLogin.body.token}` };
+
+    // Unauthenticated admin access is rejected.
+    const unauthorized = await reqJson('GET', '/api/admin/donations');
+    assert.equal(unauthorized.status, 401);
+
+    // Defaults: enabled, no goal, nothing raised.
+    const emptySummary = await reqJson('GET', '/api/donations/summary');
+    assert.equal(emptySummary.status, 200);
+    assert.equal(emptySummary.body.enabled, true);
+    assert.equal(emptySummary.body.goalCents, 0);
+    assert.equal(emptySummary.body.raisedCents, 0);
+    assert.equal(emptySummary.body.supporters, 0);
+    assert.ok(emptySummary.body.donation.qrUrl.startsWith('/assets/donation/'));
+
+    // Configure the goal (¥10,000) through the admin settings endpoint.
+    const badGoal = await reqJson('PUT', '/api/admin/donation', {
+      donation: { goalCents: -5 },
+    }, adminHeaders);
+    assert.equal(badGoal.status, 400);
+    const goalSaved = await reqJson('PUT', '/api/admin/donation', {
+      donation: { enabled: true, goalCents: 1000000, goalNote: '服务器与维护费用' },
+    }, adminHeaders);
+    assert.equal(goalSaved.status, 200);
+    assert.equal(goalSaved.body.donation.goalCents, 1000000);
+    assert.equal(goalSaved.body.donation.goalNote, '服务器与维护费用');
+
+    // Invalid submissions are rejected.
+    const tooSmall = await reqJson('POST', '/api/donations', { amount: 0.5, nickname: '小额' });
+    assert.equal(tooSmall.status, 400);
+    const tooBig = await reqJson('POST', '/api/donations', { amount: 200000 });
+    assert.equal(tooBig.status, 400);
+    const badNickname = await reqJson('POST', '/api/donations', {
+      amount: 20,
+      nickname: 'x'.repeat(25),
+    });
+    assert.equal(badNickname.status, 400);
+
+    // Portal submissions land as pending; confirmed-only lists stay empty.
+    const first = await reqJson('POST', '/api/donations', {
+      amount: 50,
+      nickname: '小明',
+      message: '加油，做得很好',
+    });
+    assert.equal(first.status, 201);
+    assert.equal(first.body.donation.status, 'pending');
+    assert.equal(first.body.donation.amount, 50);
+    const firstId = first.body.donation.id;
+    const second = await reqJson('POST', '/api/donations', { amount: 20 });
+    assert.equal(second.status, 201);
+    assert.equal(second.body.donation.nickname, '');
+    const secondId = second.body.donation.id;
+
+    const confirmedOnly = await reqJson('GET', '/api/donations');
+    assert.equal(confirmedOnly.status, 200);
+    assert.equal(confirmedOnly.body.total, 0);
+
+    // The local tracker resolves pending status without leaking private fields.
+    const mine = await reqJson('GET', `/api/donations/mine?ids=${firstId},${secondId},not-an-id`);
+    assert.equal(mine.status, 200);
+    assert.equal(mine.body.items.length, 2);
+    assert.equal(mine.body.items[0].status, 'pending');
+    assert.ok(mine.body.items[0].note === undefined, 'admin note stays private');
+
+    const adminList = await reqJson('GET', '/api/admin/donations', undefined, adminGetHeaders);
+    assert.equal(adminList.status, 200);
+    assert.equal(adminList.body.total, 2);
+    assert.equal(adminList.body.stats.pending, 2);
+    assert.ok(adminList.body.items.every((item) => typeof item.note === 'string'));
+
+    // Confirming publishes the record and moves the goal progress.
+    const confirm = await reqJson('PATCH', `/api/admin/donations/${firstId}`, { status: 'confirmed' }, adminHeaders);
+    assert.equal(confirm.status, 200);
+    assert.equal(confirm.body.donation.status, 'confirmed');
+    assert.ok(confirm.body.donation.confirmedAt);
+    const summaryAfterConfirm = await reqJson('GET', '/api/donations/summary');
+    assert.equal(summaryAfterConfirm.body.raisedCents, 5000);
+    assert.equal(summaryAfterConfirm.body.supporters, 1);
+    assert.equal(summaryAfterConfirm.body.recent.length, 1);
+    assert.equal(summaryAfterConfirm.body.recent[0].nickname, '小明');
+    const leaderboard = await reqJson('GET', '/api/donations?limit=10');
+    assert.equal(leaderboard.body.total, 1);
+    assert.equal(leaderboard.body.items[0].amountCents, 5000);
+
+    // Admin manual entry for offline transfers: confirmed immediately.
+    const manual = await reqJson('POST', '/api/admin/donations', {
+      amount: 120.5,
+      nickname: '线下支持者',
+      note: '现金',
+      confirmed: true,
+    }, adminHeaders);
+    assert.equal(manual.status, 201);
+    assert.equal(manual.body.donation.status, 'confirmed');
+    assert.equal(manual.body.donation.source, 'admin');
+    const summaryAfterManual = await reqJson('GET', '/api/donations/summary');
+    assert.equal(summaryAfterManual.body.raisedCents, 5000 + 12050);
+
+    // Rejecting keeps the record private; deleting removes it entirely.
+    const reject = await reqJson('PATCH', `/api/admin/donations/${secondId}`, { status: 'rejected' }, adminHeaders);
+    assert.equal(reject.status, 200);
+    assert.equal(reject.body.donation.status, 'rejected');
+    const badStatus = await reqJson('PATCH', `/api/admin/donations/${secondId}`, { status: 'weird' }, adminHeaders);
+    assert.equal(badStatus.status, 400);
+    const summaryAfterReject = await reqJson('GET', '/api/donations/summary');
+    assert.equal(summaryAfterReject.body.supporters, 2, 'rejected records do not count as supporters');
+    const del = await reqJson('DELETE', `/api/admin/donations/${secondId}`, undefined, adminHeaders);
+    assert.equal(del.status, 200);
+    const delAgain = await reqJson('DELETE', `/api/admin/donations/${secondId}`, undefined, adminHeaders);
+    assert.equal(delAgain.status, 404);
+    const missingPatch = await reqJson('PATCH', '/api/admin/donations/don_missing', { status: 'confirmed' }, adminHeaders);
+    assert.equal(missingPatch.status, 404);
+
+    // Disabling the channel blocks new submissions without consuming quota.
+    const disable = await reqJson('PUT', '/api/admin/donation', { donation: { enabled: false } }, adminHeaders);
+    assert.equal(disable.status, 200);
+    const blocked = await reqJson('POST', '/api/donations', { amount: 10 });
+    assert.equal(blocked.status, 403);
+    const reEnable = await reqJson('PUT', '/api/admin/donation', { donation: { enabled: true } }, adminHeaders);
+    assert.equal(reEnable.status, 200);
+
+    // Rate limit: 5 submissions per hour per IP; the 6th is throttled.
+    const third = await reqJson('POST', '/api/donations', { amount: 10 });
+    assert.equal(third.status, 201);
+    const fourth = await reqJson('POST', '/api/donations', { amount: 10 });
+    assert.equal(fourth.status, 201);
+    const fifth = await reqJson('POST', '/api/donations', { amount: 10 });
+    assert.equal(fifth.status, 201);
+    const sixth = await reqJson('POST', '/api/donations', { amount: 10 });
+    assert.equal(sixth.status, 429);
+
+    // Audit trail captures the donation actions.
+    const audit = await reqJson('GET', '/api/admin/audit?q=donation.&limit=50', undefined, adminGetHeaders);
+    assert.equal(audit.status, 200);
+    const donationActions = audit.body.items
+      .filter((entry) => entry.action && entry.action.startsWith('donation.'))
+      .map((entry) => entry.action);
+    assert.ok(donationActions.includes('donation.update'), 'confirm/reject writes audit entries');
+    assert.ok(donationActions.includes('donation.create'), 'manual registration writes audit entries');
+    assert.ok(donationActions.includes('donation.delete'), 'deletion writes audit entries');
   } finally {
     if (previousDonationDir === undefined) delete process.env.DONATION_DIR;
     else process.env.DONATION_DIR = previousDonationDir;
