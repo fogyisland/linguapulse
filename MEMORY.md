@@ -730,4 +730,14 @@
 - **同步（10:52:41–10:55:07，耗时 150.7s）**：`Up/server` **3852 文件 / 371,787,273 字节**，`Up/server.rar` **4195 条目 / 310,645,561 字节**，SHA-256 `91b455d4fcf0639d98a2b33adf972df3feef0857d667b7fface4dee9303c9e55`，51 关键文件校验通过。一次性 E2E 服务脚本已删除，未入库。
 - **平板 UI 真机驱动验证（2026-12-29 15:43–15:47，用户放行后）**：`am start` 拉起 → 截屏驱动（横屏坐标系：显示图 2000×1333 ↔ 设备 3048×2032，比例 1.524）：①「我的」页未登录态完整（离线模型卡已就绪 118MB / 登录表单 label「密码（至少 8 位）」/ 注册新账号 OutlinedButton）；②注册弹框真机渲染与回退默认规则**完全一致**（用户名 *、密码 *（至少 8 位）、确认密码 *、邮箱（选填）、昵称（选填）、取消/注册并登录，密码框带可见性切换）；③空表单点「注册并登录」→ 三个必填字段红框 +「请输入用户名/请输入密码/请再次输入密码」，选填不标错、弹框不关、未发注册请求（生产机旧构建未受影响）；④取消正常关闭，进程存活零崩溃。意外收获：用户把平板转成横屏，侧栏导航与弹框在横屏下自适应正常。截图 `D:\Temp\opencode\pad3~11.png`。坑：横屏后 `input tap` 坐标必须按当前旋转坐标算（竖屏 y=577 命中绘本馆、横屏同一显示位置≈设备 y=880）；误入绘本阅读器（Goat, Dog, and Cow 1/8 页、中文翻译开关正常），BACK 键退出正常。
 
+### 6.27 精听播放无声根治：系统 TTS 通道 + 登录即出声（2026-12-29）
+
+- **根因链（日志实锤，云端无辜）**：①Android 离线播放曾是静音占位分支（speakText 移动端本地分支仅延时无发声）；②小米语音引擎被 CTA 锁死：logcat `initCloudTtsEngine not allow cta`、系统 TTS init status=-1，`tts_default_synth` 设 `com.xiaomi.mibrain.speech` 无济于事，AOSP TTS 设置 intent 在该 MIUI 无法解析、mibrain TtsActivity 拉起即自退 → 本机系统 TTS 永远不可用；③登录云端账号后 App 不自动走 Edge-TTS，须手动开「接口配置」开关。
+- **修复（5 文件 +319/−6，提交 `8311730`）**：`MainActivity.kt` 暴露 `linguapulse/system_tts` 通道（init 失败 fail-fast + 引擎重建重试，`stop` 仅 `isTtsReady` 时调用，防 Result 悬挂不再挂 30s）；`SystemTtsService` Dart 客户端（30s watchdog，全异常 best-effort 降级）；`speech_audio_service_io.dart` speakText 条件 `isConfigured && (enabled || token非空)` → **登录即出声**；`dictation_screen.dart` 卡片标签同步「Edge 神经网络 · voice」；新增 4 通道测试（98/98 全绿）。本轮同时归档早前的 Splash 三端统一品牌页（提交 `4293945`）。
+- **云端端到端证据**：`apitest01`/`LinguaTest2026` 注册+登录成功（生产机已在线新构建）；`POST /v1/audio/speech` + Bearer → **200 audio/mpeg 22752 bytes**（PowerShell 须 `Invoke-WebRequest -UseBasicParsing`；curl.exe 传 JSON 被吞引号报 Invalid JSON body）。
+- **平板真机 E2E**：新 APK 装机登录 apitest01 → 卡片标签即变「Edge 神经网络 · en-US-AriaNeural」、左下角 0天·0XP 云端数据同步 → 点播放 → **用户亲耳确认出声**（本地引擎全程未被触碰）。
+- **坑**：MIUI 自由窗口下 UI 自动化登录不可靠（键盘/焦点混乱）→ 改代码层自动启用+重装验证；讯飞输入法把 adb `input text` 注入字符当拼音候选（「啊皮特身体01」）不上屏，切百度输入法后直接上屏；输入法切换瞬间 screencap 截到过渡黑屏，等 2s 重截；`flutter test` 未 mock 的 MethodChannel 调用永久挂起，必须 `setMockMethodCallHandler` 返回 null。
+- **结论与下一步**：小米平板系统 TTS 被 CTA 锁死 → 本地引擎永远 fail-fast 回退，出声靠 Edge-TTS 云端（零第三方费用，走自有服务器）；本地 sherpa-onnx TTS 模型（piper ~64MB / kokoro 音质更好 ~80MB+）作为下一迭代离线回退链 `云端 Edge-TTS → 本地模型 → 静默占位`（用户已拍板先云端）。测试账号 apitest01 可删；手机下次插线装 `Up\android\lingua_pulse-android-phone.apk`。
+- **三端重建 + 同步（18:36–18:38，门禁全过后）**：手机 APK SHA-256 `BDAD8B186B41F78C0DBD72A0B0AAF8AD5A8BCB3A77820F1A8286DCD941E01E44`（137.9MB）、平板 APK `07265AF2C8F9BA923D9578917ADAECF71A94222E08A4B4AE9C511E4CB230F0FE`（137.9MB）、Windows 构建成功 + robocopy /MIR exit 1（有更新，正常）；`copy-to-up.py` 耗时 128.9s：`Up/server` **3851 文件 / 371,782,879 字节**，`Up/server.rar` **4195 条目 / 310,645,561 字节**，SHA-256 `91b455d4…`（与上次同步一致 → **服务端零改动实锤**），51 关键文件哈希校验通过。
+
 
