@@ -86,6 +86,8 @@ import {
   normalizeSiteInfoPatch,
   normalizeSitePolicyPatch,
   normalizeAnnouncementPatch,
+  normalizeFriendLinkPatch,
+  friendLinkPublicView,
   parseAdminPageParams,
   DEFAULT_SITE_POLICY,
 } from './admin_helpers.js';
@@ -266,6 +268,19 @@ export function createApp(initialStore, options = {}) {
         return sendJson(res, 200, {
           items: result.items,
           total: result.total,
+          generatedAt: new Date().toISOString(),
+        });
+      }
+
+      // Public friend links (enabled only, sorted by sortOrder asc). These
+      // are rendered by the portal sidebar; disabled entries stay private.
+      if (req.method === 'GET' && pathName === '/api/friend-links') {
+        const enabled = sortFriendLinks(listFriendLinks(store)).filter(
+          (link) => link.enabled,
+        );
+        return sendJson(res, 200, {
+          items: enabled.map(friendLinkPublicView),
+          total: enabled.length,
           generatedAt: new Date().toISOString(),
         });
       }
@@ -1858,6 +1873,97 @@ export function createApp(initialStore, options = {}) {
           return sendJson(res, 200, { ok: true });
         }
 
+        // ---------------- Admin: friend links ----------------
+        if (req.method === 'GET' && pathName === '/api/admin/friend-links') {
+          const items = sortFriendLinks(listFriendLinks(store));
+          return sendJson(res, 200, { items, total: items.length });
+        }
+        if (req.method === 'POST' && pathName === '/api/admin/friend-links') {
+          const body = await readJsonBody(req);
+          const normalized = normalizeFriendLinkPatch(body, { partial: false });
+          if (!normalized.ok) {
+            return sendJson(res, 400, { error: normalized.error });
+          }
+          const current = listFriendLinks(store);
+          if (current.length >= FRIEND_LINKS_MAX) {
+            return sendJson(res, 400, {
+              error: `友情链接最多 ${FRIEND_LINKS_MAX} 条，请先删除不再使用的链接`,
+            });
+          }
+          const link = {
+            id: `friend_${crypto.randomUUID().slice(0, 8)}`,
+            name: normalized.link.name,
+            url: normalized.link.url,
+            description: normalized.link.description ?? '',
+            sortOrder: normalized.link.sortOrder ?? 100,
+            enabled: normalized.link.enabled ?? true,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          };
+          saveFriendLinks(store, [...current, link]);
+          await recordAdminAudit(
+            store,
+            authUser,
+            'friend-link.create',
+            'friend-link',
+            link.id,
+            '新建友情链接：' + link.name,
+          );
+          return sendJson(res, 201, { ok: true, link });
+        }
+        const friendLinkMatch = pathName.match(/^\/api\/admin\/friend-links\/([^/]+)$/);
+        if (friendLinkMatch && req.method === 'PUT') {
+          const linkId = decodePathSegment(friendLinkMatch[1]);
+          const current = listFriendLinks(store);
+          const index = current.findIndex((item) => item.id === linkId);
+          if (index < 0) {
+            return sendJson(res, 404, { error: '友情链接不存在' });
+          }
+          const body = await readJsonBody(req);
+          const normalized = normalizeFriendLinkPatch(body, { partial: true });
+          if (!normalized.ok) {
+            return sendJson(res, 400, { error: normalized.error });
+          }
+          const updated = {
+            ...current[index],
+            ...normalized.link,
+            updatedAt: new Date().toISOString(),
+          };
+          const next = current.slice();
+          next[index] = updated;
+          saveFriendLinks(store, next);
+          await recordAdminAudit(
+            store,
+            authUser,
+            'friend-link.update',
+            'friend-link',
+            linkId,
+            '更新友情链接：' + updated.name,
+          );
+          return sendJson(res, 200, { ok: true, link: updated });
+        }
+        if (friendLinkMatch && req.method === 'DELETE') {
+          const linkId = decodePathSegment(friendLinkMatch[1]);
+          const current = listFriendLinks(store);
+          const existing = current.find((item) => item.id === linkId);
+          if (!existing) {
+            return sendJson(res, 404, { error: '友情链接不存在' });
+          }
+          saveFriendLinks(
+            store,
+            current.filter((item) => item.id !== linkId),
+          );
+          await recordAdminAudit(
+            store,
+            authUser,
+            'friend-link.delete',
+            'friend-link',
+            linkId,
+            '删除友情链接：' + existing.name,
+          );
+          return sendJson(res, 200, { ok: true });
+        }
+
         // ---------------- Admin: dashboard overview ----------------
         if (req.method === 'GET' && pathName === '/api/admin/overview') {
           const [
@@ -3223,8 +3329,52 @@ async function recordAuthLog(
   }
 }
 
-/** Counts all + published announcements with one store helper when available. */
-async function loadAnnouncementCounts(store) {
+/* ---------------- Friend links (stored in siteSettings.friendLinks) ---------------- */
+
+const FRIEND_LINKS_MAX = 50;
+
+/**
+ * Reads the stored friend links. Corrupted or missing shapes degrade to an
+ * empty list so a bad siteSettings document can never break the portal.
+ */
+function listFriendLinks(store) {
+  let raw = null;
+  try {
+    const settings = store.getSiteSettings();
+    raw = settings && typeof settings === 'object' ? settings.friendLinks : null;
+  } catch (err) {
+    console.warn('读取友情链接失败:', err && err.message ? err.message : err);
+    raw = null;
+  }
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (link) =>
+      link &&
+      typeof link === 'object' &&
+      typeof link.id === 'string' &&
+      typeof link.url === 'string' &&
+      typeof link.name === 'string',
+  );
+}
+
+/** Persists the friend-link list inside site settings (shallow-merged). */
+function saveFriendLinks(store, items) {
+  store.saveSiteSettings({ friendLinks: items });
+}
+
+/** Stable sort by sortOrder ascending; ties keep insertion order. */
+function sortFriendLinks(items) {
+  return items
+    .map((link, index) => ({ link, index }))
+    .sort(
+      (a, b) =>
+        (Number(a.link.sortOrder) || 0) - (Number(b.link.sortOrder) || 0) ||
+        a.index - b.index,
+    )
+    .map((entry) => entry.link);
+}
+
+/** Counts all + published announcements with one store helper when available. */async function loadAnnouncementCounts(store) {
   if (typeof store.getAnnouncementCounts === 'function') {
     const counts = await store.getAnnouncementCounts();
     return {

@@ -131,6 +131,7 @@ function loadAssets() {
     adminSystemScript: read('client_admin_system.js'),
     adminReleasesScript: read('client_admin_releases.js'),
     adminSpeechScript: read('client_admin_speech.js'),
+    adminLinksScript: read('client_admin_links.js'),
     bootScript: read('client_boot.js'),
   };
   return cachedAssets;
@@ -173,6 +174,7 @@ export function getPortalAssets() {
     assets.adminContentScript,
     assets.adminReleasesScript,
     assets.adminSpeechScript,
+    assets.adminLinksScript,
     assets.adminSystemScript,
     assets.bootScript,
   ].join('\n');

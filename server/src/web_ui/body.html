@@ -158,6 +158,10 @@
         <div class="hero-stat"><div class="val" id="heroScore">--</div><div class="lbl">综合校准分</div></div>
         <div class="hero-stat"><div class="val" id="heroCount">0</div><div class="lbl">累计训练次数</div></div>
       </div>
+      <div class="card friend-links-box" id="heroFriendLinks" hidden>
+        <h3 class="friend-links-title">友情链接</h3>
+        <div class="friend-links" id="heroFriendLinkList" aria-label="友情链接"></div>
+      </div>
     </div>
   </section>
 
@@ -1065,6 +1069,7 @@ AI 工具接入（MCP）
               </button>
               <div class="admin-nav-group-body">
                 <button type="button" id="adminTab-site" role="tab" aria-controls="adminContent" aria-selected="false" tabindex="-1" class="admin-nav-item" data-admin-section="site">站点配置</button>
+                <button type="button" id="adminTab-links" role="tab" aria-controls="adminContent" aria-selected="false" tabindex="-1" class="admin-nav-item" data-admin-section="links">友情链接</button>
                 <button type="button" id="adminTab-releases" role="tab" aria-controls="adminContent" aria-selected="false" tabindex="-1" class="admin-nav-item" data-admin-section="releases">客户端发布</button>
               </div>
             </div>
@@ -1197,6 +1202,11 @@ AI 工具接入（MCP）
           <h3>分级依据</h3>
           <p class="sub">四个等级如何界定，内容如何定级。</p>
           <div id="gradeBasisBox" class="basis-list"></div>
+        </div>
+
+        <div class="card friend-links-box" id="pathFriendLinks" hidden>
+          <h3 class="friend-links-title">友情链接</h3>
+          <div class="friend-links" id="pathFriendLinkList" aria-label="友情链接"></div>
         </div>
       </aside>
     </div>

@@ -238,6 +238,73 @@ export function normalizeAnnouncementPatch(patch, { partial = false } = {}) {
 }
 
 /**
+ * Validates the fields of a friend link. POST requests require name and url;
+ * PUT requests may send a partial patch. URLs must parse and use http/https
+ * so a stored link can never become a `javascript:` injection vector.
+ *
+ * @param {unknown} patch
+ * @param {{ partial?: boolean }} [options]
+ * @returns {{ ok: boolean, error?: string, link?: Record<string, unknown> }}
+ */
+export function normalizeFriendLinkPatch(patch, { partial = false } = {}) {
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+    return { ok: false, error: '请求内容格式无效' };
+  }
+  const out = {};
+  if (patch.name !== undefined || !partial) {
+    const name = String(patch.name ?? '').trim();
+    if (!name) return { ok: false, error: '链接名称不能为空' };
+    if (name.length > 40) return { ok: false, error: '链接名称最多 40 个字符' };
+    out.name = name;
+  }
+  if (patch.url !== undefined || !partial) {
+    const url = String(patch.url ?? '').trim();
+    if (!url) return { ok: false, error: '链接地址不能为空' };
+    if (url.length > 500) return { ok: false, error: '链接地址最多 500 个字符' };
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch (err) {
+      return { ok: false, error: '链接地址必须是合法的 URL' };
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return { ok: false, error: '链接地址必须以 http:// 或 https:// 开头' };
+    }
+    out.url = parsed.toString();
+  }
+  if (patch.description !== undefined) {
+    const description = String(patch.description ?? '').trim();
+    if (description.length > 120) {
+      return { ok: false, error: '链接描述最多 120 个字符' };
+    }
+    out.description = description;
+  }
+  if (patch.sortOrder !== undefined) {
+    const sortOrder = Math.trunc(Number(patch.sortOrder));
+    if (!Number.isFinite(sortOrder) || sortOrder < 0 || sortOrder > 9999) {
+      return { ok: false, error: '排序值必须是 0–9999 的整数' };
+    }
+    out.sortOrder = sortOrder;
+  }
+  if (patch.enabled !== undefined) out.enabled = Boolean(patch.enabled);
+  if (Object.keys(out).length === 0) {
+    return { ok: false, error: '没有可更新的友情链接字段' };
+  }
+  return { ok: true, link: out };
+}
+
+/** Public projection of a stored friend link (internal fields stay private). */
+export function friendLinkPublicView(link) {
+  if (!link || typeof link !== 'object') return null;
+  return {
+    id: String(link.id || ''),
+    name: String(link.name || ''),
+    url: String(link.url || ''),
+    description: String(link.description || ''),
+  };
+}
+
+/**
  * Coerces a stored site policy object into the canonical shape with safe
  * defaults, used by both storage engines and the public site resolver.
  */

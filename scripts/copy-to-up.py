@@ -101,6 +101,7 @@ KEY_FILES = (
     "src/web_ui/client_admin_content.js",
     "src/web_ui/client_admin_releases.js",
     "src/web_ui/client_admin_speech.js",
+    "src/web_ui/client_admin_links.js",
     "src/web_ui/client_admin_system.js",
     "src/web_ui/client_boot.js",
     "sql/schema.sql",

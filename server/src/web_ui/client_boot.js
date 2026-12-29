@@ -25,6 +25,7 @@ document.addEventListener('keydown', onKeydown);
 window.addEventListener('popstate', handleRoutePopState);
 
 loadLessons();
+loadFriendLinks();
 
 /* Boot directly on the workspace addressed by the URL, e.g. /daily.
    If the path is not canonical (or the admin workspace is not allowed for

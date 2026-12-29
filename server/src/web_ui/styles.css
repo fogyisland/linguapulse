@@ -428,6 +428,27 @@ body[data-tab="login"] .tab-panel.auth-page.active { display: flex; flex-directi
 .hero-stat .lbl { font-size: var(--fs-xs); font-weight: 700; color: #6d6a5f; line-height: 1.35; }
 @media (max-width: 900px) { .hero, .hero.is-member { grid-template-columns: minmax(0, 1fr); } .hero-right { justify-content: flex-start; } }
 
+/* Friend links sidebar (admin-managed). The hero copy keeps fixed light ink
+   in both themes, matching .hero-stat; the curriculum sidebar card follows
+   the theme variables. */
+.friend-links-box { padding: 14px 16px; min-width: 0; flex: 1 1 220px; }
+.friend-links-title { margin: 0 0 8px; font-size: var(--fs-sm); font-weight: 900; letter-spacing: 0.2px; color: var(--ink); }
+.friend-links { display: flex; flex-direction: column; gap: 6px; }
+.friend-link {
+  display: flex; flex-direction: column; gap: 1px; padding: 8px 10px;
+  border-radius: var(--radius-sm); text-decoration: none;
+  transition: background 0.15s ease;
+}
+.friend-link:hover { background: rgba(36, 86, 216, 0.08); }
+.friend-link:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.friend-link-name { font-size: var(--fs-sm); font-weight: 800; color: var(--ink); }
+.friend-link-desc { font-size: var(--fs-xs); color: var(--muted); line-height: 1.4; }
+.hero .friend-links-box { background: #fffdf8; color: #17202e; border: 1.5px solid rgba(255, 255, 255, 0.22); }
+.hero .friend-links-title { color: #17202e; }
+.hero .friend-link:hover { background: rgba(23, 32, 46, 0.07); }
+.hero .friend-link-name { color: #17202e; }
+.hero .friend-link-desc { color: #6d6a5f; }
+
 /* Continue-learning ticket (Babbel-style "next step" on paper) */
 .continue-card {
   display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: var(--radius-md);

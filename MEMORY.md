@@ -7,7 +7,7 @@
 
 - **[已完成 2026-12-28] 微信收款码**：用户已上传 `server/assets/donation/wechat-qr.jpg`（129,310 字节，JPEG 魔数正确），已随提交 `6b9b34a` 入库并在 `Up/server` 中发布；`about.js` 默认名探测自动识别，门户与各终端关于页已展示二维码。
 - **[待用户操作 · 需服务器权限] 部署最新 `Up/server` 到生产机**：线上 `https://english.docsop.com` 仍是旧构建（`/api/speech/models` 与 `/api/about` 曾返回 401）。最新包为 `Up/server`（3850 文件）或 `Up/server.rar`（4194 条目，SHA-256 见 §6 发布包表），部署后词表/关于/捐赠、深色模式、CSP 加固与安全接口才会在线上生效。
-- **[开发积压] §6.22 列出的 P1/P2 事项清单尚未处理**（批量导入缺 `clientId` 幂等、游客批量导入刷新即丢、生词本在 localStorage、复习卡整份文档上云的膨胀风险、多数词音素为空需预检 G2P、`ReviewCard.lastReviewedAt` 日粒度合并语义、`app_settings_document.dart` 反向依赖 services 层、`pubspec.yaml` SDK 下限过宽等）。
+- **[开发积压 · 已处理 2026-12-29]** §6.22 列出的 P1/P2 事项 **8 项已落地 6 项 + 1 项部分完成**（见 §6.24）：批量导入缺 `clientId` 幂等 ✅、游客批量导入刷新即丢 ✅（localStorage 持久化 + 登录补传）、复习卡整份文档上云膨胀 ✅（服务端按键合并 + 客户端脏段推送）、`ReviewCard` 日粒度合并语义 ✅（`lastReviewedAtMs` 毫秒仲裁）、`app_settings_document.dart` 反向依赖 ✅（数据类迁至 `core/models/review_card.dart`）、`pubspec.yaml` SDK 下限 ✅（`>=3.13.0`）、音素为空 ✅（门户评测词面板已加空态说明，G2P 拆解本身仍属 Phase 4）；**仅生词本云同步未实现**（设计备查见 §6.24 末）。
 - 平板上的 App 云端地址已切回 `https://english.docsop.com`（本地调试用的 `adb reverse` 方案已验证可行，需要时再用「我的 → 云端地址」临时切换）。
 
 ## 1. 项目概览
@@ -157,10 +157,10 @@
 
 | 目录 | 文件 | 大小 / 哈希（2026-12-29） |
 |---|---|---|
-| `Up/android/` | `lingua_pulse-android-phone.apk`（`main_android_mobile.dart`，`LP_TARGET=androidMobile`） | 144,333,311 字节（137.6 MB），SHA-256 `3B18A80D6944959031558A78CD3B1B4B5EA2D17597B17AA8ED4B05FC92F67B27` |
-| `Up/android pad/` | `lingua_pulse-android-pad.apk`（`main_desktop_tablet.dart`，`LP_TARGET=desktopTablet`） | 144,333,311 字节（137.6 MB），SHA-256 `5A7C262BEFE2A4777A10E8CF0E32160A782122B28713694A7B4653E9AA65013E` |
+| `Up/android/` | `lingua_pulse-android-phone.apk`（`main_android_mobile.dart`，`LP_TARGET=androidMobile`） | 144,333,311 字节（137.6 MB），SHA-256 `EE3A84BBCDE78EDF45B8F8FADDEF6BA21C2EEEAD41A3EA7232D70F304B36925D` |
+| `Up/android pad/` | `lingua_pulse-android-pad.apk`（`main_desktop_tablet.dart`，`LP_TARGET=desktopTablet`） | 144,333,311 字节（137.6 MB），SHA-256 `8056DEB12A8F22EED4730E098F6672C6F7D9DBFF7813AB7A6D2FD50CBCA73316` |
 | `Up/windows/` | `lingua_pulse.exe` + 依赖 DLL + `data/`（`main_desktop_tablet.dart`，`LP_TARGET=desktopTablet`） | 21 个文件，54,529,841 字节 |
-| `Up/server/` + `Up/server.rar` | Node 云服务 + Web 门户（`scripts/copy-to-up.py`） | 3850 文件 / 371,726,000 字节；rar 4194 条目 / 310,632,154 字节，SHA-256 `2E371D80C4ED61560F58D00782DBFA80627B71567E02D636DAAE10184E92DFD0` |
+| `Up/server/` + `Up/server.rar` | Node 云服务 + Web 门户（`scripts/copy-to-up.py`） | 3850 文件 / 371,739,806 字节；rar 4194 条目 / 310,635,787 字节，SHA-256 `dc96c900c6a0159ac5475cf3f8b6bca80dd5f270cc84db5ac5dd0ccafda15011` |
 
 > 两个 APK 均通过 `apksigner verify`，证书 `CN=LinguaPulse, OU=Mobile, O=Docosop, C=CN`（SHA-256 `79F47492…BCD7F8`）与 2026-12-27 keystore 一致。
 
@@ -681,5 +681,27 @@
 - **提交**：`edc1c1d`「feat: 深色模式三端+门户、会话令牌哈希与 CSP 去内联的安全加固」，29 文件 / 1341 插入 / 371 删除；新增 `lib/core/theme/theme_controller.dart`、`lib/core/widgets/theme_toggle_button.dart`、`server/src/web_ui/theme_boot.js`、`test/theme_toggle_test.dart`。
 - **客户端三端重建（§6.22 ① 落实）**：手机 APK → **立即拷贝** → 平板 APK → 拷贝 → Windows 构建 + `robocopy /MIR`（顺序不可颠倒，两次 APK 构建输出同一路径）。产物见 §6 发布包表：手机/平板 APK 均 144,333,311 字节但哈希不同（`3B18A80D…` / `5A7C262B…`），`apksigner verify` 同一 release 证书；`Up/windows` 21 文件 / 54,529,841 字节。
 - **同步（2026-12-29 01:03–01:05，`scripts/copy-to-up.py`，耗时 132.3s）**：门禁全过（83 JS、CSS 1837 块、smoke/nav/hidden、`npm test` 70/70、MySQL 5/5）；`Up/server` **3850 文件 / 371,726,000 字节**，`Up/server.rar` **4194 条目 / 310,632,154 字节**，SHA-256 `2E371D80C4ED61560F58D00782DBFA80627B71567E02D636DAAE10184E92DFD0`，`rar t` OK、平铺布局、50 个关键文件归档内哈希校验通过。注意：`copy-to-up.py` 门禁不含 flutter 项，Flutter 门禁需在提交前单独跑。
-- **仍待处理**：§0 中的生产机部署（用户）与 P1/P2 开发积压。
+- **仍待处理**：§0 中的生产机部署（用户）；P1/P2 开发积压 → **2026-12-29 已在 §6.24 处理**（生词本云同步除外，设计见 §6.24 末）。
+
+### 6.24 P1/P2 开发积压处理：设置/复习卡同步语义、门户导入幂等与游客持久化（2026-12-29）
+
+- **接续 §6.22 ③**：复扫发现的 8 项 P1/P2 积压按「调查 → 定案 → 实施」一次做完，提交 `f0c680c`（13 文件 / 729 插入 / 203 删除）。其中 3 项先经 explore 子代理调查确认根因再动手。
+- **Dart 侧（items 6/7/8）**：
+  - **数据类下沉 models 层**：`ReviewCard`/`ReviewItemType`/`FsrsCardState`/`FsrsRating` 从 `core/services/spaced_repetition.dart` 迁至新建 `lib/core/models/review_card.dart`，`app_settings_document.dart` 的 import 由 `../services/spaced_repetition.dart` 改为 `review_card.dart`（消灭 models → services 反向依赖）；`spaced_repetition.dart` 保留两个调度器并 `import + export` 该文件（**注意 Dart 的 `export` 只向使用者转发符号，不引入本库作用域——本库自己还要 `import` 同一文件，缺一即 29 个 error**）。
+  - **毫秒级合并仲裁**：`ReviewCard` 新增 `lastReviewedAtMs`（epoch 毫秒，0 表示旧文档缺字段），`toJson` 仅在 >0 时输出、`fromJson` 缺省 0；`FsrsScheduler.review`/`Sm2Scheduler.review` 增加 `reviewedAtMs` 可选参数（缺省取 `DateTime.now()`）。新增静态方法 `ReviewCard.remoteWinsOver(local, remote)`：双方都有毫秒时间戳时**后复习者胜**（同时间戳保留计数更丰富的一边），任一方缺字段回退旧的「日粒度 + 计数」启发式——修复「同日 good→again 的中间态（reps 更多）覆盖最终态」的合并缺陷。
+  - **settings 脏段推送**：`app_state.dart` 新增 `_reviewStateDirty`（初始 true；`_scheduleReview`/`debugForceDueToday` 置 true；`pushSettingsToCloud`/`syncWithCloud` 成功后清 false）。`_buildSettingsPayload` 仅在脏时嵌入 `reviewCards/totalReviews/newBestCount`（`AppSettingsDocument` 三个字段本就可空，`toJson` 对 null 直接省键），日常配置往返不再携带数千张卡。`_applySettingsDocument` 的远端合并改用 `remoteWinsOver`。
+  - **pubspec**：`environment.sdk` `'>=3.3.0 <4.0.0'` → `'>=3.13.0 <4.0.0'`（注释说明 3.13 是解析出的依赖集实际下限：shared_preferences 需 ^3.11、path_provider/cupertino_ui/material_ui 需 ^3.13）。
+- **服务端（items 1/4）**：`store.js`/`mysql_store.js` 的 `upsertSettings` 由整文档覆盖改为**按顶层键合并**（`{...existing, ...settings}`：incoming 缺键保留现值，`updatedAt` 门控不变、向后兼容）——Flutter 端省略 `reviewState` 的配置推送不再清空云端全部复习卡。
+- **门户（items 1/2/5）**：
+  - **确定性 clientId**：`client_core.js` 新增 `fnv1a32` + `customLessonHash(text, difficulty, category)`（16 hex，`\u0001` 连接；**translation 故意不参与哈希**——服务端对空 translation 有默认值，游客/登录两条路必须映射到同一 id）与 `customLessonClientId`/`guestLessonId`；`addCustomLesson` 登录分支与 `importBatchLessons` 云端分支全部带上 `clientId`，服务端 `addCustomLesson` 幂等不再被绕过。
+  - **游客导入持久化**：新增 `lp_guest_lessons_v1` localStorage 店（上限 200，`readGuestLessonStore` 校验形状、损坏降级为空列表并 `console.warn`；`addGuestLessonEntry` 按 id 去重追加；`mergeGuestLessons` 服务器条目在 id 冲突时胜出）。游客批量/单句导入即存 localStorage，刷新不丢；登录成功流程在 `loadLessons` 之前调用 `migrateGuestLessonsToCloud()`（确定性 id 保证幂等，失败条目保留本地下次再试，成功/部分失败各有 toast）。
+  - **音素空态**：`client_studio.js` `showPhonemes` 在 `w.phonemes` 为空时渲染说明文案（本地评分不做音素拆解，配置云端评测后可得完整诊断）替代空白 div。
+- **测试（+5 Dart / +1 cloud / mysql 扩展 / vm 扩展）**：`retention_test.dart` 新增「review card cloud merge」组（中间态不覆盖最终态回归、同时间戳取富者、legacy 回退、毫秒字段 round-trip 且缺省省键、两个调度器盖章）；`cloud.test.js` 新增「clientId 幂等 + 按键合并」端到端用例（同 clientId 两发一存、缺 `reviewState` 的较新推送保留云端卡片、陈旧时间戳仍被拒）；`mysql.test.js` 扩展同语义断言；`features_unit.test.js` 扩展批量导入用例（游客持久化 + 确定性 id 去重 + helper 稳定性 + 合并优先级 + 损坏店降级 + 登录迁移与清店）。
+  - **两个坑**：① 测试切片起点 `function splitEnglishSentences(` 不含新助手块 → 起点改为块 marker `/* ---------- Personal sentence idempotency`（snippet 只多 140 行纯函数；助手块源码位置在 `loadLessons` 前，`loadLessons` 调用靠函数提升）；② vm 跨 realm 数组与测试 realm 原型不同，`deepStrictEqual([])` 必挂 → 改断言 `.length`。
+- **门禁（全绿）**：`node --check` **83 文件**；`server npm test` **71/71**（基线 70 + 新增 1）；MySQL **5/5**；`flutter analyze` 我方 0 issue（余 2 条既有 `prefer_initializing_formals` info，本轮未触碰的文件，基线即有）；`flutter test` **85/85**（基线 80 + 新增 5）；smoke（HTML 107,912 / script 537,181 / styles 201,192）、nav（TAB_ORDER 16）、hidden（37 选择器）全过。
+- **提交**：`f0c680c`「Fix settings/review sync merge semantics, web import idempotency and guest persistence」；新增 `lib/core/models/review_card.dart`。
+- **三端重建**：手机 APK 144,333,311 字节 SHA-256 `EE3A84BB…36925D` → **立即拷贝** → 平板 APK 144,333,311 字节 SHA-256 `8056DEB1…CA73316` → 拷贝 → Windows 构建 + `robocopy /MIR`（21 文件 / 54,529,841 字节，app.so 更新）；两次构建 144.7s / 59.5s / 52.1s。
+- **同步（2026-12-29 09:13:59–09:16:10，`scripts/copy-to-up.py`，耗时 134.2s）**：门禁全过后 `Up/server` **3850 文件 / 371,739,806 字节**，`Up/server.rar` **4194 条目 / 310,635,787 字节**，SHA-256 `dc96c900c6a0159ac5475cf3f8b6bca80dd5f270cc84db5ac5dd0ccafda15011`，`rar t` OK、平铺布局、50 个关键文件归档内哈希校验通过。
+- **生词本云同步设计备查（下一轮实现）**：现状门户 `client_studio.js` 生词本 `lp_wordbook_v1` 纯 localStorage，与 Flutter 端 mistake wordbook 各自独立。不做进 settings 文档（Flutter 端 settings 走 LWW 整段覆盖，会把另一端的生词本冲掉）；方案为**独立轻量接口**：`GET/PUT /api/users/me/wordbook`，服务端存独立行（JSON 与 MySQL 各加一表/一键），合并策略按 `word` 为键——`mistakes` 取 max、`lastAt` 取新、`mastered` 状态取「任一端已掌握」（幂等天然成立，无需 clientId）；客户端登录后拉取合并再推回，本地仍保留 localStorage 作离线缓存。
+
 

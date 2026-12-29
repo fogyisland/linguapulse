@@ -7,7 +7,7 @@
    ========================================================================== */
 
 /* ---------- Admin console ---------- */
-const ADMIN_SECTIONS = ['overview', 'tracking', 'users', 'logs', 'announcements', 'content', 'site', 'releases', 'speech', 'system'];
+const ADMIN_SECTIONS = ['overview', 'tracking', 'users', 'logs', 'announcements', 'content', 'site', 'links', 'releases', 'speech', 'system'];
 const ADMIN_SECTION_META = {
   overview: { title: '系统概览', subtitle: '站点关键指标、近 7 日趋势、近期注册/登录/审计动态与快捷入口。' },
   tracking: { title: '数据追踪', subtitle: '跨用户追踪训练量、平均分、达标率、绘本阅读与词汇练习，含分布分析、待关注用户与 CSV 导出。' },
@@ -16,6 +16,7 @@ const ADMIN_SECTION_META = {
   announcements: { title: '站点公告', subtitle: '发布门户总览展示的公告，支持置顶、草稿与发布状态管理。' },
   content: { title: '内容校对', subtitle: '检索绘本并在阅读器中校对句子与绘本信息。' },
   site: { title: '站点配置', subtitle: '站点身份、场景音色、开放注册/维护模式等运行策略，以及关于页与微信收款码设置。' },
+  links: { title: '友情链接', subtitle: '维护门户首页右侧与课程库页边栏展示的友情链接，支持启用/停用、排序与描述。' },
   releases: { title: '客户端发布', subtitle: '上传、编辑、发布或下架 Android 手机、Android 平板与 Windows 客户端安装包。' },
   speech: { title: 'Azure 语音评测', subtitle: '配置口语评测提供商、Azure 区域/终结点与上传限制；订阅 Key 只写不回显。' },
   system: { title: '系统与审计', subtitle: '运行状态、架构版本升级与管理员操作审计日志。' },
@@ -45,6 +46,9 @@ const ADMIN_AUDIT_LABELS = {
   'announcement.create': '新建公告',
   'announcement.update': '更新公告',
   'announcement.delete': '删除公告',
+  'friend-link.create': '新建友情链接',
+  'friend-link.update': '更新友情链接',
+  'friend-link.delete': '删除友情链接',
   'content.story.update': '更新绘本信息',
   'content.sentence.update': '校对绘本句子',
   'schema.upgrade': '升级架构',
@@ -101,6 +105,7 @@ const adminState = {
   users: { q: '', role: '', status: '', plan: '', sort: 'createdAt', limit: 10, offset: 0, total: 0, items: [], selected: new Set(), loading: false, requestId: 0 },
   logs: { q: '', event: '', status: '', limit: 15, offset: 0, total: 0, items: [], stats: null, loading: false, requestId: 0 },
   announcements: { q: '', status: '', limit: 10, offset: 0, total: 0, items: [], loading: false, requestId: 0 },
+  links: { items: [], loading: false, requestId: 0 },
   content: { q: '', level: '', limit: 10, offset: 0, total: 0, items: [], status: null, loading: false, requestId: 0 },
   site: { info: null, policy: null, donation: null, donationQr: null, donationLimits: null, about: null, storageType: '', updatedAt: null, loading: false },
   releases: { items: [], platforms: [], limits: { maxBytes: 200 * 1024 * 1024 }, storageType: '', loading: false, requestId: 0 },
@@ -402,6 +407,7 @@ function refreshAdminSection() {
   if (adminState.section === 'announcements') return loadAdminAnnouncementsSection();
   if (adminState.section === 'content') return loadAdminContentSection();
   if (adminState.section === 'site') return loadAdminSiteSection();
+  if (adminState.section === 'links') return loadAdminLinksSection();
   if (adminState.section === 'releases') return loadAdminReleasesSection();
   if (adminState.section === 'speech') return loadAdminSpeechSection();
   return loadAdminSystemSection();

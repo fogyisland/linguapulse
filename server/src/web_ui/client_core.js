@@ -1255,15 +1255,76 @@ function startHeroPractice() {
   openLesson(idx, 'dictation');
 }
 
+/* ---------- Friend links (site-wide, admin-managed) ---------- */
+let friendLinksCache = null;
+let friendLinksLoading = false;
+
+/** Fetches the public friend links once and paints both mount points.
+ *  Failures degrade to an empty list: the sidebar boxes simply stay hidden. */
+async function loadFriendLinks() {
+  if (friendLinksLoading) return;
+  friendLinksLoading = true;
+  try {
+    const data = await api('/api/friend-links');
+    friendLinksCache = Array.isArray(data.items) ? data.items : [];
+  } catch (err) {
+    console.warn('友情链接加载失败:', err && err.message ? err.message : err);
+    friendLinksCache = [];
+  } finally {
+    friendLinksLoading = false;
+  }
+  renderFriendLinks();
+}
+
+function friendLinkItemHtml(link) {
+  const description = String(link.description || '').trim();
+  return '<a class="friend-link" href="' + esc(link.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(description || link.name) + '">' +
+    '<span class="friend-link-name">' + esc(link.name) + '</span>' +
+    (description ? '<span class="friend-link-desc">' + esc(description) + '</span>' : '') +
+  '</a>';
+}
+
+/** Paints the hero and curriculum-page sidebar mount points. */
+function renderFriendLinks() {
+  const links = Array.isArray(friendLinksCache) ? friendLinksCache : [];
+  const html = links.map(friendLinkItemHtml).join('');
+  const hasLinks = links.length > 0;
+  const heroBox = $id('heroFriendLinks');
+  if (heroBox) heroBox.hidden = !hasLinks;
+  const heroList = $id('heroFriendLinkList');
+  if (heroList) heroList.innerHTML = html;
+  const pathBox = $id('pathFriendLinks');
+  if (pathBox) pathBox.hidden = !hasLinks;
+  const pathList = $id('pathFriendLinkList');
+  if (pathList) pathList.innerHTML = html;
+  syncHeroRightVisibility();
+}
+
+/** The hero right column shows member stats for signed-in users, and stays
+ *  visible for signed-out visitors when friend links exist so the two-column
+ *  hero never renders an empty right half (member numbers stay hidden then). */
+function syncHeroRightVisibility() {
+  const stats = $id('heroStats');
+  if (!stats) return;
+  const hasLinks = Array.isArray(friendLinksCache) && friendLinksCache.length > 0;
+  const loggedIn = Boolean(state.token);
+  stats.hidden = !loggedIn && !hasLinks;
+  const numbers = stats.querySelector('.hero-stats');
+  if (numbers) numbers.hidden = !loggedIn;
+}
+
 /** Keeps the hero in sync with the auth state: guests get a focused
  *  single-column value proposition + CTAs; members also see their live stats
- *  and the resume ticket (two-column layout via `.hero.is-member`). */
+ *  and the resume ticket (two-column layout via `.hero.is-member`). Guests
+ *  keep the two-column layout when friend links occupy the right column. */
 function syncHeroMode() {
   const loggedIn = Boolean(state.token);
   const hero = document.querySelector('.hero');
-  if (hero) hero.classList.toggle('is-member', loggedIn);
-  const stats = $id('heroStats');
-  if (stats) stats.hidden = !loggedIn;
+  if (hero) {
+    const hasLinks = Array.isArray(friendLinksCache) && friendLinksCache.length > 0;
+    hero.classList.toggle('is-member', loggedIn || hasLinks);
+  }
+  syncHeroRightVisibility();
   const card = $id('continueCard');
   if (card) card.hidden = !loggedIn;
 }

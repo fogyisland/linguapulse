@@ -2269,6 +2269,73 @@ test('admin enhancements: auth logs, announcements, bulk users, CSV export, site
     const deleteAgain = await reqJson('DELETE', `/api/admin/announcements/${draftId}`, undefined, adminHeaders);
     assert.equal(deleteAgain.status, 404);
 
+    // Friend links: validation, CRUD, public visibility of enabled entries
+    // only, and the http/https URL whitelist.
+    const emptyPublicLinks = await reqJson('GET', '/api/friend-links');
+    assert.equal(emptyPublicLinks.status, 200);
+    assert.equal(emptyPublicLinks.body.total, 0);
+
+    const badLinkUrl = await reqJson('POST', '/api/admin/friend-links', {
+      name: '坏链接',
+      url: 'javascript:alert(1)',
+    }, adminHeaders);
+    assert.equal(badLinkUrl.status, 400);
+    const badLinkName = await reqJson('POST', '/api/admin/friend-links', {
+      name: '',
+      url: 'https://example.com',
+    }, adminHeaders);
+    assert.equal(badLinkName.status, 400);
+    const noAuthLinks = await reqJson('POST', '/api/admin/friend-links', {
+      name: 'x',
+      url: 'https://example.com',
+    });
+    assert.ok([401, 403].includes(noAuthLinks.status));
+
+    const createdLink = await reqJson('POST', '/api/admin/friend-links', {
+      name: 'Flutter 中文社区',
+      url: 'https://flutter.cn',
+      description: 'Flutter 官方中文文档与社区',
+      sortOrder: 10,
+    }, adminHeaders);
+    assert.equal(createdLink.status, 201);
+    assert.ok(createdLink.body.link.id);
+    assert.equal(createdLink.body.link.enabled, true);
+    const linkId = createdLink.body.link.id;
+
+    const disabledLink = await reqJson('POST', '/api/admin/friend-links', {
+      name: '暂时下架的站点',
+      url: 'https://offline.example.com',
+      enabled: false,
+    }, adminHeaders);
+    assert.equal(disabledLink.status, 201);
+    assert.equal(disabledLink.body.link.enabled, false);
+    const disabledLinkId = disabledLink.body.link.id;
+
+    const publicLinks = await reqJson('GET', '/api/friend-links');
+    assert.equal(publicLinks.status, 200);
+    assert.equal(publicLinks.body.total, 1, 'disabled links stay out of the public list');
+    assert.equal(publicLinks.body.items[0].name, 'Flutter 中文社区');
+    assert.equal(publicLinks.body.items[0].url, 'https://flutter.cn/');
+    assert.ok(!('enabled' in publicLinks.body.items[0]), 'internal flags stay private');
+
+    const updatedLink = await reqJson('PUT', `/api/admin/friend-links/${linkId}`, {
+      name: 'Flutter 社区',
+      sortOrder: 5,
+    }, adminHeaders);
+    assert.equal(updatedLink.status, 200);
+    assert.equal(updatedLink.body.link.name, 'Flutter 社区');
+    assert.equal(updatedLink.body.link.sortOrder, 5);
+    assert.equal(updatedLink.body.link.url, 'https://flutter.cn/', 'partial patch keeps untouched fields');
+
+    const missingLink = await reqJson('PUT', '/api/admin/friend-links/friend_missing', { name: 'x' }, adminHeaders);
+    assert.equal(missingLink.status, 404);
+    const deleteDisabledLink = await reqJson('DELETE', `/api/admin/friend-links/${disabledLinkId}`, undefined, adminHeaders);
+    assert.equal(deleteDisabledLink.status, 200);
+    const adminLinksList = await reqJson('GET', '/api/admin/friend-links', undefined, adminGetHeaders);
+    assert.equal(adminLinksList.status, 200);
+    assert.equal(adminLinksList.body.total, 1);
+    assert.equal(adminLinksList.body.items[0].name, 'Flutter 社区');
+
     // Bulk user actions: skip self / missing / last admin, revoke sessions on disable.
     const bulkDisable = await reqJson('POST', '/api/admin/users/bulk', {
       action: 'disable',
