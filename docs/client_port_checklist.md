@@ -1,0 +1,109 @@
+# 客户端平移清单：Flutter → WPF / Rust
+
+> 目标：Windows 桌面端双原生实现（WPF + Rust/egui），功能最终对齐 Flutter 版。
+> 本文档是跨会话推进的总清单：每完成一项，勾选并注明 commit。
+
+## 背景与决策
+
+- 三端现状：Flutter 覆盖 Android 手机 / Android 平板 / Windows（`main_desktop_tablet.dart`）。
+- 为什么新增双端：见 MEMORY §6.41 后的讨论——Rust 引擎税可省 40–100MB，但 egui 移动端不成熟，
+  故 Flutter 保留移动端，桌面端由 WPF（生态成熟）与 Rust（内存/体积最优）并行试点。
+- **共享逻辑下沉原则**：NW 听写对齐、FSRS 调度等算法已在 Flutter 端各写一份；
+  三端并存时新客户端优先调用 server API，避免第三份实现。已下沉：无。候选下沉：
+  `/api/daily-practice`（FSRS 队列）、`/api/scenes/:id/evaluate`（对齐打分）。
+
+## Flutter 功能盘点（平移对象）
+
+### features/（UI 层，8 模块）
+
+| 模块 | 关键文件 | 行数 | 平移优先级 |
+|---|---|---|---|
+| splash | splash_screen.dart | 202 | P0（入口） |
+| home | home_screen + 17 widgets（今日英雄/每日练习/成就/热图/周报…） | 2958 | P1 |
+| dictation | dictation_screen + studio_player/result_card/transcript_card | 967 | **P0（核心）** |
+| pronunciation | pronunciation_screen + studio/result/model_readiness | 1237 | P1 |
+| library | library_screen(课程库) + word_sprint_view(词冲刺) | 1437 | P1 |
+| scenes | scenes_catalog + scene_player（100 场景训练器） | 1704 | P2 |
+| settings | api_settings + cloud_account/register/asr/tts cards | 1787 | P1 |
+| about | about_screen + about_content | 1400 | P3 |
+
+### core/services/（逻辑层，关键 12 项）
+
+| 服务 | 行数 | 说明 | WPF/Rust 策略 |
+|---|---|---|---|
+| app_state.dart | 1105 | 全局状态机 | WPF: MVVM 状态服务；Rust: Arc<Mutex<AppState>> |
+| config_repository.dart | 377 | 配置持久化 | 各端本地等价实现 |
+| cloud_sync_service.dart | 327 | 云同步（登录/注册/上传/进度） | 直接复用同批 REST API |
+| spaced_repetition.dart | 323 | **FSRS 调度** | 候选下沉 server；短期各端移植 |
+| speech_audio_service_io | 328 | TTS 播放编排 | 服务端 Edge-TTS 代理 + 本地回退 |
+| edge_speech_native_io | 135 | Edge 语音引擎原生桥 | 桌面端用服务端代理即可 |
+| hybrid_speech_router | 166 | 本地/云路由 | 同上 |
+| local_tts_service_io | 189 | 本地 sherpa TTS | Phase 后期（可选） |
+| asr_model_manager_io | 393 | ASR 模型下载管理 | P2 |
+| tts_model_manager_io | 419 | TTS 模型下载管理 | P2 |
+| story_library_service_io | 337 | 绘本库 | P2（API 已有） |
+| word_sprint_service | 186 | 词冲刺逻辑 | P2 |
+
+### 客户端消费的 server API（已在 cloud_sync_service 等处验证）
+
+```
+POST /api/auth/register | /api/auth/login
+GET  /api/site-info | /api/lessons | /api/scenes | /api/daily-practice
+GET  /api/resources/stories
+GET/PUT /api/users/me/settings | /api/users/me/state | /api/users/me/progress | /api/users/me/level
+POST /api/sync/upload
+POST /v1/audio/speech        （Edge-TTS 代理；preview=true 试听旁路）
+POST /api/assess/speech      （发音评估）
+```
+
+## 阶段路线
+
+### Phase 0 — 地基（本会话）
+
+- [x] 工具链：dotnet SDK 8.0.418 ✅ / rustup 1.101.0 + cargo ✅
+      （注意：旧安装残留 `~/.cargo/config.toml` 强制 gnu+mingw 已备份为
+      `config.gnu-leftover.bak`，现用 msvc 默认工具链）
+- [x] 平移清单文档（本文档）
+- [x] `client-wpf/` 骨架：net8.0-windows 可编译窗口 + 服务器连通性检查（真实 HttpClient 逻辑）
+      `dotnet build -c Release` 0 警告 0 错误（TreatWarningsAsErrors 开启）
+- [x] `client-rust/` 骨架：eframe 0.38.1 窗口（App trait 用新版 `fn ui(&mut self, ui, frame)`，
+      旧版 `update` 已改名）
+      `cargo build` ✅ + `cargo clippy -- -D warnings` ✅
+- [x] WPF/Rust 首次构建验证
+
+### Phase 1 — 听写核心闭环（可跑 MVP）
+
+- [ ] WPF：登录页（/api/auth/login，token 安全存储）→ 课程列表（/api/lessons）→ 听写工作室
+      （studio_player 对齐：拉课文 → TTS 播放 → 输入 → NW 对齐校验 → 结果卡）
+- [ ] Rust：同上（egui 版；对齐算法先本地移植 NW，完成后提议下沉 server）
+- [ ] 共用：两端的 API client + token 存储规范（WPF: DPAPI 保护；Rust: keyring crate）
+
+### Phase 2 — 学习主环
+
+- [ ] home 全卡片族 / library 课程库 / 词冲刺 / 生词本云同步 / 场景训练器
+- [ ] 发音评估（/api/assess/speech，录音上传）
+- [ ] 绘本阅读器
+
+### Phase 3 — 完整对齐
+
+- [ ] settings 全量（ASR/TTS 模型管理、云账号、Edge TTS 配置）
+- [ ] about / 捐赠 / 每日任务 / 成就
+- [ ] 打包：WPF→Inno Setup .exe（发布白名单已收）；Rust→单 exe zip（同白名单）
+
+## 构建命令（速查）
+
+```powershell
+# WPF
+dotnet build client-wpf\LinguaPulse.Wpf.csproj -c Release
+
+# Rust
+cargo build --release --manifest-path client-rust\Cargo.toml
+
+# Flutter 三端（参照 D:\Temp\opencode\rebuild_clients.ps1）
+```
+
+## 红线提醒
+
+- 两端骨架均为**可编译的真实代码**，无 stub/TODO 占位。
+- 每阶段完成：跑质量门禁（WPF: `dotnet build` 零警告目标；Rust: `cargo clippy -- -D warnings`）→
+  `python scripts/copy-to-up.py`（如涉及 server）→ 提交推送 → 补 MEMORY。

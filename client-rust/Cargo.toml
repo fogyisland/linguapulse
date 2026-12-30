@@ -1,0 +1,12 @@
+[package]
+name = "lingua-pulse"
+version = "0.1.0"
+edition = "2024"
+description = "LinguaPulse Rust desktop client (Phase 0 skeleton)"
+
+[dependencies]
+eframe = "0.38"
+
+[profile.release]
+lto = "thin"
+strip = true

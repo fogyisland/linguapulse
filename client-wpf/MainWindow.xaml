@@ -1,0 +1,46 @@
+<Window x:Class="LinguaPulse.Wpf.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="LinguaPulse · 流利英语"
+        Height="480" Width="720"
+        WindowStartupLocation="CenterScreen"
+        Background="#F9FAFB">
+    <Grid Margin="32">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0"
+                   Text="LinguaPulse · 流利英语"
+                   FontSize="26" FontWeight="Bold" />
+
+        <TextBlock Grid.Row="1"
+                   Text="WPF 桌面客户端 v0.1.0（平移路线 Phase 0 骨架）"
+                   Margin="0,6,0,24"
+                   Foreground="{StaticResource MutedBrush}" />
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,12">
+            <TextBlock Text="服务器地址"
+                       VerticalAlignment="Center"
+                       Margin="0,0,10,0" />
+            <TextBox x:Name="ServerUrlBox"
+                     Width="380"
+                     Padding="6,4"
+                     Text="http://127.0.0.1:8792"
+                     VerticalContentAlignment="Center" />
+            <Button x:Name="PingButton"
+                    Content="测试连接"
+                    Margin="14,0,0,0"
+                    Click="OnPingServerClick" />
+        </StackPanel>
+
+        <TextBlock x:Name="PingStatusText"
+                   Grid.Row="3"
+                   TextWrapping="Wrap"
+                   Foreground="{StaticResource MutedBrush}" />
+    </Grid>
+</Window>

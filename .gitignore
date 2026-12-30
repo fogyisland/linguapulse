@@ -63,6 +63,9 @@ node_modules/
 server/data/db.json
 server/data/init-state.json
 server/data/
+client-wpf/bin/
+client-wpf/obj/
+client-rust/target/
 server/releases/
 
 # Regenerable ASR model binaries (fetch with
