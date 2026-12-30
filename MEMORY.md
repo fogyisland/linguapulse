@@ -838,3 +838,26 @@
 - **E2E 回归**：8792 JSON store——目录 60/每级 15、第三批 20 个抽样 id 全在、b1-rental-car / b2-podcast-interview / c1-layoff-conversation 全轮 3 选项且 q0=best；bundle hash 保持 c7313b0515a4（本批纯服务端数据，前端缓存无需失效）；Playwright 浏览器冒烟断言 60/15 后 **10/10 全绿零 console error**。
 - **部署包**：copy-to-up.py 全门禁通过（lint/tsc/npm test 83/83/MySQL 5/5）；`Up/server` 3868 文件 / 546,545,380 字节，`Up/server.rar` SHA-256 `3203737e3b493793d8744bf6aadbeb490e3f9f1d9563c2e81fa6d2147d0a08db`（55 关键文件校验通过）。
 - **下一步**：第四批 20 场景（60→80）；B2/C1 接入 ai_client 做 AI 深度应答分支；生产机部署累积三批改动。
+
+### 📍 断点备忘（2026-12-30 午间 · 下午继续）
+
+**当前状态（截至上午收工）**
+- 第三批 20 场景已交付：总数 60/100，每级 15（提交 `012e394` 已推送 origin/main，MEMORY.md §6.36 已补）。
+- copy-to-up.py 全门禁通过：`Up/server` 3868 文件，rar SHA-256 `3203737e3b49…`。
+- E2E 服务器已关闭（8792 无残留 listener），git 工作树干净，无未完成编辑。
+
+**下午任务清单（按优先级）**
+1. **第四批 20 场景**（60→80，每级 +5）：新写 scene_data_{a2,b1,b2,c1}.js 各 5 个，锚点 EOF `  },\n];`，随后 cloud.test.js 断言 60→80/15→20、smoke_scenes.py 60→80/15→20、全链路回归、copy-to-up.py、提交推送 + MEMORY.md §6.37。
+2. **B2/C1 接入 ai_client 深度应答分支**：B2/C1 场景在用户选择非 best 时可由 AI 生成对手回应（或按 quality 分支），需设计端点与降级策略。
+3. **生产机部署**：english.docsop.com 累积三批场景改动（无 schema 变更，纯增量；部署后需重建被覆盖的友链）。
+
+**第四批主题候选（待定稿，务必与前三批 60 个错开）**
+- A2：快递代收点取件 / 洗衣店 / 公交卡充值 / 买自行车 / 社区志愿者报名
+- B1：汽车保养送修 / 花店订花 / 配钥匙 / 宠物医院疫苗 / 球赛门票
+- B2：面试候选人（作为面试官）/ 学术开题答辩 / 召回决策会 / 跨部门资源协调 / 客户续约 upsell
+- C1：并购尽调问答 / 数据泄露监管通报 / 供应链中断应急会 / 高管挽留 counter-offer / 国际仲裁准备会
+
+**老规矩提醒**
+- 英文缩写撇号一律 `\'`；speechTip 只用标准 IPA（禁 Ø）；choices 恰 3 个按 best/ok/weak 排序；禁占位 turn（scenes.js fail-fast 会拦）。
+- 三端铁律：copy-to-up.py（门禁不过先修）→ commit+push → MEMORY.md 追加（node appendFileSync 写 UTF-8）。
+- E2E 坑：后台服务器**勿设 timeout**；每轮跑前先杀 8792 listener；PowerShell 中文显示乱码仅显示问题，验证用 node。
