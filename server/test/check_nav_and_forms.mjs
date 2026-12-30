@@ -81,11 +81,12 @@ console.log('currentRate references:', (html.match(/currentRate/g) || []).length
 // dropdown; the mobile bottom nav intentionally mirrors a subset.
 const tabOrder = script.match(/const TAB_ORDER = \[(.*?)\];/)?.[1] || '';
 const order = [...tabOrder.matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
-// 17 workspaces: overview, daily, curriculum, vocabulary, wordlists,
-// wordsprint, cetsprint, stories, dictation, speaking, profile, account,
-// download, donate, help, about, admin. Keep in sync with the server-side
-// PORTAL_TABS in web_page.js (the cloud tests assert both stay aligned).
-if (order.length !== 17) {
+// 18 workspaces: overview, daily, curriculum, vocabulary, wordlists,
+// wordsprint, cetsprint, stories, scenes, dictation, speaking, profile,
+// account, download, donate, help, about, admin. Keep in sync with the
+// server-side PORTAL_TABS in web_page.js (the cloud tests assert both stay
+// aligned).
+if (order.length !== 18) {
   console.error('TAB_ORDER could not be parsed from the client bundle (got ' + order.length + ' entries)');
   process.exit(1);
 }

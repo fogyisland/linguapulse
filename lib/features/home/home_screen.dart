@@ -8,10 +8,12 @@ import '../../core/services/spaced_repetition.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/haptics.dart';
 import '../../core/widgets/score_ring.dart';
+import '../scenes/scenes_catalog_screen.dart';
 part 'widgets/home_chrome.dart';
 part 'widgets/continue_card.dart';
 part 'widgets/cloud_level_card.dart';
 part 'widgets/daily_quests_card.dart';
+part 'widgets/scenes_entry_card.dart';
 part 'widgets/daily_practice_card.dart';
 part 'widgets/today_hero.dart';
 part 'widgets/insights_section.dart';
@@ -190,6 +192,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 12),
                 _DailyQuestsCard(appState: appState),
+                const SizedBox(height: 12),
+                const _ScenesEntryCard(),
                 const SizedBox(height: 28),
                 _PathHeader(
                   masteredCount: progress.completedSentenceIds.length,

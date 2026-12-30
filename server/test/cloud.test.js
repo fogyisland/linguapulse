@@ -5553,3 +5553,181 @@ test('donations: portal submit, admin confirm, goal progress, leaderboard & rate
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('scene-based dialogue: catalog, detail, speaking-driven progress', async () => {
+  const { dir, store } = createTempStore();
+  const server = await startServer({ store, port: 0, host: '127.0.0.1' });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    // Catalog serves graded summaries without the heavy turn payloads.
+    const catalog = await (await fetch(`${baseUrl}/api/scenes`)).json();
+    assert.equal(catalog.total, 20);
+    assert.deepEqual(catalog.levels, ['A2', 'B1', 'B2', 'C1']);
+    const byLevel = {};
+    for (const scene of catalog.scenes) byLevel[scene.level] = (byLevel[scene.level] || 0) + 1;
+    assert.deepEqual(byLevel, { A2: 5, B1: 5, B2: 5, C1: 5 });
+    assert.ok(catalog.scenes.every((scene) => scene.turnCount >= 3 && scene.turns === undefined));
+
+    // Detail serves the full dialogue script; unknown ids 404.
+    const detail = await (await fetch(`${baseUrl}/api/scenes/a2-coffee-shop`)).json();
+    assert.equal(detail.scene.id, 'a2-coffee-shop');
+    assert.equal(detail.scene.roles.system.name, 'Barista');
+    assert.ok(detail.scene.turns.length >= 5);
+    assert.equal(detail.scene.turns[0].choices.length, 3);
+    assert.equal(detail.scene.turns[0].choices[0].quality, 'best');
+    const missing = await fetch(`${baseUrl}/api/scenes/no-such-scene`);
+    assert.equal(missing.status, 404);
+
+    // Progress aggregation requires authentication.
+    const anonProgress = await fetch(`${baseUrl}/api/scenes/progress`);
+    assert.equal(anonProgress.status, 401);
+
+    const reg = await (
+      await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'sceneuser', password: 'pass1234' }),
+      })
+    ).json();
+    const authHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${reg.token}` };
+
+    // Shadowing the first two turns records attempts that drive progress.
+    for (const turnIndex of [0, 1]) {
+      const turn = detail.scene.turns[turnIndex];
+      const speak = await (
+        await fetch(`${baseUrl}/api/assess/speaking`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            sentenceId: `scene:a2-coffee-shop:${turnIndex}`,
+            referenceText: turn.choices[0].en,
+            spokenText: turn.choices[0].en,
+            difficulty: 'A2',
+            durationMs: 3200,
+            localDate: '2026-12-30',
+          }),
+        })
+      ).json();
+      assert.ok(speak.assessment.overallScore >= 0);
+    }
+    const progress = await (await fetch(`${baseUrl}/api/scenes/progress`, { headers: authHeaders })).json();
+    const entry = progress.progress['a2-coffee-shop'];
+    assert.ok(entry, 'scene attempt must produce a progress entry');
+    assert.equal(entry.turnCount, detail.scene.turns.length);
+    assert.equal(entry.turnsDone, 2);
+    assert.equal(entry.completed, false);
+    assert.ok(entry.avgScore >= 0 && entry.avgScore <= 100);
+    assert.ok(entry.lastAt);
+
+    // Completing every turn flips the scene to completed.
+    for (let turnIndex = 2; turnIndex < detail.scene.turns.length; turnIndex++) {
+      const turn = detail.scene.turns[turnIndex];
+      await fetch(`${baseUrl}/api/assess/speaking`, {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({
+          sentenceId: `scene:a2-coffee-shop:${turnIndex}`,
+          referenceText: turn.choices[0].en,
+          spokenText: turn.choices[0].en,
+          difficulty: 'A2',
+          durationMs: 3000,
+          localDate: '2026-12-30',
+        }),
+      });
+    }
+    const finalProgress = await (await fetch(`${baseUrl}/api/scenes/progress`, { headers: authHeaders })).json();
+    assert.equal(finalProgress.progress['a2-coffee-shop'].completed, true);
+    // Foreign sentenceIds never leak into scene progress.
+    assert.equal(finalProgress.progress['lesson_01'], undefined);
+  } finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('admin AI service settings: masked read, save, validation and audit', async () => {
+  const { dir, store } = createTempStore();
+  const server = await startServer({ store, port: 0, host: '127.0.0.1' });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    const reg = await (
+      await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'aiadmin', password: 'pass1234' }),
+      })
+    ).json();
+    store.findUserByUsername('aiadmin').role = 'admin';
+    store._save();
+    const adminHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${reg.token}` };
+    const userHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${reg.token}` };
+
+    // Non-admins never see the endpoint.
+    const anonGet = await fetch(`${baseUrl}/api/admin/ai-settings`);
+    assert.ok(anonGet.status === 401 || anonGet.status === 403);
+
+    // Initial state: disabled, no key stored.
+    const initial = await (await fetch(`${baseUrl}/api/admin/ai-settings`, { headers: adminHeaders })).json();
+    assert.equal(initial.ai.enabled, false);
+    assert.equal(initial.ai.hasApiKey, false);
+    assert.equal(initial.ai.provider, 'openai-compatible');
+
+    // Invalid base URL is rejected.
+    const invalid = await fetch(`${baseUrl}/api/admin/ai-settings`, {
+      method: 'PUT',
+      headers: adminHeaders,
+      body: JSON.stringify({ enabled: true, baseUrl: 'not-a-url', model: 'deepseek-chat' }),
+    });
+    assert.equal(invalid.status, 400);
+
+    // Save with a secret: the response is masked and never echoes plaintext.
+    const saved = await (await fetch(`${baseUrl}/api/admin/ai-settings`, {
+      method: 'PUT',
+      headers: adminHeaders,
+      body: JSON.stringify({
+        enabled: true,
+        baseUrl: 'https://api.deepseek.com/v1/',
+        model: 'deepseek-chat',
+        apiKey: 'sk-test-abcd5678',
+      }),
+    })).json();
+    assert.equal(saved.ok, true);
+    assert.equal(saved.ai.enabled, true);
+    assert.equal(saved.ai.baseUrl, 'https://api.deepseek.com/v1');
+    assert.equal(saved.ai.hasApiKey, true);
+    assert.equal(saved.ai.apiKeyLast4, '5678');
+    assert.equal(JSON.stringify(saved).includes('sk-test-abcd5678'), false);
+
+    // Re-saving without a key keeps the stored secret; __clear__ removes it.
+    const kept = await (await fetch(`${baseUrl}/api/admin/ai-settings`, {
+      method: 'PUT',
+      headers: adminHeaders,
+      body: JSON.stringify({ enabled: true, baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', apiKey: '' }),
+    })).json();
+    assert.equal(kept.ai.hasApiKey, true);
+    const cleared = await (await fetch(`${baseUrl}/api/admin/ai-settings`, {
+      method: 'PUT',
+      headers: adminHeaders,
+      body: JSON.stringify({ enabled: false, baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', apiKey: '__clear__' }),
+    })).json();
+    assert.equal(cleared.ai.hasApiKey, false);
+    assert.equal(cleared.ai.enabled, false);
+
+    // Test connection without a stored key fails loudly (no upstream call).
+    const probe = await (await fetch(`${baseUrl}/api/admin/ai-settings/test`, { method: 'POST', headers: adminHeaders, body: '{}' })).json();
+    assert.equal(probe.ok, false);
+
+    // Both mutations are auditable.
+    const stored = store.getSiteSettings();
+    assert.equal(stored.ai.apiKey, '');
+    const audit = await (await fetch(`${baseUrl}/api/admin/audit?limit=50`, { headers: userHeaders })).json();
+    const aiActions = audit.items.filter((entry) => entry.action && entry.action.startsWith('ai.')).map((entry) => entry.action);
+    assert.ok(aiActions.includes('ai.settings_update'));
+    assert.ok(aiActions.includes('ai.settings_test'));
+  } finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

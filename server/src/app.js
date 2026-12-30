@@ -11,6 +11,18 @@ import { evaluateUserProficiency } from './evaluator.js';
 import { deriveProgress } from './progress_engine.js';
 import { assessSpeakingTranscript } from './speaking_scorer.js';
 import {
+  maskAiSettings,
+  normalizeAiSettingsPatch,
+  readAiSettings,
+  testAiConnection,
+} from './ai_client.js';
+import {
+  getSceneById,
+  listSceneSummaries,
+  SCENE_LEVELS,
+  summarizeSceneProgress,
+} from './scenes.js';
+import {
   assessSpeech,
   checkSpeechRateLimit,
   getSpeechCapabilities,
@@ -680,6 +692,30 @@ export function createApp(initialStore, options = {}) {
           total: filtered.length,
           levels: levelGuide(),
         });
+      }
+
+      // ---------------- Scene-based dialogue training ----------------
+      // Static content registry. Progress replays the pronunciation attempts
+      // recorded through /api/assess/speaking with sentenceId "scene:<id>:<turn>".
+      if (req.method === 'GET' && pathName === '/api/scenes') {
+        const scenes = listSceneSummaries();
+        return sendJson(res, 200, { scenes, levels: SCENE_LEVELS, total: scenes.length });
+      }
+      if (req.method === 'GET' && pathName === '/api/scenes/progress') {
+        const authUser = await authenticate(req, store);
+        if (!authUser) {
+          return sendJson(res, 401, { error: '请先登录后查看场景进度' });
+        }
+        const attempts = await store.getUserAttempts(authUser.id);
+        return sendJson(res, 200, { progress: summarizeSceneProgress(attempts) });
+      }
+      if (req.method === 'GET' && pathName.startsWith('/api/scenes/')) {
+        const sceneId = decodeURIComponent(pathName.slice('/api/scenes/'.length).split('?')[0]);
+        const scene = getSceneById(sceneId);
+        if (!scene) {
+          return sendJson(res, 404, { error: '场景不存在或尚未上线' });
+        }
+        return sendJson(res, 200, { scene });
       }
 
       if (req.method === 'POST' && pathName === '/api/assess/speaking') {
@@ -1517,6 +1553,46 @@ export function createApp(initialStore, options = {}) {
               site: await resolvePublicSiteInfo(store, init),
               policy: await resolveSitePolicy(store),
             });
+          }
+        }
+
+        // ---------------- Admin: AI service settings ----------------
+        // The plaintext API key never leaves the server: GET returns a masked
+        // view, PUT keeps the stored key unless a new one (or __clear__)
+        // arrives, and every mutation lands in the audit trail.
+        if (pathName === '/api/admin/ai-settings') {
+          if (req.method === 'GET') {
+            const masked = maskAiSettings(await readAiSettings(store));
+            return sendJson(res, 200, { ai: masked });
+          }
+          if (req.method === 'PUT') {
+            const body = await readJsonBody(req);
+            const current = await readAiSettings(store);
+            const normalized = normalizeAiSettingsPatch(body, current);
+            if (!normalized.ok) {
+              return sendJson(res, 400, { error: normalized.error });
+            }
+            await store.saveSiteSettings({ ai: normalized.ai });
+            await recordAdminAudit(
+              store,
+              authUser,
+              'ai.settings_update',
+              'ai',
+              'settings',
+              `enabled=${normalized.ai.enabled} baseUrl=${normalized.ai.baseUrl || '-'} model=${normalized.ai.model || '-'} keyChanged=${body?.apiKey ? 'yes' : 'no'}`,
+            );
+            return sendJson(res, 200, { ok: true, ai: maskAiSettings(normalized.ai) });
+          }
+        }
+        if (req.method === 'POST' && pathName === '/api/admin/ai-settings/test') {
+          const ai = await readAiSettings(store);
+          try {
+            const result = await testAiConnection(ai);
+            await recordAdminAudit(store, authUser, 'ai.settings_test', 'ai', 'settings', `ok latency=${result.latencyMs}ms model=${result.model}`);
+            return sendJson(res, 200, { ok: true, ...result });
+          } catch (error) {
+            await recordAdminAudit(store, authUser, 'ai.settings_test', 'ai', 'settings', `failed: ${String(error?.message || error).slice(0, 180)}`);
+            return sendJson(res, 400, { ok: false, error: error?.message || 'AI 连接测试失败' });
           }
         }
 

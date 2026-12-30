@@ -184,10 +184,12 @@ async function loadAdminSiteSection() {
   box.innerHTML = adminStatusHtml('加载站点配置…');
   try {
     // The voice catalogue loads alongside the site document; if it fails the
-    // form still renders with the curated fallback list.
-    const [data, catalogResult] = await Promise.allSettled([
+    // form still renders with the curated fallback list. AI settings load in
+    // the same breath — on failure the card degrades to a reload hint.
+    const [data, catalogResult, aiResult] = await Promise.allSettled([
       api('/api/admin/site', { signal: controller ? controller.signal : undefined }),
       loadAdminVoiceCatalog(controller),
+      api('/api/admin/ai-settings', { signal: controller ? controller.signal : undefined }),
     ]);
     if (data.status === 'rejected') throw data.reason;
     const payload = data.value;
@@ -199,9 +201,13 @@ async function loadAdminSiteSection() {
     st.about = payload.about || st.about || { projects: [], projectsText: '' };
     st.storageType = payload.storageType || 'json';
     st.updatedAt = payload.updatedAt || null;
+    st.ai = aiResult.status === 'fulfilled' ? (aiResult.value.ai || null) : null;
     renderAdminSiteSection();
     if (catalogResult.status === 'rejected') {
       console.warn('[admin] voice catalog unavailable, using fallback list', catalogResult.reason);
+    }
+    if (aiResult.status === 'rejected') {
+      console.warn('[admin] ai settings unavailable', aiResult.reason);
     }
   } catch (err) {
     if (err && err.isAborted) return;
@@ -759,7 +765,91 @@ function renderAdminSiteSection() {
       : {};
   box.innerHTML = adminSiteIdentityPanelHtml(st, site) +
     adminSitePolicyPanelHtml(st, policy, allowRegistration, maintenanceMode, registrationRules) +
+    adminAiSettingsPanelHtml(st.ai) +
     adminDonationPanelHtml(st, st.donation || {}, st.donationQr || {}, st.about || {});
+}
+
+/**
+ * AI service card: one OpenAI-compatible endpoint (DeepSeek / Qwen / Moonshot
+ * / Gemini-compat / self-hosted gateways). The stored API key is only shown
+ * masked; an empty key field keeps the current secret on save.
+ */
+function adminAiSettingsPanelHtml(ai) {
+  if (!ai) {
+    return '<div class="card admin-panel">' +
+      '<h3 class="admin-panel-title">AI 服务设置</h3>' +
+      '<div class="status-msg warn">AI 设置加载失败，请刷新重试。</div>' +
+    '</div>';
+  }
+  const keyPlaceholder = ai.hasApiKey
+    ? '已保存（尾号 ' + ai.apiKeyLast4 + '），留空保持不变'
+    : '尚未配置 API Key';
+  return '<div class="card admin-panel" id="adminAiPanel">' +
+    '<h3 class="admin-panel-title">AI 服务设置</h3>' +
+    '<p class="sub">配置 OpenAI 兼容接口（DeepSeek / 通义千问 / Kimi / Gemini 兼容层 / 本地 Ollama 网关均可）。密钥只保存在服务器端，永不明文回传浏览器；保存与测试都会写入审计日志。</p>' +
+    '<div class="form-row">' +
+      '<label style="display:flex; align-items:center; gap:8px;">' +
+        '<input type="checkbox" id="adminAiEnabled"' + (ai.enabled ? ' checked' : '') + ' /> 启用 AI 服务' +
+      '</label>' +
+    '</div>' +
+    '<div class="form-row">' +
+      '<label>接口 Base URL（OpenAI 兼容，不含 /chat/completions）</label>' +
+      '<input id="adminAiBaseUrl" type="url" placeholder="https://api.deepseek.com/v1" value="' + esc(ai.baseUrl || '') + '" />' +
+    '</div>' +
+    '<div class="row">' +
+      '<div class="form-row" style="flex:1;">' +
+        '<label>模型名称</label>' +
+        '<input id="adminAiModel" type="text" maxlength="120" placeholder="deepseek-chat" value="' + esc(ai.model || '') + '" />' +
+      '</div>' +
+      '<div class="form-row" style="flex:1;">' +
+        '<label>API Key</label>' +
+        '<input id="adminAiApiKey" type="password" autocomplete="new-password" placeholder="' + esc(keyPlaceholder) + '" />' +
+      '</div>' +
+    '</div>' +
+    '<div class="row" style="align-items:center;">' +
+      '<button type="button" class="btn-primary btn-sm" data-admin-action="saveAdminAiSettings">保存 AI 设置</button>' +
+      '<button type="button" class="btn-outline btn-sm" data-admin-action="testAdminAiConnection">测试连接</button>' +
+      '<span class="small muted" id="adminAiTestResult">' +
+        (ai.updatedAt ? '最近保存：' + esc(adminFormatDateTime(ai.updatedAt)) : '尚未配置') +
+      '</span>' +
+    '</div>' +
+  '</div>';
+}
+
+/** Saves the AI service settings (empty key field keeps the stored secret). */
+async function saveAdminAiSettings() {
+  const body = {
+    enabled: $id('adminAiEnabled') ? $id('adminAiEnabled').checked : false,
+    baseUrl: ($id('adminAiBaseUrl') ? $id('adminAiBaseUrl').value : '').trim(),
+    model: ($id('adminAiModel') ? $id('adminAiModel').value : '').trim(),
+    apiKey: ($id('adminAiApiKey') ? $id('adminAiApiKey').value : '').trim(),
+  };
+  try {
+    const data = await api('/api/admin/ai-settings', { method: 'PUT', body });
+    adminState.site.ai = data.ai || adminState.site.ai;
+    const keyInput = $id('adminAiApiKey');
+    if (keyInput) keyInput.value = '';
+    toast('AI 设置已保存', 'ok');
+    renderAdminSiteSection();
+  } catch (err) {
+    toast('保存失败：' + err.message, 'err');
+  }
+}
+
+/** Probes the configured AI endpoint with a one-token echo request. */
+async function testAdminAiConnection() {
+  const resultBox = $id('adminAiTestResult');
+  if (resultBox) resultBox.textContent = '正在测试连接…';
+  try {
+    const data = await api('/api/admin/ai-settings/test', { method: 'POST', body: {}, timeoutMs: 30000 });
+    if (resultBox) {
+      resultBox.textContent = '✅ 连接成功 · ' + data.model + ' · ' + data.latencyMs + 'ms · 回声: ' + (data.sample || '-');
+    }
+    toast('AI 连接正常', 'ok');
+  } catch (err) {
+    if (resultBox) resultBox.textContent = '❌ 连接失败：' + err.message;
+    toast('AI 连接测试失败：' + err.message, 'err');
+  }
 }
 
 /** Saves the "author other projects" list shown on the about page. */

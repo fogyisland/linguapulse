@@ -46,6 +46,8 @@ const ADMIN_AUDIT_LABELS = {
   'user.bulk_delete': '批量删除用户',
   'site.update': '更新站点配置',
   'site.policy_update': '更新站点策略',
+  'ai.settings_update': '更新 AI 服务设置',
+  'ai.settings_test': '测试 AI 连接',
   'announcement.create': '新建公告',
   'announcement.update': '更新公告',
   'announcement.delete': '删除公告',
@@ -552,6 +554,8 @@ function adminDispatchContentAction(action, arg, element) {
   if (action === 'adminContentPage') { adminContentPage(Number(arg) || 0); return true; }
   if (action === 'adminVoiceSelectChanged') { handleAdminVoiceSelectChanged(element); return true; }
   if (action === 'refreshAdminVoiceCatalog') { refreshAdminVoiceCatalogAction(); return true; }
+  if (action === 'saveAdminAiSettings') { saveAdminAiSettings(); return true; }
+  if (action === 'testAdminAiConnection') { testAdminAiConnection(); return true; }
   if (action === 'saveAdminSite') { saveAdminSite(); return true; }
   if (action === 'saveAdminPolicy') { saveAdminPolicy(); return true; }
   if (action === 'saveAdminDonation') { saveAdminDonation(); return true; }

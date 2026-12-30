@@ -4,7 +4,7 @@
    State, utilities, theme, toasts, API layer, curriculum, auth, profile.
    ========================================================================== */
 const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1'];
-const TAB_ORDER = ['overview', 'daily', 'curriculum', 'vocabulary', 'wordlists', 'wordsprint', 'cetsprint', 'stories', 'dictation', 'speaking', 'profile', 'account', 'download', 'donate', 'help', 'about', 'admin'];
+const TAB_ORDER = ['overview', 'daily', 'curriculum', 'vocabulary', 'wordlists', 'wordsprint', 'cetsprint', 'stories', 'scenes', 'dictation', 'speaking', 'profile', 'account', 'download', 'donate', 'help', 'about', 'admin'];
 // The curriculum library reveals lessons progressively: only the first batch
 // renders on entry, and a "继续展开" control unveils further batches so the page
 // never opens as one very long list.
@@ -807,6 +807,8 @@ function switchTab(name, btnEl, options = {}) {
   // Leaving the story workspace stops in-reader narration so audio never leaks
   // into other workspaces.
   if (tab !== 'stories' && typeof stopStorySpeech === 'function') stopStorySpeech();
+  // Leaving the scene trainer releases its microphone and narration as well.
+  if (tab !== 'scenes' && typeof stopScenePlayback === 'function') stopScenePlayback();
   if (tab === 'overview') loadOverview();
   if (tab === 'daily' && typeof loadDailyPractice === 'function') loadDailyPractice();
   if (tab === 'vocabulary' && !$id('vocabList').dataset.loaded) {
@@ -820,6 +822,7 @@ function switchTab(name, btnEl, options = {}) {
     $id('storyGrid').dataset.loaded = '1';
     loadStories();
   }
+  if (tab === 'scenes' && typeof loadScenesSection === 'function') loadScenesSection();
   if (tab === 'account') loadAccount();
   if (tab === 'profile') loadProfilePage();
   if (tab === 'download' && typeof loadDownloadPage === 'function') loadDownloadPage();
