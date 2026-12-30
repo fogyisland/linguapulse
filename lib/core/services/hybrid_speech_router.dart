@@ -11,8 +11,7 @@ import 'edge_speech_engine.dart';
 /// Routes speech assessment between on-device [EdgeSpeechEngine] and
 /// the user-selected [CloudSpeechAdapter] according to [HybridRoutingMode].
 class HybridSpeechRouter {
-  HybridSpeechRouter({required EdgeSpeechEngine edgeEngine})
-      : _edgeEngine = edgeEngine;
+  HybridSpeechRouter({required this._edgeEngine});
 
   final EdgeSpeechEngine _edgeEngine;
 

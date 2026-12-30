@@ -9,8 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// toggle in the header (or the appearance switch in "我的") is used, the
 /// choice is stored under [storageKey] and restored on every launch.
 class ThemeController extends ChangeNotifier {
-  ThemeController({SharedPreferences? preferences})
-      : _preferences = preferences;
+  ThemeController({this._preferences});
 
   static const String storageKey = 'lp_theme_mode';
   static const String lightValue = 'light';
