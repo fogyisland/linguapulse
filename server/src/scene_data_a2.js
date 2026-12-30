@@ -1,6 +1,6 @@
 /**
  * Scene-based English learning content — CEFR A2 (survival basics).
- * Ten hand-curated scenes for the dialogue trainer: the system plays the other
+ * Fifteen hand-curated scenes for the dialogue trainer: the system plays the other
  * role, the learner picks a reply each turn (best/ok/weak) and then reads
  * the model line aloud. All copy is hand-curated; `choices[0]` is always the
  * model answer used for shadowing practice.
@@ -1502,6 +1502,976 @@ export const A2_SCENES = [
     completion: {
       en: 'Invitation sent, details locked, weather covered — weekend plans are officially in motion!',
       zh: '邀请发出、细节敲定、天气提醒到位——周末计划正式启动！',
+    },
+  },
+  {
+    id: 'a2-taxi-ride',
+    level: 'A2',
+    category: '出行',
+    title: 'Taking a Taxi from the Airport',
+    titleZh: '机场打车去酒店',
+    minutes: 6,
+    intro: {
+      en: 'You land in a new city and hail a taxi to your hotel. The driver is friendly and likes to chat.',
+      zh: '你刚到一座新城市，打车去酒店。司机很友好，喜欢聊天。',
+    },
+    roles: {
+      system: { name: 'Driver', nameZh: '出租车司机' },
+      user: { name: 'Passenger', nameZh: '乘客' },
+    },
+    tips: [
+      '上车先说目的地："To the Grand Hotel, please."（请去格兰德酒店。）',
+      '听不清就请司机重复："Sorry, could you say that again?"',
+      '下车前确认车费构成（表显+附加费）再付款。',
+    ],
+    keyPhrases: [
+      { en: 'To the Grand Hotel on River Road, please.', zh: '请去河滨路的格兰德酒店。' },
+      { en: 'How much will it cost, roughly?', zh: '大概多少钱？' },
+      { en: 'Could you stop here, please?', zh: '请在这儿停一下。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Where to, mate?',
+          zh: '去哪儿，朋友？',
+        },
+        choices: [
+          {
+            en: 'To the Grand Hotel on River Road, please — here\'s the address on my phone.',
+            zh: '请去河滨路的格兰德酒店——地址在我手机上。',
+            quality: 'best',
+            feedback: '目的地+路名+手机展示地址，三重保险防走错。',
+          },
+          {
+            en: 'Hotel. Grand Hotel.',
+            zh: '酒店。格兰德酒店。',
+            quality: 'ok',
+            feedback: '说清了酒店但没给路名；同名酒店一条街两家并不稀奇。',
+          },
+          {
+            en: 'Drive. Fast please.',
+            zh: '开车。快点。',
+            quality: 'weak',
+            feedback: '没有目的地的"快"无从谈起；先说地址再谈速度。',
+          },
+        ],
+        speechTip: 'River Road 连读 /ˈrɪ-və-rəʊd/；address 读 /ə-ˈdres/。',
+      },
+      {
+        system: {
+          en: 'No worries, about twenty minutes. Rush hour might slow us down.',
+          zh: '没问题，大约 20 分钟。高峰期可能会慢一点。',
+        },
+        choices: [
+          {
+            en: 'Twenty minutes is fine — how much will it cost, roughly?',
+            zh: '20 分钟没问题——大概要多少钱？',
+            quality: 'best',
+            feedback: '先接受时间再问价格，避免到达时才谈钱的尴尬。',
+          },
+          {
+            en: 'OK. How much?',
+            zh: '好。多少钱？',
+            quality: 'ok',
+            feedback: '问到了价格；加个 roughly 会显得更随和。',
+          },
+          {
+            en: 'Too slow! Faster!',
+            zh: '太慢！开快点！',
+            quality: 'weak',
+            feedback: '催促司机超速既危险又无效；高峰期谁都堵。',
+          },
+        ],
+        speechTip: 'roughly 读 /ˈrʌf-li/；rush hour 连读 /ˈrʌ-ʃaʊə/。',
+      },
+      {
+        system: {
+          en: 'Meter runs about 30, plus two for the airport fee.',
+          zh: '表显大约 30，加 2 镑机场费。',
+        },
+        choices: [
+          {
+            en: 'Sounds fair. Is card OK, or cash only?',
+            zh: '合理。能刷卡吗，还是只收现金？',
+            quality: 'best',
+            feedback: '价格接受+支付方式提前确认，下车零波折。',
+          },
+          {
+            en: 'OK, thirty.',
+            zh: '好，30。',
+            quality: 'ok',
+            feedback: '记下了表显价；机场附加费和支付方式还没确认。',
+          },
+          {
+            en: 'No! Cheaper! Fix your meter!',
+            zh: '不行！便宜点！修修你的表！',
+            quality: 'weak',
+            feedback: '指控司机作弊没有依据； Airport 费是公开规则，先问清再说。',
+          },
+        ],
+        speechTip: 'meter 读 /ˈmiː-tə/；fee 读 /fiː/。',
+      },
+      {
+        system: {
+          en: 'Card\'s fine. First time in the city?',
+          zh: '可以刷卡。第一次来这座城市？',
+        },
+        choices: [
+          {
+            en: 'Yes, first visit — any must-see places you\'d recommend?',
+            zh: '第一次来——有什么必去的地方推荐吗？',
+            quality: 'best',
+            feedback: '接受闲聊并顺势请教，本地司机的攻略比攻略书新鲜多了。',
+          },
+          {
+            en: 'Yes, first time.',
+            zh: '嗯，第一次来。',
+            quality: 'ok',
+            feedback: '回答了但没接住话头；司机的好意聊聊无妨。',
+          },
+          {
+            en: 'None of your business.',
+            zh: '不关你的事。',
+            quality: 'weak',
+            feedback: '冷脸把善意推开；一句"第一次来"就能让车程愉快。',
+          },
+        ],
+        speechTip: 'must-see 读 /ˈmʌst-siː/；recommend 读 /ˌre-kə-ˈmend/。',
+      },
+      {
+        system: {
+          en: 'The old harbour at sunset — trust me. And the noodle shop right next to it!',
+          zh: '日落时的老港口——相信我。旁边那家面馆也很棒！',
+        },
+        choices: [
+          {
+            en: 'The harbour and noodles — I\'ll write those down. Thank you!',
+            zh: '港口和面馆——我记下来。谢谢！',
+            quality: 'best',
+            feedback: '复述推荐+致谢，司机的好意落到实处。',
+          },
+          {
+            en: 'Oh nice. Thank you.',
+            zh: '哦不错。谢谢。',
+            quality: 'ok',
+            feedback: '礼貌合格；把两个推荐复述一遍显得更在意。',
+          },
+          {
+            en: 'I eat my own food. Stop talking.',
+            zh: '我吃自己带的食物。别说了。',
+            quality: 'weak',
+            feedback: '拒绝聊天可以安静点头，不必出言打断；同理心零成本。',
+          },
+        ],
+        speechTip: 'harbour 读 /ˈhɑː-bə/；sunset 读 /ˈsʌn-set/。',
+      },
+      {
+        system: {
+          en: 'Grand Hotel on your right. Thirty-two on the meter.',
+          zh: '格兰德酒店就在你右手边。表显 32。',
+        },
+        choices: [
+          {
+            en: 'Here — thirty-two plus the airport fee, card please. Thank you for the tips!',
+            zh: '给——32 加机场费，刷卡。谢谢你的攻略！',
+            quality: 'best',
+            feedback: '算清总价+刷卡+感谢推荐，一次结清宾主尽欢。',
+          },
+          {
+            en: 'Card. Thanks.',
+            zh: '刷卡。谢谢。',
+            quality: 'ok',
+            feedback: '简洁收尾；把附加费说回来能避免账单疑问。',
+          },
+          {
+            en: 'Why thirty-two? You cheat!',
+            zh: '为什么 32？你作弊！',
+            quality: 'weak',
+            feedback: '上车时已告知"表显+机场费"结构；不问规则先指控只会不欢而散。',
+          },
+        ],
+        speechTip: 'thirty-two 重音在 thirty；tips（攻略）读 /tɪps/。',
+      },
+    ],
+    completion: {
+      en: 'Destination clear, fare decoded, local tips collected — the city welcomed you before the hotel did!',
+      zh: '目的地明确、车费算清、本地攻略到手——酒店还没 check in，城市已经接纳了你！',
+    },
+  },
+  {
+    id: 'a2-library-card',
+    level: 'A2',
+    category: '生活',
+    title: 'Signing Up at the City Library',
+    titleZh: '市图书馆办借书证',
+    minutes: 6,
+    intro: {
+      en: 'You want to borrow English books to keep studying. You walk into the city library for the first time.',
+      zh: '你想借英文书坚持学习，第一次走进市图书馆。',
+    },
+    roles: {
+      system: { name: 'Librarian', nameZh: '图书管理员' },
+      user: { name: 'Visitor', nameZh: '读者' },
+    },
+    tips: [
+      '办证先问要求："What do I need to sign up?"（办证需要什么？）',
+      '借期与续借要问清："How long can I keep them?"',
+      '逾期费用提前知道，安心借书。',
+    ],
+    keyPhrases: [
+      { en: 'I\'d like to sign up for a library card.', zh: '我想办一张借书证。' },
+      { en: 'How many books can I borrow?', zh: '一次能借几本？' },
+      { en: 'How long can I keep them?', zh: '可以借多久？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Good morning! How can I help?',
+          zh: '早上好！有什么能帮您？',
+        },
+        choices: [
+          {
+            en: 'Morning! I\'d like to sign up for a library card, please.',
+            zh: '早上好！我想办一张借书证。',
+            quality: 'best',
+            feedback: '诉求一句话说清，办证流程立刻开始。',
+          },
+          {
+            en: 'Library card? How?',
+            zh: '借书证？怎么办？',
+            quality: 'ok',
+            feedback: '意思到了；"I\'d like to sign up" 是更完整自然的表达。',
+          },
+          {
+            en: 'Give me books.',
+            zh: '给我书。',
+            quality: 'weak',
+            feedback: '没有借书证借不了书；命令式开场也不讨喜。',
+          },
+        ],
+        speechTip: 'sign up 连读 /saɪ-nʌp/；library 读 /ˈlaɪ-brə-ri/（英式常读三音节）。',
+      },
+      {
+        system: {
+          en: 'Sure — proof of address and photo ID, please.',
+          zh: '好的——请提供住址证明和带照片的证件。',
+        },
+        choices: [
+          {
+            en: 'I have my rental contract and passport. Here you are.',
+            zh: '我有租房合同和护照，给您。',
+            quality: 'best',
+            feedback: '两种材料一次备齐递交，办证一次过。',
+          },
+          {
+            en: 'Here... passport. Contract... wait.',
+            zh: '给……护照。合同……等等。',
+            quality: 'ok',
+            feedback: '材料对了但没备齐；出门前把两样放一起更稳。',
+          },
+          {
+            en: 'I have nothing. You trust me?',
+            zh: '我什么都没带。你相信我吗？',
+            quality: 'weak',
+            feedback: '没有证件办不了证；"信任"不能代替流程。',
+          },
+        ],
+        speechTip: 'proof of 连读 /pruːf-əv/；photo ID 连读 /ˈfəʊ-təʊ-aɪ-ˈdiː/。',
+      },
+      {
+        system: {
+          en: 'Perfect. Card\'s ready — you can borrow up to six items for three weeks.',
+          zh: '完美。证办好了——一次最多借 6 件，为期三周。',
+        },
+        choices: [
+          {
+            en: 'Six items for three weeks. Can I renew them online?',
+            zh: '6 件借三周。能在网上续借吗？',
+            quality: 'best',
+            feedback: '复述规则+追问续借渠道，把借阅管理一次搞懂。',
+          },
+          {
+            en: 'Three weeks, OK.',
+            zh: '三周，好的。',
+            quality: 'ok',
+            feedback: '记下了借期；续借方式还不知道，快到期会抓瞎。',
+          },
+          {
+            en: 'Six is not enough! Change the rule!',
+            zh: '6 本不够！改规则！',
+            quality: 'weak',
+            feedback: '馆规不是柜台能改的；先办证借满 6 本再说。',
+          },
+        ],
+        speechTip: 'renew 读 /rɪ-ˈnjuː/；items 读 /ˈaɪ-təmz/。',
+      },
+      {
+        system: {
+          en: 'Yes, renewal is one click on our site — unless someone reserved the book.',
+          zh: '可以，网站上一键续借——除非有人预约了那本书。',
+        },
+        choices: [
+          {
+            en: 'Good to know. Where are the graded readers?',
+            zh: '明白了。分级读物在哪个区？',
+            quality: 'best',
+            feedback: '顺势问到自己真正的目标书架，办证学习两不误。',
+          },
+          {
+            en: 'OK. Where English books?',
+            zh: '好。英文书在哪？',
+            quality: 'ok',
+            feedback: '问到了方向；"graded readers"（分级读物）是更精准的说法。',
+          },
+          {
+            en: 'I only read bestsellers. Where are the celebrities\' books?',
+            zh: '我只读畅销书。名人的书在哪？',
+            quality: 'weak',
+            feedback: '图书馆没有的可以问预约调书，但"只读名人书"学与不学没差别——你是来学英语的呀。',
+          },
+        ],
+        speechTip: 'reserved 读 /rɪ-ˈzɜːvd/；graded readers 连读 /ˈɡreɪ-dɪd-ˈriː-dəz/。',
+      },
+      {
+        system: {
+          en: 'Aisle four, blue shelves, sorted by level.',
+          zh: '第四排过道，蓝色书架，按级别排的。',
+        },
+        choices: [
+          {
+            en: 'Aisle four — thank you. Do you have wifi here?',
+            zh: '第四排，谢谢。这里有 wifi 吗？',
+            quality: 'best',
+            feedback: '确认方位+补问配套服务，一趟图书馆全摸清。',
+          },
+          {
+            en: 'Blue shelves. Thanks.',
+            zh: '蓝色书架。谢谢。',
+            quality: 'ok',
+            feedback: '简洁有礼；wifi 这类问题多问一句不吃亏。',
+          },
+          {
+            en: 'You take me there!',
+            zh: '你带我过去！',
+            quality: 'weak',
+            feedback: '管理员有本职工作；照"第四排蓝色书架"走两步就到。',
+          },
+        ],
+        speechTip: 'aisle 的 s 不发音，读 /aɪl/；sorted by level 连读 /ˈsɔː-tɪd-baɪ-ˈle-vəl/。',
+      },
+      {
+        system: {
+          en: 'Free wifi, password on your card. Happy reading!',
+          zh: '免费 wifi，密码在你卡背面。阅读愉快！',
+        },
+        choices: [
+          {
+            en: 'Wonderful. Thanks a lot — see you soon!',
+            zh: '太好了。多谢——回见！',
+            quality: 'best',
+            feedback: '热情致谢+常来预告，图书馆关系网就此建立。',
+          },
+          {
+            en: 'OK. Bye.',
+            zh: '好。拜。',
+            quality: 'ok',
+            feedback: '简短收尾；"see you soon" 更契合图书馆常客身份。',
+          },
+          {
+            en: 'If wifi is slow, it\'s your problem.',
+            zh: '如果 wifi 慢，就是你们的问题。',
+            quality: 'weak',
+            feedback: '免费的 wifi 还没连就立规矩；先体验再反馈。',
+          },
+        ],
+        speechTip: 'password 读 /ˈpɑːs-wɜːd/；happy reading 连读 /ˈhæ-pi-ˈriː-dɪŋ/。',
+      },
+    ],
+    completion: {
+      en: 'Card in hand, six books possible, renewal one click — your free English classroom just opened!',
+      zh: '借书证到手、6 本额度、一键续借——你的免费英语教室开张了！',
+    },
+  },
+  {
+    id: 'a2-haircut',
+    level: 'A2',
+    category: '服务',
+    title: 'Getting a Haircut',
+    titleZh: '理发店剪头发',
+    minutes: 6,
+    intro: {
+      en: 'Your hair is getting long before an important week. You walk into the barbershop near your flat.',
+      zh: '重要的一周到来前，头发有点长了。你走进家附近的理发店。',
+    },
+    roles: {
+      system: { name: 'Barber', nameZh: '理发师' },
+      user: { name: 'Customer', nameZh: '顾客' },
+    },
+    tips: [
+      '描述发型短而具体："Short on the sides, two on top."',
+      '怕剪太短就提前说："Not too short, please."',
+      '结束前在镜子前确认，小修小改当场解决。',
+    ],
+    keyPhrases: [
+      { en: 'Just a trim, please.', zh: '就稍微修一下。' },
+      { en: 'Short on the sides, a bit longer on top.', zh: '两边剪短，上面留长一点。' },
+      { en: 'Not too short, please.', zh: '请别剪太短。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Welcome! What are we doing today?',
+          zh: '欢迎！今天怎么弄？',
+        },
+        choices: [
+          {
+            en: 'Just a trim, please — maybe two centimetres off the top.',
+            zh: '就修一下——顶上剪掉两厘米左右。',
+            quality: 'best',
+            feedback: '"just a trim"+具体长度，理发师立刻有数。',
+          },
+          {
+            en: 'Cut hair. Short.',
+            zh: '剪头发。短的。',
+            quality: 'ok',
+            feedback: '方向有了但"多短"没说；厘米数是最好的语言。',
+          },
+          {
+            en: 'You decide. Surprise me.',
+            zh: '你决定。给我个惊喜。',
+            quality: 'weak',
+            feedback: '头发长回来要一个月；"惊喜"的代价太大。',
+          },
+        ],
+        speechTip: 'trim 读 /trɪm/；centimetres 读 /ˈsen-tɪ-miː-təz/。',
+      },
+      {
+        system: {
+          en: 'Trim it is. Sides as usual?',
+          zh: '那就修一修。两边照旧？',
+        },
+        choices: [
+          {
+            en: 'Short on the sides, a bit longer on top. Not too short, please.',
+            zh: '两边短、顶上留长一点。请别剪太短。',
+            quality: 'best',
+            feedback: '结构+保底要求（not too short）双保险，剪后不惊吓。',
+          },
+          {
+            en: 'Sides short.',
+            zh: '两边短。',
+            quality: 'ok',
+            feedback: '只说了一半；顶上怎么处理同样重要。',
+          },
+          {
+            en: 'Very very short everywhere. Bald!',
+            zh: '哪里都特别短。光头！',
+            quality: 'weak',
+            feedback: '真要求光头理发师会跟你确认三次；开玩笑会被当真。',
+          },
+        ],
+        speechTip: 'clipper（推剪）读 /ˈklɪ-pə/；fringe（刘海）读 /frɪndʒ/。',
+      },
+      {
+        system: {
+          en: 'Clipper two on the sides, scissors on top — good?',
+          zh: '两边用 2 号推剪，上面用剪刀——可以吗？',
+        },
+        choices: [
+          {
+            en: 'Clipper two sounds good. Can you keep my fringe?',
+            zh: '2 号可以。刘海能保留吗？',
+            quality: 'best',
+            feedback: '确认号数+追问刘海细节，专业顾客与理发师同频。',
+          },
+          {
+            en: 'OK OK.',
+            zh: '好好好。',
+            quality: 'ok',
+            feedback: '照单全收也行；刘海这种细节值得确认一句。',
+          },
+          {
+            en: 'I don\'t know words. You are the expert!',
+            zh: '我不懂这些词。你是专家！',
+            quality: 'weak',
+            feedback: '完全放手的结果常常是"不是我想的"；至少说清长短意愿。',
+          },
+        ],
+        speechTip: 'scissors 读 /ˈsɪ-zəz/；sounds good 连读 /saʊndz-ɡʊd/。',
+      },
+      {
+        system: {
+          en: 'Nice and tidy... any styling?',
+          zh: '干净利落……要做造型吗？',
+        },
+        choices: [
+          {
+            en: 'No wax today — I\'ll style it myself at home.',
+            zh: '今天不打蜡——回家自己造型。',
+            quality: 'best',
+            feedback: '明确拒绝+说明自理，服务流程清楚收尾。',
+          },
+          {
+            en: 'No wax.',
+            zh: '不打蜡。',
+            quality: 'ok',
+            feedback: '简洁正确；补充一句自理更完整。',
+          },
+          {
+            en: 'Everything! Gel, spray, perfume!',
+            zh: '全都来！发胶、喷雾、香水！',
+            quality: 'weak',
+            feedback: '全套造型是加项收费；先把基础剪对再说。',
+          },
+        ],
+        speechTip: 'styling 读 /ˈstaɪ-lɪŋ/；wax 读 /wæks/。',
+      },
+      {
+        system: {
+          en: 'All done — how does it look from the side?',
+          zh: '剪好了——侧面看怎么样？',
+        },
+        choices: [
+          {
+            en: 'Looks clean — a little shorter at the back, please.',
+            zh: '挺利落——后面再稍微剪短一点。',
+            quality: 'best',
+            feedback: '先肯定再提小修，理发师最容易配合的话术顺序。',
+          },
+          {
+            en: 'OK good.',
+            zh: '挺好的。',
+            quality: 'ok',
+            feedback: '满意就确认；有微调要求别憋着，当场说。',
+          },
+          {
+            en: 'Bad! You ruined it!',
+            zh: '糟糕！你毁了它！',
+            quality: 'weak',
+            feedback: '即使真不满意，具体指出问题（"后面太长"）也比全盘否定更能补救。',
+          },
+        ],
+        speechTip: 'from the side 连读 /frəm-ðə-saɪd/；ruined 读 /ˈruː-ɪnd/。',
+      },
+      {
+        system: {
+          en: 'Fixed the back. Fifteen pounds, cash or card?',
+          zh: '后面修好了。15 镑，现金还是刷卡？',
+        },
+        choices: [
+          {
+            en: 'Card please. Keep the change — thank you!',
+            zh: '刷卡。不用找了——谢谢！',
+            quality: 'best',
+            feedback: '支付方式+小费致谢，理发师下次见你更亲切。',
+          },
+          {
+            en: 'Card.',
+            zh: '刷卡。',
+            quality: 'ok',
+            feedback: '干脆；一句谢谢会让服务有个好句号。',
+          },
+          {
+            en: 'Fifteen? Too expensive for ten minutes!',
+            zh: '15 镑？十分钟的工作太贵了！',
+            quality: 'weak',
+            feedback: '价格含的是十年手艺不是十分钟；价目异议应当在剪前谈。',
+          },
+        ],
+        speechTip: 'keep the change 连读 /kiːp-ðə-tʃeɪndʒ/；cash or card 连读 /kæ-ʃɔː-kɑːd/。',
+      },
+    ],
+    completion: {
+      en: 'Trim requested, clipper numbers confirmed, mirror check done — haircut anxiety officially retired.',
+      zh: '修剪讲清、推剪号数确认、镜前检查完成——理发焦虑正式退休。',
+    },
+  },
+  {
+    id: 'a2-gift-shopping',
+    level: 'A2',
+    category: '购物',
+    title: 'Choosing a Birthday Gift',
+    titleZh: '挑选生日礼物',
+    minutes: 6,
+    intro: {
+      en: 'Your host family\'s daughter turns ten this weekend. You are in a gift shop looking for something she will love.',
+      zh: '寄宿家庭的小女儿这周末满十岁，你在礼品店里挑一份她会喜欢的礼物。',
+    },
+    roles: {
+      system: { name: 'Shop Assistant', nameZh: '店员' },
+      user: { name: 'Customer', nameZh: '顾客' },
+    },
+    tips: [
+      '说清对象与场合："It\'s for a ten-year-old girl."',
+      '预算先说清："Around fifteen pounds."',
+      '问可换货："Can she exchange it if she doesn\'t like it?"',
+    ],
+    keyPhrases: [
+      { en: 'I\'m looking for a gift for a ten-year-old girl.', zh: '我想给十岁女孩挑礼物。' },
+      { en: 'Around fifteen pounds.', zh: '大概 15 镑。' },
+      { en: 'Can she exchange it if she doesn\'t like it?', zh: '她不喜欢的话能换吗？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Hello! Anything I can help you find?',
+          zh: '您好！需要帮您找什么吗？',
+        },
+        choices: [
+          {
+            en: 'Hi! I\'m looking for a birthday gift for a ten-year-old girl — something fun but not a toy that breaks in a day.',
+            zh: '你好！我想给十岁女孩挑生日礼物——好玩、但不是一天就玩坏的玩具。',
+            quality: 'best',
+            feedback: '对象+场合+质量要求一次说全，推荐立刻有的放矢。',
+          },
+          {
+            en: 'Gift. Girl. Ten years.',
+            zh: '礼物。女孩。十岁。',
+            quality: 'ok',
+            feedback: '关键词对了但太碎；一句话连起来更高效。',
+          },
+          {
+            en: 'Something cheap. It doesn\'t matter.',
+            zh: '便宜的东西。无所谓。',
+            quality: 'weak',
+            feedback: '"无所谓"的礼物往往真的无人喜欢；说清对象才有好推荐。',
+          },
+        ],
+        speechTip: 'ten-year-old 读 /ˌten-jɪər-ˈəʊld/；breaks in a day 连读 /breɪks-ɪ-nə-ˈdeɪ/。',
+      },
+      {
+        system: {
+          en: 'How sweet! Is there a budget?',
+          zh: '真贴心！预算大概多少？',
+        },
+        choices: [
+          {
+            en: 'Around fifteen pounds, maybe a bit more if it\'s perfect.',
+            zh: '15 镑左右，如果特别合适可以稍多。',
+            quality: 'best',
+            feedback: '预算+弹性区间，店员能在价格带内放心推荐。',
+          },
+          {
+            en: 'Fifteen.',
+            zh: '15 镑。',
+            quality: 'ok',
+            feedback: '数字清楚；加个"左右"能给店员操作空间。',
+          },
+          {
+            en: 'You choose the price. Whatever.',
+            zh: '价格你定。随便。',
+            quality: 'weak',
+            feedback: '预算不设限容易被带到高价区；说清区间是自我保护。',
+          },
+        ],
+        speechTip: 'budget 读 /ˈbʌ-dʒɪt/；maybe a bit more 连读 /ˈmeɪ-bi-ə-bɪt-mɔː/。',
+      },
+      {
+        system: {
+          en: 'These art sets are popular at that age — paints, brushes, a sketchbook.',
+          zh: '这个年龄的孩子很喜欢这类美术套装——颜料、画笔、素描本。',
+        },
+        choices: [
+          {
+            en: 'She loves drawing! Does it include a guide book for beginners?',
+            zh: '她爱画画！套装里有新手教程吗？',
+            quality: 'best',
+            feedback: '接住推荐并追问匹配度细节，选品立刻从"流行"升级为"合适"。',
+          },
+          {
+            en: 'Art set. OK.',
+            zh: '美术套装。行。',
+            quality: 'ok',
+            feedback: '接受了推荐；"她爱画画"这个信息说出来店员能选得更准。',
+          },
+          {
+            en: 'Girl? Art? Girls like dolls!',
+            zh: '女孩？美术？女孩喜欢娃娃！',
+            quality: 'weak',
+            feedback: '刻板印象既不准也无礼；兴趣不分性别，按她本人喜好选。',
+          },
+        ],
+        speechTip: 'sketchbook 读 /ˈsketʃ-bʊk/；beginners 读 /bɪ-ˈɡɪ-nəz/。',
+      },
+      {
+        system: {
+          en: 'Guide book included. We also have this star projector — kids adore it.',
+          zh: '教程包含在内。我们还有这个星空投影灯——孩子们特别喜欢。',
+        },
+        choices: [
+          {
+            en: 'Hmm, both are lovely. Which one would you pick for a quiet child?',
+            zh: '嗯，两个都很好。如果是安静内向的孩子，你会选哪个？',
+            quality: 'best',
+            feedback: '请店员按孩子性格给专业意见，比独自纠结高效得多。',
+          },
+          {
+            en: 'Which is better?',
+            zh: '哪个更好？',
+            quality: 'ok',
+            feedback: '问了但没给参照；加上"安静的孩子"这类特征才有针对性。',
+          },
+          {
+            en: 'Buy both! Money no problem!... wait, fifteen.',
+            zh: '都买！钱不是问题！……等等，只有 15 镑。',
+            quality: 'weak',
+            feedback: '冲动报价再尴尬缩回；预算说到做到更体面。',
+          },
+        ],
+        speechTip: 'projector 读 /prə-ˈdʒek-tə/；adore 读 /ə-ˈdɔː/。',
+      },
+      {
+        system: {
+          en: 'For a quiet child, the projector — cosy evenings, no mess.',
+          zh: '安静的孩子选投影灯——温馨的夜晚，还不留收拾残局。',
+        },
+        choices: [
+          {
+            en: 'Perfect, the projector then. Can she exchange it if she doesn\'t like it?',
+            zh: '好，就投影灯。她不喜欢的话能换吗？',
+            quality: 'best',
+            feedback: '采纳建议+确认退换政策，送礼的最后一道保险。',
+          },
+          {
+            en: 'Projector. Exchange possible?',
+            zh: '投影灯。能换吗？',
+            quality: 'ok',
+            feedback: '两个要点都到了；完整句式更自然。',
+          },
+          {
+            en: 'You promise she likes it?',
+            zh: '你保证她会喜欢？',
+            quality: 'weak',
+            feedback: '店员无法保证孩子的喜好；退换政策才是可靠保障。',
+          },
+        ],
+        speechTip: 'cosy 读 /ˈkəʊ-zi/；exchange 读 /ɪks-ˈtʃeɪndʒ/。',
+      },
+      {
+        system: {
+          en: 'Thirty days with the receipt. Shall I wrap it?',
+          zh: '凭小票 30 天内可换。要包装吗？',
+        },
+        choices: [
+          {
+            en: 'Please — with the blue paper. Thank you for your help!',
+            zh: '要——用蓝色的纸。谢谢你的帮忙！',
+            quality: 'best',
+            feedback: '确认政策+具体要求+致谢，购物体验完美闭环。',
+          },
+          {
+            en: 'Yes, wrap.',
+            zh: '要包装。',
+            quality: 'ok',
+            feedback: '简洁；补一句致谢和颜色偏好更周到。',
+          },
+          {
+            en: 'No wrap. No receipt. No time.',
+            zh: '不包装。不要小票。没时间。',
+            quality: 'weak',
+            feedback: '丢了小票就丢了退换权；三个"不"里最亏的是第二个。',
+          },
+        ],
+        speechTip: 'receipt 的 p 不发音，读 /rɪˈsiːt/；wrap 的 w 不发音，读 /ræp/。',
+      },
+    ],
+    completion: {
+      en: 'Budget set, taste matched, policy confirmed, gift wrapped — you are officially the cool guest.',
+      zh: '预算明确、按性格选品、政策确认、包装完毕——你正式成为"很会送礼"的那位客人。',
+    },
+  },
+  {
+    id: 'a2-farmers-market',
+    level: 'A2',
+    category: '餐饮',
+    title: 'Saturday Morning at the Farmers Market',
+    titleZh: '周六集市买水果',
+    minutes: 6,
+    intro: {
+      en: 'Saturday morning at the farmers market. You want fresh fruit for the week — and a bit of friendly market talk.',
+      zh: '周六清晨的农夫集市。你想买一周的新鲜水果——顺便练练地道的集市英语。',
+    },
+    roles: {
+      system: { name: 'Vendor', nameZh: '摊主' },
+      user: { name: 'Shopper', nameZh: '顾客' },
+    },
+    tips: [
+      '问价："How much for the peaches?"（桃子怎么卖？）',
+      '试吃："Could I try one?"（能尝一个吗？）',
+      '量大可问优惠："Any discount for two boxes?"',
+    ],
+    keyPhrases: [
+      { en: 'How much are the peaches?', zh: '桃子怎么卖？' },
+      { en: 'Could I try one?', zh: '能尝一个吗？' },
+      { en: 'Any discount if I take two boxes?', zh: '买两盒有优惠吗？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Morning! Sweetest peaches of the season — come and try!',
+          zh: '早上好！本季最甜的桃子——来尝尝！',
+        },
+        choices: [
+          {
+            en: 'Morning! How much are the peaches?',
+            zh: '早上好！桃子怎么卖？',
+            quality: 'best',
+            feedback: '热情回应+直接问价，摊主最爱这种爽快顾客。',
+          },
+          {
+            en: 'Peach. How much?',
+            zh: '桃。多少钱？',
+            quality: 'ok',
+            feedback: '问价到位；复数 peaches 说全更自然。',
+          },
+          {
+            en: 'Free sample! Give! Give!',
+            zh: '免费试吃！给！给！',
+            quality: 'weak',
+            feedback: '试吃要请求不要命令；摊主递上来的是好意不是义务。',
+          },
+        ],
+        speechTip: 'peaches 读 /ˈpiː-tʃɪz/；sweetest 读 /ˈwiː-tɪst/（/sw/ 连读弱化）。',
+      },
+      {
+        system: {
+          en: 'Five a box, or three for the small basket.',
+          zh: '一盒 5 镑，小篮 3 镑。',
+        },
+        choices: [
+          {
+            en: 'Could I try one first? I don\'t want them too soft.',
+            zh: '能先尝一个吗？我不想要太软的。',
+            quality: 'best',
+            feedback: '礼貌请求试吃+说明挑选标准，买得放心。',
+          },
+          {
+            en: 'Can try?',
+            zh: '能尝吗？',
+            quality: 'ok',
+            feedback: '请求成立；补一句挑选标准摊主会帮你挑。',
+          },
+          {
+            en: 'Five? Robbery! Next shop!',
+            zh: '5 镑？抢钱！去下一家！',
+            quality: 'weak',
+            feedback: '农夫市集定价含人工与品质；嫌贵可以微笑离开，不必指控。',
+          },
+        ],
+        speechTip: 'soft 读 /sɒft/；robbery 读 /ˈrɒ-bə-ri/。',
+      },
+      {
+        system: {
+          en: 'Go ahead — that\'s what they\'re for. Ripe but firm.',
+          zh: '来——就是给人尝的。熟了但还硬实。',
+        },
+        choices: [
+          {
+            en: 'Mm, sweet and firm. I\'ll take a box — and those plums, how much?',
+            zh: '嗯，又甜又脆。来一盒——那些李子怎么卖？',
+            quality: 'best',
+            feedback: '反馈口感+成交+连带提问，集市英语一气呵成。',
+          },
+          {
+            en: 'Sweet. One box.',
+            zh: '甜。来一盒。',
+            quality: 'ok',
+            feedback: '成交干脆；表达"为什么买"（又甜又脆）摊主听着更有成就感。',
+          },
+          {
+            en: 'Only try. No buy. Bye.',
+            zh: '只尝。不买。拜。',
+            quality: 'weak',
+            feedback: '尝了不买也不失礼，但连招呼都不打地走开很尴尬；"我再逛逛，可能回来"是礼貌退场。',
+          },
+        ],
+        speechTip: 'ripe 读 /raɪp/；plums 读 /plʌmz/。',
+      },
+      {
+        system: {
+          en: 'Plums are four a box. Take peaches and plums — seven for both.',
+          zh: '李子一盒 4 镑。桃子加李子——两样 7 镑。',
+        },
+        choices: [
+          {
+            en: 'Seven for both — deal! Any discount if I come back every Saturday?',
+            zh: '两样 7 镑——成交！每周六都来的话有优惠吗？',
+            quality: 'best',
+            feedback: '当场成交+探问回头客优惠，从一次性买家升级为熟客。',
+          },
+          {
+            en: 'Seven. OK.',
+            zh: '7 镑。行。',
+            quality: 'ok',
+            feedback: '成交利落；问问常客优惠不吃亏。',
+          },
+          {
+            en: 'Lower! Or I shout!',
+            zh: '便宜点！不然我喊了！',
+            quality: 'weak',
+            feedback: '威胁式砍价在集市同样难看；"常客优惠"是更聪明的杠杆。',
+          },
+        ],
+        speechTip: 'deal 读 /diːl/；discount 读 /ˈdɪs-kaʊnt/。',
+      },
+      {
+        system: {
+          en: 'For a weekly regular — you get the loyalty card, every sixth box free.',
+          zh: '给常客的——这是会员卡，每买六盒送一盒。',
+        },
+        choices: [
+          {
+            en: 'A card that gives free fruit? You\'ve earned a loyal customer.',
+            zh: '能送水果的卡？你这常客我当定了。',
+            quality: 'best',
+            feedback: '幽默接梗+承诺回头，摊主从此记住你。',
+          },
+          {
+            en: 'Good idea. Card.',
+            zh: '好主意。卡。',
+            quality: 'ok',
+            feedback: '接受了会员卡；一句玩笑话能让市集人情味更浓。',
+          },
+          {
+            en: 'Card? More plastic. I hate cards.',
+            zh: '卡？又是塑料卡。我讨厌卡。',
+            quality: 'weak',
+            feedback: '白送的优惠拒绝掉很可惜；不喜欢可以只收卡不打卡。',
+          },
+        ],
+        speechTip: 'loyalty card 连读 /ˈlɔɪ-əl-ti-kɑːd/；earned 读 /ɜːnd/。',
+      },
+      {
+        system: {
+          en: 'See you Saturday, then! Keep the card in your wallet.',
+          zh: '那就周六见！卡收在钱包里。',
+        },
+        choices: [
+          {
+            en: 'See you Saturday — thanks, and have a good market!',
+            zh: '周六见——谢谢，祝今天生意兴隆！',
+            quality: 'best',
+            feedback: '确认再会+祝生意兴隆，集市英语最地道的一句收尾。',
+          },
+          {
+            en: 'OK. Bye.',
+            zh: '好。拜。',
+            quality: 'ok',
+            feedback: '简短合格；"周六见"说回来更显熟络。',
+          },
+          {
+            en: 'If peaches are bad next time, I return all!',
+            zh: '下次桃子不好，我全退！',
+            quality: 'weak',
+            feedback: '还没买就预告退货；好水果配好态度，先尝后买没这烦恼。',
+          },
+        ],
+        speechTip: 'wallet 读 /ˈwɒ-lɪt/；have a good market 读 /həv-ə-ɡʊd-ˈmɑː-kɪt/。',
+      },
+    ],
+    completion: {
+      en: 'Prices asked, peaches tasted, loyalty earned — market English is the sweetest kind.',
+      zh: '价格问明、桃子尝过、熟客身份到手——集市英语是最甜的一种。',
     },
   },
 ];

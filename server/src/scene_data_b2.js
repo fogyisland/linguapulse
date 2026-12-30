@@ -1,6 +1,6 @@
 /**
  * Scene-based English learning content — CEFR B2 (work & study).
- * Ten scenes with register control (formal vs semi-formal), hedging and
+ * Fifteen scenes with register control (formal vs semi-formal), hedging and
  * negotiation language, plus longer system turns.
  */
 
@@ -1500,6 +1500,976 @@ export const B2_SCENES = [
     completion: {
       en: 'Status in two minutes, risk quantified, option costed, decision won — steering meetings fear you now.',
       zh: '两分钟讲清、风险量化、方案带价、决策拿到——指导委员会开始怕你了。',
+    },
+  },
+  {
+    id: 'b2-supplier-negotiation',
+    level: 'B2',
+    category: '职场',
+    title: 'Annual Contract Renewal Negotiation',
+    titleZh: '供应商年度合同续签谈判',
+    minutes: 8,
+    intro: {
+      en: 'Annual renewal season: the supplier\'s account manager wants 8% up. You are the procurement lead with a renewal strategy.',
+      zh: '年度续约季：供应商客户经理提出涨价 8%。你是手握续约策略的采购负责人。',
+    },
+    roles: {
+      system: { name: 'Supplier Rep', nameZh: '供应商代表' },
+      user: { name: 'Procurement Lead', nameZh: '采购负责人' },
+    },
+    tips: [
+      '涨价先拆构成：\"Walk me through the cost breakdown behind the 8%.\"',
+      '用结构换价格：更长合同期+更大用量 = 价格冻结。',
+      '口头共识必须落到附件：SLA、评审节奏、调价公式。',
+    ],
+    keyPhrases: [
+      { en: 'Before we discuss the number, walk me through the cost breakdown.', zh: '讨论数字之前，先给我讲讲成本构成。' },
+      { en: 'A three-year term with a 20% volume increase, in exchange for a price freeze.', zh: '三年合同期加 20% 用量增长，换取价格冻结。' },
+      { en: 'I need the delivery SLA and the review cadence in the annex.', zh: '我需要把交货 SLA 和评审节奏写进附件。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Thanks for making time. Let me be upfront: with logistics and materials costs up, we\'re proposing an 8% increase from April.',
+          zh: '感谢抽时间。我直说：物流和原材料成本上涨，我们提议四月起涨价 8%。',
+        },
+        choices: [
+          {
+            en: 'I hear the pressure — before we discuss the number, could you walk me through the cost breakdown behind the 8%?',
+            zh: '压力我理解——在讨论数字之前，能先讲讲这 8% 背后的成本构成吗？',
+            quality: 'best',
+            feedback: '不拒绝对手命题，先要证据；拆解构成是所有谈判的第一块多米诺。',
+          },
+          {
+            en: 'Eight percent is a lot. Why so high?',
+            zh: '8% 太多了。为什么这么高？',
+            quality: 'ok',
+            feedback: '方向对但只是质疑；\"拆开看\"才能找到谈判的支点。',
+          },
+          {
+            en: 'If you raise it, we switch suppliers. Simple as that.',
+            zh: '你们敢涨，我们就换供应商。就这么简单。',
+            quality: 'weak',
+            feedback: '开局就掀桌等于放弃谈判筹码；更换供应商本身也有切换成本。',
+          },
+        ],
+        speechTip: 'upfront 读 /ʌp-ˈfrʌnt/；breakdown 读 /ˈbreɪk-daʊn/。',
+      },
+      {
+        system: {
+          en: 'Fair ask. Five points is raw materials, two is freight, one is the new packaging spec you requested.',
+          zh: '要求合理。5 个点是原材料，2 个点是运费，1 个点是你们要求的新包装规格。',
+        },
+        choices: [
+          {
+            en: 'The packaging spec was our ask — we\'ll absorb that point. Freight we can tackle together with consolidated shipping. Materials is the only real conversation.',
+            zh: '包装规格是我们提的需求——那 1 个点我们消化。运费可以用拼装运输一起压。材料才是唯一真正要谈的。',
+            quality: 'best',
+            feedback: '逐项认领+给出解法，把 8% 的命题拆成了可以逐个击破的子问题。',
+          },
+          {
+            en: 'OK, that explains it. So the 8% stands?',
+            zh: '好吧，说得通了。所以 8% 就这么定了？',
+            quality: 'ok',
+            feedback: '解释被听懂了但没被利用；构成拆解的目的是找还价空间。',
+          },
+          {
+            en: 'All suppliers inflate these breakdowns. Numbers first, stories later.',
+            zh: '所有供应商都会夸大这些构成。先给数字，别讲故事。',
+            quality: 'weak',
+            feedback: '对方已经给了数字，你还在重复开场白；不信任就不该坐到这张桌子前。',
+          },
+        ],
+        speechTip: 'consolidated 读 /kən-ˈsɒ-lɪ-deɪ-tɪd/；absorb 读 /əb-ˈzɔːb/。',
+      },
+      {
+        system: {
+          en: 'So your counter is on materials — go ahead.',
+          zh: '所以你的还价集中在材料——请讲。',
+        },
+        choices: [
+          {
+            en: 'Here\'s our structure: three-year term, volume up 20% from Q3 — in exchange, price freeze in year one, capped at 3% after.',
+            zh: '我们的结构是：三年合同期，三季度起用量增长 20%——作为交换，第一年价格冻结，之后涨幅封顶 3%。',
+            quality: 'best',
+            feedback: '给对方确定性（长约+增量）换取己方确定性（冻结+封顶），结构化还价的范本。',
+          },
+          {
+            en: 'Could you do better than 8%? Any discount possible?',
+            zh: '能比 8% 好一点吗？有折扣空间吗？',
+            quality: 'ok',
+            feedback: '讨价还价没错但没有结构；对方只能象征性让 1 个点。',
+          },
+          {
+            en: 'Fine, 8% it is. Let\'s move on to delivery dates.',
+            zh: '行吧，就 8%。我们谈交货日期吧。',
+            quality: 'weak',
+            feedback: '第一轮就让步透支了全部筹码；后面每一轮你都只能看着对方脸色。',
+          },
+        ],
+        speechTip: 'counter 读 /ˈkaʊn-tə/；capped at 连读 /kæpt-æt/。',
+      },
+      {
+        system: {
+          en: 'That structure needs my director\'s sign-off. What I can offer today is 5%.',
+          zh: '这个结构需要我们总监批准。今天我能给到的是 5%。',
+        },
+        choices: [
+          {
+            en: 'Five percent on a one-year extension isn\'t the trade we discussed. What if we improve your cash flow — 14-day payment terms for a further two points?',
+            zh: '只延一年合同换 5% 不是我们谈的那笔交易。换个思路：我们把付款周期缩到 14 天，换你再让 2 个点？',
+            quality: 'best',
+            feedback: '识别对方真正在乎的东西（现金流）并把它变成货币，谈判升维。',
+          },
+          {
+            en: 'Let\'s meet in the middle at five, then.',
+            zh: '那就折中取五吧。',
+            quality: 'ok',
+            feedback: '接受了 5% 却丢掉了三年长约的结构价值；折扣没有换来任何承诺。',
+          },
+          {
+            en: 'Your director needs to learn respect! Get them on the phone now!',
+            zh: '你们总监得学学什么叫尊重！现在就给我打电话！',
+            quality: 'weak',
+            feedback: '越级施压只会让对方更强硬；谈判对手说\"需要审批\"时，检验的是你的结构是否有吸引力。',
+          },
+        ],
+        speechTip: 'sign-off 读 /ˈsaɪn-ɒf/；cash flow 连读 /kæʃ-fləʊ/。',
+      },
+      {
+        system: {
+          en: '14-day terms are attractive... I can take 4% with the volume commitment and quarterly reviews.',
+          zh: '14 天账期很有吸引力……接受用量承诺加季度评审的话，我可以批 4%。',
+        },
+        choices: [
+          {
+            en: 'Four percent works if it\'s in writing: volume commitment, quarterly cost review, and the delivery SLA we discussed — all in the annex.',
+            zh: '4% 可以，前提是落在纸面上：用量承诺、季度成本评审、还有我们谈过的交货 SLA——全部写进附件。',
+            quality: 'best',
+            feedback: '接受前把所有口头共识钉进附件，谈判成果才真正属于你。',
+          },
+          {
+            en: 'OK, 4%. Send me the contract sometime.',
+            zh: '好，4%。合同有空发我。',
+            quality: 'ok',
+            feedback: '成交了但口头协议会蒸发；\"sometime\" 是合同管理的大敌。',
+          },
+          {
+            en: 'Shake on it — no paper needed between friends.',
+            zh: '握个手吧——朋友之间不需要白纸黑字。',
+            quality: 'weak',
+            feedback: '供应商的人事变动会带走一切\"友情\"；商业协议只认文本。',
+          },
+        ],
+        speechTip: 'annex（附件）读 /ˈæ-neks/；cadence 读 /ˈkeɪ-dəns/。',
+      },
+      {
+        system: {
+          en: 'Draft by Friday, legal the week after. Good session — firm but fair.',
+          zh: '周五出草案，下周法务过。谈得不错——强硬但公道。',
+        },
+        choices: [
+          {
+            en: 'Agreed. I\'ll send the consolidated shipping data tomorrow so legal has the full picture. Same time next quarter for the first review?',
+            zh: '成交。明天我把拼装运输的数据发过去，让法务看到全貌。首次评审就定下季度同一时间？',
+            quality: 'best',
+            feedback: '主动供给法务所需材料+锁定首次评审时间，执行节奏在谈笑间定死。',
+          },
+          {
+            en: 'Thanks. See you next quarter.',
+            zh: '谢谢。下季度见。',
+            quality: 'ok',
+            feedback: '礼貌收尾；评审的具体时间和数据安排没定，执行会松。',
+          },
+          {
+            en: 'Next time I\'ll squeeze harder — don\'t get comfortable.',
+            zh: '下次我会压得更狠——别太舒服了。',
+            quality: 'weak',
+            feedback: '把对手变成假想敌，下一轮谈判对方一定带着更硬的报价来。',
+          },
+        ],
+        speechTip: 'draft 读 /drɑːft/；squeeze 读 /skwiːz/。',
+      },
+    ],
+    completion: {
+      en: 'Breakdown dissected, structure traded for price, SLA pinned on paper — a renewal both sides can defend internally.',
+      zh: '成本拆解、结构换价、SLA 落纸——一份双方都能对内交代的续约。',
+    },
+  },
+  {
+    id: 'b2-grad-school-interview',
+    level: 'B2',
+    category: '学术',
+    title: 'Graduate Admission Interview',
+    titleZh: '研究生录取面试',
+    minutes: 8,
+    intro: {
+      en: 'Final-round interview for the computational linguistics MSc. The professor on the panel skips your CV and starts with questions.',
+      zh: '计算语言学硕士的终面。面试教授跳过你的简历，直接开问。',
+    },
+    roles: {
+      system: { name: 'Professor Hale', nameZh: 'Hale 教授' },
+      user: { name: 'Applicant', nameZh: '申请者' },
+    },
+    tips: [
+      '研究兴趣要落到具体问题：\"Why does X happen under Y conditions?\"',
+      '匹配度是关键：引用对方实验室的具体成果说明\"为什么是这里\"。',
+      '被挑战时先承认再给方法，防御姿态是面试大忌。',
+    ],
+    keyPhrases: [
+      { en: 'My research question is X — specifically why it happens under Y.', zh: '我的研究问题是 X——具体来说，为什么它在 Y 条件下发生。' },
+      { en: 'Your 2024 paper changed how I think about this problem.', zh: '您 2024 年的论文改变了我对这个问题的思考。' },
+      { en: 'Fair point — my plan to address it is...', zh: '说得对——我的应对方案是……' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Let\'s skip the CV — tell me the research question you actually lose sleep over.',
+          zh: '简历就不看了——说一个让你真正睡不着觉的研究问题。',
+        },
+        choices: [
+          {
+            en: 'Why do small-language models drift on low-resource dialects — is it tokenizer coverage or training-data frequency? I suspect we can separate the two with controlled corpora.',
+            zh: '为什么小语种模型在低资源方言上会漂移——是分词器覆盖率还是训练数据频率的问题？我怀疑用受控语料可以把两者分离开。',
+            quality: 'best',
+            feedback: '问题具体+变量明确+方法可执行，一分钟立住研究人设。',
+          },
+          {
+            en: 'I\'m interested in low-resource languages generally.',
+            zh: '我对低资源语言领域普遍感兴趣。',
+            quality: 'ok',
+            feedback: '领域没错但停留在领域；\"问题\"与\"领域\"的差别就是录取与备选的差别。',
+          },
+          {
+            en: 'Everything in NLP fascinates me. It\'s all so exciting.',
+            zh: 'NLP 里的一切都让我着迷。全都太令人兴奋了。',
+            quality: 'weak',
+            feedback: '什么都着迷等于什么都不着迷；教授想找的是聚焦的脑子。',
+          },
+        ],
+        speechTip: 'tokenizer 读 /ˈtəʊ-kə-naɪ-zə/；corpora 读 /ˈkɔː-pərə/。',
+      },
+      {
+        system: {
+          en: 'Ambitious. Why this lab specifically?',
+          zh: '有野心。为什么偏偏是我们实验室？',
+        },
+        choices: [
+          {
+            en: 'Your 2024 paper on frequency-scaled evaluation changed how I think about benchmarks — and the lab\'s corpus infrastructure is exactly what my controlled-study design needs.',
+            zh: '您 2024 年那篇频率缩放评估的论文改变了我对基准测试的理解——而且实验室的语料基础设施正是我的受控研究设计所需要的。',
+            quality: 'best',
+            feedback: '引用具体论文+落到设施匹配，\"为什么是这里\"答得无可挑剔。',
+          },
+          {
+            en: 'Your program is highly ranked, and the city is lovely.',
+            zh: '你们项目排名很高，城市也很漂亮。',
+            quality: 'ok',
+            feedback: '真话但谁都能说；没有一条理由是只属于这个实验室的。',
+          },
+          {
+            en: 'I applied to eight programs; you replied first.',
+            zh: '我申请了八个项目，你们回复最快。',
+            quality: 'weak',
+            feedback: '诚实过头等于没有动机；面试要的不是日程效率，是学术吸引。',
+          },
+        ],
+        speechTip: 'benchmarks 读 /ˈbentʃ-mɑːks/；infrastructure 读 /ˈɪn-frə-strʌk-tʃə/。',
+      },
+      {
+        system: {
+          en: 'Your proposal tests on forty speakers per dialect. Reviewers will ask about statistical power. Defend it.',
+          zh: '你的提案每个方言只测 40 个发音人。审稿人会质疑统计效力。为它辩护。',
+        },
+        choices: [
+          {
+            en: 'Fair hit. Forty is thin for generalization — I\'d run a pilot, publish the power analysis, and extend with community-sourced recordings flagged as validation-only.',
+            zh: '说得对。40 人对泛化来说太薄——我会先跑试点、发表效力分析，再用社区采集的录音扩展，并明确标注为仅验证用途。',
+            quality: 'best',
+            feedback: '承认+补救三步走，样本质疑被转化为严谨性的证明。',
+          },
+          {
+            en: 'I could collect more speakers, I suppose.',
+            zh: '我大概可以多采集一些发音人。',
+            quality: 'ok',
+            feedback: '补救意识有了但没方案；\"更多\"是多少、怎么算效力，才是教授想听的。',
+          },
+          {
+            en: 'Forty is plenty. Quality over quantity.',
+            zh: '40 个足够了。质量比数量重要。',
+            quality: 'weak',
+            feedback: '嘴硬对抗统计常识，等于当场演示自己经不起审稿。',
+          },
+        ],
+        speechTip: 'statistical power 读 /stə-ˈtɪs-tɪ-kəl-ˈpaʊə/；generalization 读 /ˌde-nə-rə-laɪ-ˈzeɪ-ʃən/。',
+      },
+      {
+        system: {
+          en: 'Funding — are you expecting the TA stipend, and could you cover intro statistics?',
+          zh: '资助方面——你预期拿助教津贴吧？你能教统计导论吗？',
+        },
+        choices: [
+          {
+            en: 'Yes to the stipend as the base plan; I\'ve tutored stats for two years and would genuinely enjoy the intro course. My living costs are covered beyond that.',
+            zh: '津贴作为基本盘，是的；我教过两年统计辅导，真心喜欢导论课。除此之外的生活开支我已有安排。',
+            quality: 'best',
+            feedback: '资助计划清楚+胜任课程有据+经济自立有安排，成熟申请者的标准答案。',
+          },
+          {
+            en: 'Whatever funding is available.',
+            zh: '有什么资助就接受什么。',
+            quality: 'ok',
+            feedback: '灵活但没有规划；教授想知道你能否安稳度过两年。',
+          },
+          {
+            en: 'Money doesn\'t matter to me. Knowledge is the real salary.',
+            zh: '钱对我无所谓。知识才是真正的薪水。',
+            quality: 'weak',
+            feedback: '清高救不了房租；回避资助问题只会让教授担心你的可持续性。',
+          },
+        ],
+        speechTip: 'stipend 读 /ˈstaɪ-pend/；intro statistics 读 /ˈɪn-trəʊ-stə-ˈtɪs-tɪks/。',
+      },
+      {
+        system: {
+          en: 'Your questions? Make them count.',
+          zh: '你有什么问题？让它们值钱。',
+        },
+        choices: [
+          {
+            en: 'Two: how do you prefer students to surface problems — weekly one-on-ones or issues in a shared doc? And what\'s the lab\'s norm on first-authorship order?',
+            zh: '两个：您更希望学生怎么暴露问题——每周一对一，还是共享文档里的 issue？另外实验室对一作排序的惯例是什么？',
+            quality: 'best',
+            feedback: '问工作方式+问署名规则，既专业又直指研究生涯的核心关切。',
+          },
+          {
+            en: 'No questions, I\'m flexible.',
+            zh: '没有问题，我很灵活。',
+            quality: 'ok',
+            feedback: '\"没意见\"在面试里是减分项；提问恰恰是展示思考深度的免费机会。',
+          },
+          {
+            en: 'How many weeks of holiday do students get?',
+            zh: '学生每年有几周假期？',
+            quality: 'weak',
+            feedback: '假期不是不能问，但作为唯一的问题出现，动机立刻被重新解读。',
+          },
+        ],
+        speechTip: 'first-authorship 读 /fɜːst-ˈɔː-θə-ʃɪp/；norm 读 /nɔːm/。',
+      },
+      {
+        system: {
+          en: 'Good answers. You\'ll hear by March 15.',
+          zh: '回答得不错。3 月 15 日前出结果。',
+        },
+        choices: [
+          {
+            en: 'Thank you — if anything in my proposal needs sharpening before then, I\'m happy to send a revised version. Looking forward to it.',
+            zh: '谢谢——如果在那之前我的提案有需要打磨的地方，我乐意发修订版。期待结果。',
+            quality: 'best',
+            feedback: '主动提出可修订+得体收尾，把面试延伸成持续展示。',
+          },
+          {
+            en: 'Thank you, professor.',
+            zh: '谢谢教授。',
+            quality: 'ok',
+            feedback: '礼貌合格；补一句\"提案可修订\"能再加深一层印象。',
+          },
+          {
+            en: 'Please remember me! I\'ll email every week until then!',
+            zh: '请记住我！在那之前我每周都会发邮件！',
+            quality: 'weak',
+            feedback: '热情用错了地方；频繁催促只会把\"备选\"变成\"拒绝\"。',
+          },
+        ],
+        speechTip: 'revised version 读 /rɪ-ˈvaɪzd-ˈvɜː-ʃən/；proposal 读 /prə-ˈpəʊ-zəl/。',
+      },
+    ],
+    completion: {
+      en: 'Question sharp, fit proven, weakness defended with method, funding asked like an adult — that\'s an admit-shaped interview.',
+      zh: '问题锐利、匹配度证明、短板有方法兜底、资助问题像个成年人——这就是录取形状的面试。',
+    },
+  },
+  {
+    id: 'b2-product-demo',
+    level: 'B2',
+    category: '职场',
+    title: 'Live Product Demo to a Client',
+    titleZh: '客户现场产品演示',
+    minutes: 8,
+    intro: {
+      en: 'You are the sales engineer demoing your analytics platform. The client has seen four demos this month and is not easily impressed.',
+      zh: '你是售前工程师，要演示数据分析平台。客户这个月已经看了四场演示，不容易被打动。',
+    },
+    roles: {
+      system: { name: 'Client Lead', nameZh: '客户方负责人' },
+      user: { name: 'Sales Engineer', nameZh: '售前工程师' },
+    },
+    tips: [
+      '演示结构先行：场景→验证→答疑，别按功能清单念。',
+      '现场出错是常态：稳住叙事，给跟进承诺，别慌。',
+      '客户质疑能力边界时，给数字+给试点，不给\"无限\"。',
+    ],
+    keyPhrases: [
+      { en: 'Rather than features, let\'s walk through three moments from your actual week.', zh: '与其讲功能，不如走一遍你们真实工作里的三个场景。' },
+      { en: 'Tested to two hundred thousand rows on reference hardware — but let\'s validate with your data volume.', zh: '参考硬件上实测 20 万行——但要用你们的真实数据量验证。' },
+      { en: 'A two-week pilot with three success metrics agreed in writing.', zh: '两周试点，三个成功指标书面约定。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'We\'ve seen four demos this month. Two minutes on why yours isn\'t another spreadsheet with a logo.',
+          zh: '这个月我们看了四场演示。给我两分钟，说说为什么你不是又一个\"带 Logo 的电子表格\"。',
+        },
+        choices: [
+          {
+            en: 'Rather than features, let\'s walk through three moments from your actual week: month-end consolidation, the audit trail your auditors keep asking for, and forecast approval on mobile. The demo runs on your sample file — questions at the end.',
+            zh: '与其讲功能，不如走一遍你们真实工作里的三个场景：月底并表、审计师总在要的审计轨迹、手机上的预测审批。演示用你们的样例文件跑——最后统一答疑。',
+            quality: 'best',
+            feedback: '用客户的日程反推议程+当场立规矩（后答疑），开场就把演示从\"功能秀\"升为\"方案验证\"。',
+          },
+          {
+            en: 'We have dashboards, automation, integrations — lots of features.',
+            zh: '我们有仪表盘、自动化、集成——功能很多。',
+            quality: 'ok',
+            feedback: '功能罗列正是\"电子表格加 Logo\"的样子；场景化才能区分价值。',
+          },
+          {
+            en: 'Spreadsheets are outdated. Everyone serious has moved on.',
+            zh: '电子表格早就过时了。正经公司都换了。',
+            quality: 'weak',
+            feedback: '贬低客户现有工具等于贬低客户的判断；先尊重现状再谈升级。',
+          },
+        ],
+        speechTip: 'consolidation 读 /kən-ˌsɒ-lɪ-ˈdeɪ-ʃən/；audit trail 连读 /ˈɔː-dɪt-treɪl/。',
+      },
+      {
+        system: {
+          en: 'Fine. Start with consolidation then... your consolidation report just timed out.',
+          zh: '行。那就从并表开始……你的并表报告刚刚超时了。',
+        },
+        choices: [
+          {
+            en: 'It did — thanks for the patience. Switching to the staging dataset while it reloads; I\'ll come back to that report with our engineer and send you the trace afterwards.',
+            zh: '确实超时了——感谢耐心。加载期间我先切到预发数据集；之后我会和工程师一起回到这个报告，并把错误日志发给您。',
+            quality: 'best',
+            feedback: '承认故障+绕行方案+跟进承诺，事故反而变成危机处理的展示窗。',
+          },
+          {
+            en: 'Sorry! One second, restarting it...',
+            zh: '抱歉！稍等，我重启一下……',
+            quality: 'ok',
+            feedback: '处理了但叙事断了；客户要看到你对意外的掌控，不只是对按钮的操作。',
+          },
+          {
+            en: 'Your sample file is too large — that\'s why.',
+            zh: '你们的样例文件太大——所以才超时。',
+            quality: 'weak',
+            feedback: '第一反应甩锅客户数据，等于当场宣告产品扛不住真实规模。',
+          },
+        ],
+        speechTip: 'staging dataset 读 /ˈsteɪ-dʒɪŋ-ˈdeɪ-tə-set/；trace 读 /treɪs/。',
+      },
+      {
+        system: {
+          en: 'Recovery was smooth, I\'ll grant you. Can it handle fifty thousand rows without crawling?',
+          zh: '恢复得算利索，这点我认。五万行数据不会慢成蜗牛吧？',
+        },
+        choices: [
+          {
+            en: 'Tested to two hundred thousand with sub-second filtering on our reference hardware — but your data shape matters more than ours, so let\'s validate with a two-week pilot on real volume.',
+            zh: '参考硬件上实测 20 万行、亚秒级筛选——但你们的数据形态比我们的参考值更重要，所以用真实数据量做两周试点来验证。',
+            quality: 'best',
+            feedback: '给数字+主动指出其局限+给验证路径，诚实本身就是最强的说服。',
+          },
+          {
+            en: 'Yes, probably. It should be fine.',
+            zh: '可以，大概没问题。',
+            quality: 'ok',
+            feedback: '\"大概\"是演示用语里的禁词；客户拿这句转头就去对比竞品。',
+          },
+          {
+            en: 'It handles infinite rows. Hardware is cheap.',
+            zh: '它能处理无限行。硬件很便宜。',
+            quality: 'weak',
+            feedback: '“无限”这个词在工程师听来就是“没测过”；夸张承诺只会招来更狠的压力测试。',
+          },
+        ],
+        speechTip: 'sub-second 读 /sʌb-ˈse-kənd/；reference hardware 连读 /ˈre-fər-əns-ˈhɑː-dweə/。',
+      },
+      {
+        system: {
+          en: 'Noted. The competitor quoted thirty percent less, by the way. Convince my CFO.',
+          zh: '记下了。顺便说一句，竞品报价便宜 30%。说服我们的 CFO。',
+        },
+        choices: [
+          {
+            en: 'Let\'s compare total cost instead: our onboarding is three days against their typical six weeks, and the audit module alone saves your team about twenty hours a month. I\'ll send the calculation model so your CFO can adjust the inputs.',
+            zh: '不如比总成本：我们的上线周期 3 天，他们通常 6 周；光审计模块每月就为团队省约 20 小时。我会把测算模型发给您，让贵方 CFO 自己调参数。',
+            quality: 'best',
+            feedback: '把价格战升维成总成本战+让 CFO 亲手验证，说服力来自可复核性。',
+          },
+          {
+            en: 'We\'re better quality, that\'s worth paying for.',
+            zh: '我们质量更好，这值得多花钱。',
+            quality: 'ok',
+            feedback: '立场对但论证空；CFO 要的是可计算的价值，不是形容词。',
+          },
+          {
+            en: 'I can do thirty percent off today only!',
+            zh: '今天打折 30% 仅限今日！',
+            quality: 'weak',
+            feedback: '价格一崩，价值叙事全崩；折扣 panic 恰恰证明你的 30% 溢价是虚的。',
+          },
+        ],
+        speechTip: 'total cost of ownership 读 /ˈtəʊ-təl-kɒst-əv-əʊ-nə-ʃɪp/；inputs 读 /ˈɪn-pʊts/。',
+      },
+      {
+        system: {
+          en: 'The CFO reads models all day, so that might work. Security team will ask about SSO and data residency.',
+          zh: 'CFO 整天看模型，这招或许有用。安全团队会问 SSO 和数据驻留。',
+        },
+        choices: [
+          {
+            en: 'SSO with your identity provider, EU data residency, and role-based access with audit logs — I\'ll attach the security whitepaper and offer a thirty-minute session with our security lead.',
+            zh: '支持接入你们的身份提供方做 SSO、欧盟数据驻留、带审计日志的分级权限——我会附上安全白皮书，并安排 30 分钟与安全负责人的专场。',
+            quality: 'best',
+            feedback: '逐项对应客户安全关切+主动安排专家对接，采购流程提前铺轨。',
+          },
+          {
+            en: 'It\'s very secure, don\'t worry.',
+            zh: '非常安全，不用担心。',
+            quality: 'ok',
+            feedback: '安慰不是合规证据；安全团队要的是文档和专人对口。',
+          },
+          {
+            en: 'Who would want to hack a spreadsheet tool?',
+            zh: '谁会想黑一个电子表格工具啊？',
+            quality: 'weak',
+            feedback: '安全问题没有\"小到不值一问\"；轻慢态度会直接写进采购否决报告。',
+          },
+        ],
+        speechTip: 'residency 读 /ˈre-zɪ-dən-si/；identity provider 连读 /aɪ-ˈden-tə-ti-prə-ˈvaɪ-də/。',
+      },
+      {
+        system: {
+          en: 'Reasonable. So what\'s your proposed next step?',
+          zh: '合理。那么你提议的下一步是什么？',
+        },
+        choices: [
+          {
+            en: 'A two-week pilot on your real data, with three success metrics we agree in writing today — consolidation time, audit export, and forecast turnaround. If we miss them, no hard feelings.',
+            zh: '用你们的真实数据做两周试点，今天书面敲定三个成功指标——并表耗时、审计导出、预测周转。达不到指标，好聚好散。',
+            quality: 'best',
+            feedback: '低承诺门槛+可验证指标+退路条款，签约阻力被结构性拆除。',
+          },
+          {
+            en: 'I\'ll follow up next week.',
+            zh: '我下周再跟进。',
+            quality: 'ok',
+            feedback: '把节奏让给对方等于让给竞品；当场定义试点才是推进。',
+          },
+          {
+            en: 'Just sign now and I\'ll throw in free training.',
+            zh: '现在就签，我再送免费培训。',
+            quality: 'weak',
+            feedback: '催签+送赠品是把 B2B 交易做成大排档；客户会被吓得先去做尽调。',
+          },
+        ],
+        speechTip: 'turnaround 读 /ˈtɜː-nə-raʊnd/；pilot 读 /ˈpaɪ-lət/。',
+      },
+    ],
+    completion: {
+      en: 'Demo rescued, claims honest, value reframed, pilot with metrics — enterprise trust is built one verifiable sentence at a time.',
+      zh: '演示翻车救回、承诺句句可验、价值升维、试点带指标——企业信任，是一句一句可验证的话垒起来的。',
+    },
+  },
+  {
+    id: 'b2-parking-scratch',
+    level: 'B2',
+    category: '生活',
+    title: 'Settling a Parking Lot Scratch',
+    titleZh: '停车场剐蹭处理',
+    minutes: 7,
+    intro: {
+      en: 'You return to your car in the Riverside lot and find a fresh scratch on the rear bumper — with a phone number on the windshield.',
+      zh: '回到河边停车场的车上，你发现后保险杠多了一道新划痕——雨刷下压着一张写有电话的纸条。',
+    },
+    roles: {
+      system: { name: 'Other Driver', nameZh: '对方车主' },
+      user: { name: 'Car Owner', nameZh: '车主' },
+    },
+    tips: [
+      '电话先讲事实再讲诉求：\"A vertical scratch, twenty centimetres — shall we meet and sort it properly?\"',
+      '证据链要全：双方车损照片、车牌、驾照、保险信息。',
+      '私了也必须留纸：书面确认+收据，缺一不可。',
+    ],
+    keyPhrases: [
+      { en: 'No rush, no anger — I\'d like to sort it properly.', zh: '不急也不气——我想把这事妥善解决。' },
+      { en: 'Let\'s exchange licence and insurance details, and photograph both cars.', zh: '我们交换驾照和保险信息，把两辆车都拍下来。' },
+      { en: 'I\'d like a written summary and a receipt once it\'s settled.', zh: '了结之后我想要一份书面确认和收据。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Hello? You left a message about a scratch?',
+          zh: '喂？你留言说剐蹭的事？',
+        },
+        choices: [
+          {
+            en: 'Yes — our cars touched in the Riverside lot this morning, rear bumper of my car. No rush, no anger; I\'d like to sort it properly. Are you free to meet there now?',
+            zh: '是的——今天早上在河边停车场两车碰了一下，伤在我车后杠。不急也不气；我想把这事妥善解决。你现在能过来碰个面吗？',
+            quality: 'best',
+            feedback: '事实（地点、部位）+情绪管理声明+行动邀约，一句话定下理性基调。',
+          },
+          {
+            en: 'You scratched my car. Come and see it.',
+            zh: '你刮了我的车。过来看。',
+            quality: 'ok',
+            feedback: '信息太薄；对方可能在想\"哪辆车、什么时候、多严重\"——这些本该一次说清。',
+          },
+          {
+            en: 'I have your number now! You\'ll pay for everything!',
+            zh: '我现在有你的电话了！你什么都要赔！',
+            quality: 'weak',
+            feedback: '开场威胁只会让对方 lawyered-up（开始留证据防你）；理性才是索赔最大的杠杆。',
+          },
+        ],
+        speechTip: 'rear bumper 连读 /ˈrɪə-ˈbʌm-pə/；sort it properly 连读 /sɔː-tɪt-ˈprɒ-pə-li/。',
+      },
+      {
+        system: {
+          en: 'I\'m so sorry — I misjudged reversing in that narrow corner. What does it look like?',
+          zh: '实在抱歉——在窄角倒车时我判断失误了。伤成什么样？',
+        },
+        choices: [
+          {
+            en: 'A vertical scratch about twenty centimetres, paint scuffed, probably no dent. Photos and insurance exchange first, then we decide how to settle.',
+            zh: '一道约 20 厘米的竖向划痕，漆面擦伤，应该没凹。先拍照、换保险信息，然后我们再决定怎么解决。',
+            quality: 'best',
+            feedback: '先描述损伤+定流程再谈钱，顺序对了就不会被带偏。',
+          },
+          {
+            en: 'Just a scratch, no big deal. Cash is fine.',
+            zh: '就一道划痕，没什么大不了。给现金就行。',
+            quality: 'ok',
+            feedback: '大度但跳过了取证；\"没大不了\"常常在报价后变成\"其实挺大\"。',
+          },
+          {
+            en: 'You\'re paying a full respray of the whole car!',
+            zh: '你得赔我全车重新喷漆！',
+            quality: 'weak',
+            feedback: '狮子大开口会把小事故谈崩；损失要与损伤匹配，否则对方直接走保险程序。',
+          },
+        ],
+        speechTip: 'misjudged 读 /ˌmɪs-dʒʌ-ˈdʒɪd/；respray 读 /ˌriː-ˈspreɪ/。',
+      },
+      {
+        system: {
+          en: 'Agreed — sensible approach. I\'ve taken photos of my side too.',
+          zh: '同意——这思路靠谱。我这边的照片也拍了。',
+        },
+        choices: [
+          {
+            en: 'Good — I\'ve got wide shots of both cars\' positions plus close-ups of the scratch and plates. Licence and insurance exchanged. A witness from the coffee queue saw it; I have her contact.',
+            zh: '好——我拍了两车位置的全景照，划痕和车牌的特写也有。驾照和保险已互换。咖啡店排队的一位目击者看到了经过，我有她的联系方式。',
+            quality: 'best',
+            feedback: '证据四件套（位置、损伤、车牌、证人）齐备，任何后续争议都有据可依。',
+          },
+          {
+            en: 'Photos taken, I think. Here\'s my licence.',
+            zh: '照片拍了，应该拍了。这是我的驾照。',
+            quality: 'ok',
+            feedback: '交换了证件但照片不确定；\"应该拍了\"在事后举证时一文不值。',
+          },
+          {
+            en: 'Photos? We don\'t need photos — we\'re both honest people.',
+            zh: '拍照？不用拍——我们都是诚实的人。',
+            quality: 'weak',
+            feedback: '诚信不能替代证据；一旦记忆开始打架，照片就是唯一的裁判。',
+          },
+        ],
+        speechTip: 'close-ups 读 /ˈkləʊs-ʌps/；witness 读 /ˈwɪt-nəs/。',
+      },
+      {
+        system: {
+          en: 'The body shop will quote around 320. Could we settle directly? A claim would push my premium up.',
+          zh: '修理厂报价大概 320 镑。我们能直接私了吗？走保险我保费会涨。',
+        },
+        choices: [
+          {
+            en: 'Direct settlement works for me at that figure — with a written summary: incident details, the quote, and that this settles all claims. Receipt after payment.',
+            zh: '这个数可以私了——但要一份书面确认：事故经过、报价金额，以及\"此事一次性了结\"的表述。付款后给收据。',
+            quality: 'best',
+            feedback: '答应私了但锁死文本三要素，对方省了保费，你保住了追索边界。',
+          },
+          {
+            en: 'Whatever is easier, honestly.',
+            zh: '怎么方便怎么来，说实话我无所谓。',
+            quality: 'ok',
+            feedback: '灵活但没有条款；私了没有书面确认，等于给将来留了一扇吵架的门。',
+          },
+          {
+            en: 'Insurance only! Take the premium hit!',
+            zh: '必须走保险！让你保费涨去！',
+            quality: 'weak',
+            feedback: '对方愿意付钱解决问题，坚持走流程反而拖慢自己的修车进度；惩罚欲不是谈判目标。',
+          },
+        ],
+        speechTip: 'body shop 连读 /ˈbɒ-di-ʃɒp/；premium（保费）读 /ˈpriː-mi-əm/。',
+      },
+      {
+        system: {
+          en: 'Fair. Can I pay you tomorrow?',
+          zh: '公道。我明天付给你行吗？',
+        },
+        choices: [
+          {
+            en: 'Tomorrow is fine — and to keep it clean, send half now as confirmation and the rest with the written summary. I\'ll book the repair once it lands.',
+            zh: '明天可以——为了让流程干净，现在先转一半作为确认，另一半连同书面确认一起给。到账我就订修理。',
+            quality: 'best',
+            feedback: '分期确认+到账触发下一步，把口头\"明天\"变成有约束力的节奏。',
+          },
+          {
+            en: 'Sure, tomorrow.',
+            zh: '行，明天。',
+            quality: 'ok',
+            feedback: '接受了口头承诺；没有定金锚点，\"明天\"有变成\"下周\"的惯性。',
+          },
+          {
+            en: 'Whenever. I trust you completely.',
+            zh: '什么时候都行。我完全相信你。',
+            quality: 'weak',
+            feedback: '信任很美，但完全无约束的债务（哪怕是善意债务）拖垮关系最快。',
+          },
+        ],
+        speechTip: 'confirmation 读 /ˌkɒn-fə-ˈmeɪ-ʃən/；book the repair 读 /bʊk-ðə-rɪ-ˈpeə/。',
+      },
+      {
+        system: {
+          en: 'Payment sent with the summary — 320 as agreed. Sorry again for the bother.',
+          zh: '款和确认函都发了——按约定 320 镑。再次抱歉给你添麻烦。',
+        },
+        choices: [
+          {
+            en: 'Received — summary matches what we agreed. Booking the repair for Monday; thanks for handling this like an adult.',
+            zh: '收到了——确认函和我们谈的一致。修理约在周一；谢谢你像个成年人一样处理这件事。',
+            quality: 'best',
+            feedback: '核对文本+推进日程+正面肯定对方，事故以体面收场。',
+          },
+          {
+            en: 'Got it, thanks.',
+            zh: '收到了，谢谢。',
+            quality: 'ok',
+            feedback: '收讫但没核对金额与条款；30 秒的核对能省掉可能的扯皮。',
+          },
+          {
+            en: 'Got your money. Don\'t contact me again.',
+            zh: '钱收到了。别再联系我。',
+            quality: 'weak',
+            feedback: '钱货两清也不必放狠话；对方留下了纸条和诚意，礼貌是你给自己的名片。',
+          },
+        ],
+        speechTip: 'matches what we agreed 连读 /ˈmæ-tʃɪz-wɒt-wiː-ə-ˈɡriːd/；like an adult 读 /laɪk-ən-ˈæ-dʌlt/。',
+      },
+    ],
+    completion: {
+      en: 'Calm voice, full evidence, fair figure, paper trail — a scratch settled without a scar.',
+      zh: '语气冷静、证据齐全、金额公道、文本留痕——一道划痕，解决得不见新伤。',
+    },
+  },
+  {
+    id: 'b2-podcast-interview',
+    level: 'B2',
+    category: '媒体',
+    title: 'Guesting on a Freelance Podcast',
+    titleZh: '自由职业播客访谈',
+    minutes: 7,
+    intro: {
+      en: 'You are the guest on The Freelance File, a podcast about independent work. The topic: translators and AI tools.',
+      zh: '你做客 The Freelance File——一档关于独立职业的播客。本期主题：译者与 AI 工具。',
+    },
+    roles: {
+      system: { name: 'Podcast Host', nameZh: '播客主播' },
+      user: { name: 'Guest', nameZh: '嘉宾' },
+    },
+    tips: [
+      '自我介绍控制在 20 秒：名字+一句话定位+一个反差细节。',
+      '被问尖锐问题时给\"层次\"而非\"口号\"：任务变了，判断没变。',
+      '结尾给听众可带走的三步，而不是一条广告。',
+    ],
+    keyPhrases: [
+      { en: 'In twenty seconds: who I am, what I do, and one thing you don\'t expect.', zh: '20 秒版本：我是谁、做什么、加一件你想不到的事。' },
+      { en: 'It replaces tasks, not judgment.', zh: '它替代的是任务，不是判断力。' },
+      { en: 'Three steps to start: learn failure modes, build a glossary, charge for review separately.', zh: '入门三步：摸清失败模式、建术语表、把审校单独计价。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Welcome to The Freelance File! Give our listeners the twenty-second version of who you are.',
+          zh: '欢迎来到 The Freelance File！给听众一个 20 秒版本的自我介绍吧。',
+        },
+        choices: [
+          {
+            en: 'I\'m Chen Wei — I run a four-thousand-member community where freelance translators learn to work with AI tools instead of competing against them. And I still translate novels myself, badly but happily.',
+            zh: '我是陈薇——我运营一个四千人的社区，教自由译者与 AI 工具协作而不是和它竞争。我自己也还在翻译小说，译得不好但乐在其中。',
+            quality: 'best',
+            feedback: '身份+规模+反差细节（译得不好但快乐），20 秒立住真实立体的形象。',
+          },
+          {
+            en: 'I\'m Chen Wei, translator and community founder.',
+            zh: '我是陈薇，译者和社区创始人。',
+            quality: 'ok',
+            feedback: '信息准确但零记忆点；加一个\"反差\"细节才能被听众记住。',
+          },
+          {
+            en: 'Well, it\'s a long story — I\'ve been in this industry for many years, as you know...',
+            zh: '这个说来话长——我在这行很多年了，您也知道……',
+            quality: 'weak',
+            feedback: '播客最忌\"说来话长\"；长答案请留给主持人追问，而不是自我介绍。',
+          },
+        ],
+        speechTip: 'freelance 读 /ˈfriː-lɑːns/；competing against 连读 /kəm-ˈpiː-tɪŋ-ə-ˈɡenst/。',
+      },
+      {
+        system: {
+          en: 'You say \"work with AI, not against it\". When did that click for you?',
+          zh: '你说\"与 AI 协作，而不是对抗\"。这个转变是什么时候发生的？',
+        },
+        choices: [
+          {
+            en: '2023 — a client sent a machine-translated draft and asked me to fix the rhythm instead of translating from scratch. My first reaction was anger; my second was noticing I finished in half the time.',
+            zh: '2023 年——客户发来一篇机翻稿，让我润节奏而不是从头翻译。我的第一反应是愤怒；第二反应是发现自己只用了一半时间。',
+            quality: 'best',
+            feedback: '具体事件+真实情绪转折+量化结果，故事的三要素一个不缺。',
+          },
+          {
+            en: 'A few years ago, things changed.',
+            zh: '几年前吧，情况变了。',
+            quality: 'ok',
+            feedback: '有转折没有故事；没有细节的经历听众左耳进右耳出。',
+          },
+          {
+            en: 'Honestly, I don\'t remember the details.',
+            zh: '说实话，细节我记不得了。',
+            quality: 'weak',
+            feedback: '主持人在递话筒，你却还了回去；访谈里\"不记得\"等于退出对话。',
+          },
+        ],
+        speechTip: 'machine-translated 连读 /mə-ˈʃiːn-trænz-ˈleɪ-tɪd/；from scratch 读 /frəm-skrætʃ/。',
+      },
+      {
+        system: {
+          en: 'The spicy question, then: does AI replace translators?',
+          zh: '那么来个辣问题：AI 会取代译者吗？',
+        },
+        choices: [
+          {
+            en: 'It replaces tasks, not judgment. The sentence-level work is commoditized; what clients now pay for is consistency across a two-hundred-page document — and the courage to tell them their joke doesn\'t work in English.',
+            zh: '它替代的是任务，不是判断力。句子层面的工作已经商品化；客户现在付费的是两百页文档里的一致性——以及敢于告诉他们\"这个笑话英文里不成立\"的勇气。',
+            quality: 'best',
+            feedback: '先给框架再给两个具体支点（一致性、敢说不），辣问题被回答得有层次。',
+          },
+          {
+            en: 'No, never. Human translation is irreplaceable.',
+            zh: '不会，永远不会。人工翻译无可替代。',
+            quality: 'ok',
+            feedback: '立场坚定但没有论证；口号在尖锐问题面前只会显得回避。',
+          },
+          {
+            en: 'How dare you ask me that on my own interview!',
+            zh: '你竟敢在我自己的访谈里问这个！',
+            quality: 'weak',
+            feedback: '辣问题恰恰是播客的高光时刻；炸毛只会让这段被剪成标题。',
+          },
+        ],
+        speechTip: 'commoditized 读 /kə-ˈmɒ-də-taɪzd/；consistency 读 /kən-ˈsɪs-tən-si/。',
+      },
+      {
+        system: {
+          en: 'Well argued. A listener question — where should a new translator even start with AI?',
+          zh: '论证漂亮。听众提问——新手译者想上手 AI，该从哪开始？',
+        },
+        choices: [
+          {
+            en: 'Three steps: pick one tool and learn its failure modes, build a small glossary for your niche, and always charge for the review pass separately — that\'s where your skill is visible.',
+            zh: '三步：选定一个工具并摸清它的失败模式；为你的细分领域建一个小术语表；审校环节永远单独计价——你的功力正是在那里可见。',
+            quality: 'best',
+            feedback: '三步可执行+点明为什么（技能可见性），听众当场就能照做。',
+          },
+          {
+            en: 'Just practice a lot, I guess.',
+            zh: '多练吧，我想。',
+            quality: 'ok',
+            feedback: '正确但无信息增量；\"怎么练\"才是听众想知道的。',
+          },
+          {
+            en: 'Buy my course — everything is in there, link below.',
+            zh: '买我的课——都在里面，链接在下方。',
+            quality: 'weak',
+            feedback: '把提问时间变成广告时间，主持人下次不会再来；先给足价值再谈产品。',
+          },
+        ],
+        speechTip: 'failure modes 读 /ˈfeɪl-jə-məʊdz/；niche 读 /niːʃ/ 或 /nɪtʃ/。',
+      },
+      {
+        system: {
+          en: 'Practical and generous. Before we wrap — anything I didn\'t ask that you want to say?',
+          zh: '实操又慷慨。收尾之前——有什么我没问到的、你想说的吗？',
+        },
+        choices: [
+          {
+            en: 'One thing: the translators thriving now aren\'t the fastest typists — they\'re the best editors of imperfect text. That\'s a learnable skill, whatever the tool of the month is.',
+            zh: '一句话：如今过得好的译者不是打字最快的——而是把不完美文本编辑得最好的人。无论本月流行什么工具，这都是可习得的技能。',
+            quality: 'best',
+            feedback: '金句收尾+指向可习得的能力，留下的是观点而不是营销。',
+          },
+          {
+            en: 'No, I think we covered it.',
+            zh: '没有了，我觉得都聊到了。',
+            quality: 'ok',
+            feedback: '安全但浪费了一次免费的重点强调机会。',
+          },
+          {
+            en: 'Let me list our sponsors — three minutes should do it.',
+            zh: '让我念一遍赞助商——三分钟应该够。',
+            quality: 'weak',
+            feedback: '自留广告位是最伤播出节奏的行为；听众的耐心比任何赞助都贵。',
+          },
+        ],
+        speechTip: 'thriving 读 /ˈθraɪ-vɪŋ/；imperfect text 连读 /ɪm-ˈpɜː-fɪkt-tekst/。',
+      },
+      {
+        system: {
+          en: 'Beautiful closing. Where can people find you?',
+          zh: '收尾漂亮。大家在哪里能找到你？',
+        },
+        choices: [
+          {
+            en: 'The community is at translate-with-dot-ai — and I\'ll write a companion post to this episode with the three steps spelled out. Thanks for having me, Dana — you ask the questions guests dread and listeners need.',
+            zh: '社区在 translate-with 点 ai——我会为这期节目写一篇配套文章，把三步展开讲。谢谢邀请，Dana——你问的是嘉宾最怕、听众最需要的问题。',
+            quality: 'best',
+            feedback: '渠道清晰+配套价值+点名致谢并夸到点子上，嘉宾收官满分。',
+          },
+          {
+            en: 'Online — just search my name. Thanks.',
+            zh: '网上——搜我名字就行。谢谢。',
+            quality: 'ok',
+            feedback: '渠道给了但模糊；\"搜名字\"的转化率远低于一个明确的落点。',
+          },
+          {
+            en: 'Forget the show link — DM me on five platforms.',
+            zh: '别管节目链接——五个平台都私信我。',
+            quality: 'weak',
+            feedback: '绕开节目自建入口，既稀释了转化也冷落了主持人；尊重载体才有下期。',
+          },
+        ],
+        speechTip: 'companion post 连读 /kəm-ˈpæ-ni-ən-pəʊst/；dread 读 /dred/。',
+      },
+    ],
+    completion: {
+      en: 'Twenty-second intro, one honest story, nuance over slogans, a gift for the audience — textbook guesting.',
+      zh: '20 秒自我介绍、一个诚实的故事、层次胜过口号、留给听众的礼物——教科书级的做客。',
     },
   },
 ];

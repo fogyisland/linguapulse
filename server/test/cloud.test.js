@@ -5562,11 +5562,11 @@ test('scene-based dialogue: catalog, detail, speaking-driven progress', async ()
   try {
     // Catalog serves graded summaries without the heavy turn payloads.
     const catalog = await (await fetch(`${baseUrl}/api/scenes`)).json();
-    assert.equal(catalog.total, 40);
+    assert.equal(catalog.total, 60);
     assert.deepEqual(catalog.levels, ['A2', 'B1', 'B2', 'C1']);
     const byLevel = {};
     for (const scene of catalog.scenes) byLevel[scene.level] = (byLevel[scene.level] || 0) + 1;
-    assert.deepEqual(byLevel, { A2: 10, B1: 10, B2: 10, C1: 10 });
+    assert.deepEqual(byLevel, { A2: 15, B1: 15, B2: 15, C1: 15 });
     assert.ok(catalog.scenes.every((scene) => scene.turnCount >= 3 && scene.turns === undefined));
 
     // Detail serves the full dialogue script; unknown ids 404.

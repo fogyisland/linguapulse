@@ -1,6 +1,6 @@
 /**
  * Scene-based English learning content — CEFR B1 (travel & social).
- * Ten hand-curated scenes: longer turns, more register variety (polite requests,
+ * Fifteen hand-curated scenes: longer turns, more register variety (polite requests,
  * small talk, complaints), same best/ok/weak choice pattern.
  */
 
@@ -1500,6 +1500,976 @@ export const B1_SCENES = [
     completion: {
       en: 'Tour picked, price decoded, pickup confirmed — see you in the Highlands!',
       zh: '行程选定、价格拆解、集合点确认——高地见！',
+    },
+  },
+  {
+    id: 'b1-rental-car',
+    level: 'B1',
+    category: '旅行',
+    title: 'Renting a Car for the Coast Trip',
+    titleZh: '海岸线自驾租车',
+    minutes: 7,
+    intro: {
+      en: 'Five days of coast driving are planned, and you are at the rental desk with a booking code for a small automatic car.',
+      zh: '五天的海岸线自驾计划已做好，你正拿着一张小型自动挡车的预订码站在租车柜台前。',
+    },
+    roles: {
+      system: { name: 'Rental Agent', nameZh: '租车柜员' },
+      user: { name: 'Customer', nameZh: '顾客' },
+    },
+    tips: [
+      '先报预订码再确认车型：\"Booking code BC-2201, small automatic, five days.\"',
+      '保险免赔额必问：\"What\'s the excess if something happens?\"（出险自付额是多少？）',
+      '签字前确认油量政策：full-to-full（满油取还）通常最划算。',
+    ],
+    keyPhrases: [
+      { en: 'I have a reservation — code BC-2201.', zh: '我有预订——编码 BC-2201。' },
+      { en: 'What\'s the excess on the standard insurance?', zh: '标准保险的免赔额是多少？' },
+      { en: 'Is the fuel policy full-to-full?', zh: '油量政策是满油取还吗？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Welcome to Sunshine Rentals! Do you have a booking code?',
+          zh: '欢迎来到 Sunshine 租车！您有预订码吗？',
+        },
+        choices: [
+          {
+            en: 'Yes — booking code BC-2201. A small automatic for five days, please.',
+            zh: '有——预订码 BC-2201。一辆小型自动挡，租五天。',
+            quality: 'best',
+            feedback: '编码+车型+天数一口气报齐，柜员可直接调出订单开始办理。',
+          },
+          {
+            en: 'I booked a car online. The code is... BC something, I think.',
+            zh: '我在网上订了车。编码是……BC 什么来着。',
+            quality: 'ok',
+            feedback: '模糊的编码会拖慢查询；出发前把确认邮件截图存好最省事。',
+          },
+          {
+            en: 'No code. I just walked in. Give me your best car!',
+            zh: '没码。我直接走进来的。给我你们最好的车！',
+            quality: 'weak',
+            feedback: '现场价通常远高于网订价；预订码就是钱包的护身符。',
+          },
+        ],
+        speechTip: 'automatic 读 /ˌɔː-tə-ˈmæ-tɪk/；reservation 读 /ˌre-zə-ˈveɪ-ʃən/。',
+      },
+      {
+        system: {
+          en: 'Found it — a small automatic, 45 a day, 225 for five days. Do you want our extra damage waiver?',
+          zh: '查到了——小型自动挡，每天 45 镑，五天共 225 镑。需要加购免赔特惠险吗？',
+        },
+        choices: [
+          {
+            en: 'Standard is fine to start — but what\'s the excess if something happens?',
+            zh: '先按标准来——不过出险的话免赔额是多少？',
+            quality: 'best',
+            feedback: '接受基础方案同时追问关键条款，避免出事才发现自付 800 镑。',
+          },
+          {
+            en: 'Standard, please. Next question?',
+            zh: '标准的就好。下一个问题？',
+            quality: 'ok',
+            feedback: '痛快但没有问免赔额；签字前弄清条款才是成熟租客。',
+          },
+          {
+            en: 'I don\'t need insurance. I\'ve driven for twenty years.',
+            zh: '我不需要保险。我开了二十年车。',
+            quality: 'weak',
+            feedback: '驾龄不能替代保障；异地窄路出险一次就是大额账单。',
+          },
+        ],
+        speechTip: 'excess（免赔额）读 /ɪk-ˈses/；waiver 读 /ˈweɪ-və/。',
+      },
+      {
+        system: {
+          en: 'Standard excess is 800; for 12 a day we cut it to 100 — that\'s 60 across your five days.',
+          zh: '标准免赔额 800 镑；每天加 12 镑可降到 100 镑——五天一共 60 镑。',
+        },
+        choices: [
+          {
+            en: 'Sixty for peace of mind on narrow coast roads — let\'s take the reduction.',
+            zh: '60 镑换沿海窄路的安心——就选降免赔方案。',
+            quality: 'best',
+            feedback: '用 60 镑覆盖 700 镑的风险敞口，性价比算得清清楚楚。',
+          },
+          {
+            en: 'Keep standard. I\'ll take my chances with the 800.',
+            zh: '保持标准。800 的风险我自己担。',
+            quality: 'ok',
+            feedback: '省钱思路成立，只是海岸窄路剐蹭概率不低；多数老司机也会买这 60 镑。',
+          },
+          {
+            en: 'Eight hundred?! That\'s a ransom! Waive it!',
+            zh: '800？！这是敲诈！把它免了！',
+            quality: 'weak',
+            feedback: '免赔额是行业惯例不是勒索；要谈就谈降价方案，不是发脾气。',
+          },
+        ],
+        speechTip: 'reduction 读 /rɪ-ˈdʌk-ʃən/；peace of mind 连读 /piːs-əv-ˈmaɪnd/。',
+      },
+      {
+        system: {
+          en: 'Noted. Any extras — GPS, child seat, or a second driver?',
+          zh: '记下了。要附加服务吗——导航、儿童座椅，或第二驾驶人？',
+        },
+        choices: [
+          {
+            en: 'No extras — but please confirm the 45 includes unlimited mileage.',
+            zh: '不要附加项——不过请确认 45 镑含无限里程。',
+            quality: 'best',
+            feedback: '拒绝推销的同时确认核心权益，海岸线长途最怕按公里计费。',
+          },
+          {
+            en: 'Just the GPS then, I suppose.',
+            zh: '那就只要个导航吧。',
+            quality: 'ok',
+            feedback: '手机导航基本够用；花钱前先确认里程政策更要紧。',
+          },
+          {
+            en: 'One of everything! Prepare the car for an expedition!',
+            zh: '每样都来一份！把车装备成探险队！',
+            quality: 'weak',
+            feedback: '附加项逐日计费，全买一遍预算立刻失控；按真实需求勾选。',
+          },
+        ],
+        speechTip: 'mileage 读 /ˈmaɪ-lɪdʒ/；expedition 读 /ˌek-spə-ˈdɪ-ʃən/。',
+      },
+      {
+        system: {
+          en: 'Unlimited kilometres included. Fuel is full-to-full — collect and return with a full tank.',
+          zh: '含无限里程。油量政策是满取满还——取车还车都满油。',
+        },
+        choices: [
+          {
+            en: 'Full-to-full works. Where\'s the nearest petrol station for the return morning?',
+            zh: '满取满还行。还车那天最近的加油站在哪？',
+            quality: 'best',
+            feedback: '确认政策并提前踩点加油站，还车日不慌不忙。',
+          },
+          {
+            en: 'OK, full-to-full.',
+            zh: '好，满取满还。',
+            quality: 'ok',
+            feedback: '记下了政策；没问加油点，还车早晨会多绕路。',
+          },
+          {
+            en: 'I\'ll bring it back empty — that\'s what the service fee is for, right?',
+            zh: '我会空着油还——服务费不就是干这个的吗？',
+            quality: 'weak',
+            feedback: '空油还车的代加油费远高于市价油价；满取满还才是省钱路线。',
+          },
+        ],
+        speechTip: 'petrol station 连读 /ˈpe-trəl-ˈsteɪ-ʃən/；tank 读 /tæŋk/。',
+      },
+      {
+        system: {
+          en: 'There\'s one two streets away. Now the walk-around — there\'s a scratch on the left door; I\'ll mark it on the condition sheet.',
+          zh: '两条街外就有一家。现在绕车检查——左门有道划痕，我会记录在车况单上。',
+        },
+        choices: [
+          {
+            en: 'Let me photograph that scratch — and could you note the small dent on the rear bumper too?',
+            zh: '我给划痕拍个照——后保险杠上的小凹痕也请记上。',
+            quality: 'best',
+            feedback: '拍照留证+主动补报损伤，还车时零扯皮。',
+          },
+          {
+            en: 'OK, I\'ll trust your sheet.',
+            zh: '好，我相信你的车况单。',
+            quality: 'ok',
+            feedback: '信任柜员没错，但拍照只需十秒，还车时值千金。',
+          },
+          {
+            en: 'Skip the inspection. I\'m in a hurry.',
+            zh: '跳过检查吧。我赶时间。',
+            quality: 'weak',
+            feedback: '省下两分钟检查，可能赔上几百镑押金争议；赶时间更该拍照。',
+          },
+        ],
+        speechTip: 'scratch 读 /skrætʃ/；condition sheet 连读 /kən-ˈdɪ-ʃən-ʃiːt/。',
+      },
+    ],
+    completion: {
+      en: 'Booking honoured, excess cut to 100, fuel policy decoded, dents on record — drive the coast, not the paperwork.',
+      zh: '订单照办、免赔降到位、油政弄懂、凹痕留证——你要驾驭的是海岸线，不是文书。',
+    },
+  },
+  {
+    id: 'b1-optician',
+    level: 'B1',
+    category: '生活',
+    title: 'Eye Test and New Glasses',
+    titleZh: '验光配镜',
+    minutes: 7,
+    intro: {
+      en: 'Reading has been blurry for months and screen evenings end with headaches. You walk into an optician\'s for an eye test.',
+      zh: '看近处模糊了好几个月，晚上看屏幕还头疼。你走进一家眼镜店准备验光。',
+    },
+    roles: {
+      system: { name: 'Optician', nameZh: '验光师' },
+      user: { name: 'Patient', nameZh: '患者' },
+    },
+    tips: [
+      '描述症状带时间线：\"Words go blurry when I read — about three months now.\"',
+      '问清处方对生活的影响：\"Does this affect night driving?\"（影响夜间驾驶吗？）',
+      '镜片加项按需求选，别被\"全套\"话术带着走。',
+    ],
+    keyPhrases: [
+      { en: 'Words go blurry when I read, even at arm\'s length.', zh: '我一看书字就模糊，一臂距离都糊。' },
+      { en: 'What\'s the difference between the lens coatings?', zh: '这些镜片镀膜有什么区别？' },
+      { en: 'Does this prescription change anything about night driving?', zh: '这个处方对夜间驾驶有影响吗？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Good afternoon — do you have an appointment, or shall I fit you in?',
+          zh: '下午好——您有预约吗？还是我现在给您安排？',
+        },
+        choices: [
+          {
+            en: 'No appointment — could you fit me in? Words go blurry when I read, even at arm\'s length.',
+            zh: '没预约——能现在安排吗？我一看书字就模糊，一臂距离都糊。',
+            quality: 'best',
+            feedback: '请求+症状+时间感（模糊程度）一次说清，验光师立刻能定优先级。',
+          },
+          {
+            en: 'No booking. My eyes are bad. Test, please.',
+            zh: '没预约。眼睛不好。测试，谢谢。',
+            quality: 'ok',
+            feedback: '诉求明确但太粗；\"什么时候模糊、多模糊\"才是有效症状。',
+          },
+          {
+            en: 'Skip the test. Just sell me reading glasses.',
+            zh: '跳过验光。直接卖我老花镜。',
+            quality: 'weak',
+            feedback: '不验光就配镜，度数不对只会更晕；验光是配镜的前提不是推销。',
+          },
+        ],
+        speechTip: 'blurry 读 /ˈblɜː-ri/；arm\'s length 连读 /ɑːmz-leŋθ/。',
+      },
+      {
+        system: {
+          en: 'Let\'s find out. How long has reading been blurry — any headaches, and where?',
+          zh: '我们来查查。看近模糊多久了——有头疼吗，疼在哪个位置？',
+        },
+        choices: [
+          {
+            en: 'About three months, worse after dark, and the ache sits above my eyes after long screen sessions.',
+            zh: '大约三个月，天黑后更明显，长时间看屏幕后眼眶上方疼。',
+            quality: 'best',
+            feedback: '时长+规律+疼痛位置三要素齐全，验光师能快速锁定方向。',
+          },
+          {
+            en: 'A while now. Sometimes headaches.',
+            zh: '有阵子了。有时头疼。',
+            quality: 'ok',
+            feedback: '方向对但信息量少；\"多久、什么时候加重、疼在哪\"都要说。',
+          },
+          {
+            en: 'I\'m just tired, probably nothing.',
+            zh: '我就是累的，应该没事。',
+            quality: 'weak',
+            feedback: '提前自我诊断会掩盖真实症状；让专业检查说话。',
+          },
+        ],
+        speechTip: 'screen sessions 连读 /skriːn-ˈse-ʃənz/；ache 读 /eɪk/。',
+      },
+      {
+        system: {
+          en: 'Mild short-sightedness — minus 0.75 in both eyes. Glasses would mainly earn their keep in the evenings.',
+          zh: '轻度近视——双眼 -0.75。眼镜主要在晚间发挥作用。',
+        },
+        choices: [
+          {
+            en: 'So daytime is fine — does that prescription change anything about night driving?',
+            zh: '所以白天不用戴——这个度数对夜间驾驶有影响吗？',
+            quality: 'best',
+            feedback: '理解处方含义并追问具体生活场景，这才是验光的价值。',
+          },
+          {
+            en: 'OK, glasses then.',
+            zh: '好，那就配眼镜。',
+            quality: 'ok',
+            feedback: '接受了结论；\"什么时候戴、开不开车\"这些关键问题还没问。',
+          },
+          {
+            en: 'Impossible! My eyes were perfect last year!',
+            zh: '不可能！去年我眼睛还好得很！',
+            quality: 'weak',
+            feedback: '视力逐年微降是常态；抗议度数不如讨论怎么矫正。',
+          },
+        ],
+        speechTip: 'prescription 读 /prɪ-ˈskrɪp-ʃən/；minus 0.75 读 \"minus nought point seven five\"。',
+      },
+      {
+        system: {
+          en: 'The dispensing team takes over now — try a few shapes before you decide.',
+          zh: '接下来配镜师接手——决定前多试几个镜框形状。',
+        },
+        choices: [
+          {
+            en: 'These two feel right — which one suits a rounder face? You see a hundred faces a day.',
+            zh: '这两副感觉都合适——哪副更适合偏圆的脸型？您每天见一百张脸。',
+            quality: 'best',
+            feedback: '试戴对比+请教专业意见，选框从\"看感觉\"升级为\"看搭配\"。',
+          },
+          {
+            en: 'This black pair looks fine.',
+            zh: '这副黑框看着不错。',
+            quality: 'ok',
+            feedback: '决定干脆；多试一副对比色和脸型会更稳。',
+          },
+          {
+            en: 'Whatever\'s cheapest on that wall.',
+            zh: '那面墙上最便宜的就行。',
+            quality: 'weak',
+            feedback: '镜框天天贴脸，舒适度与适配度比价格重要；便宜不等于合适。',
+          },
+        ],
+        speechTip: 'dispensing 读 /dɪ-ˈspen-sɪŋ/；suit a face 读 /suːt-ə-feɪs/。',
+      },
+      {
+        system: {
+          en: 'Anti-reflective coating is 8; the blue-light filter adds 12.',
+          zh: '防反射镀膜加 8 镑；防蓝光滤镜再加 12 镑。',
+        },
+        choices: [
+          {
+            en: 'Anti-reflective yes — my evenings are screen-heavy. Skip the blue filter; most of my reading is still on paper.',
+            zh: '防反射要——我晚上盯屏幕多。防蓝光不要；我大部分阅读还在纸上。',
+            quality: 'best',
+            feedback: '按真实用眼场景逐项决策，钱花在刀刃上。',
+          },
+          {
+            en: 'Both, please.',
+            zh: '两个都要。',
+            quality: 'ok',
+            feedback: '全买省心但未必划算；至少想一想自己夜里到底看什么。',
+          },
+          {
+            en: 'No coatings. Glasses are glasses.',
+            zh: '都不加。眼镜就是眼镜。',
+            quality: 'weak',
+            feedback: '防反射对夜间驾驶和屏幕使用差别明显；一刀切拒绝容易后悔。',
+          },
+        ],
+        speechTip: 'anti-reflective 读 /ˌæn-ti-rɪ-ˈflek-tɪv/；coating 读 /ˈkəʊ-tɪŋ/。',
+      },
+      {
+        system: {
+          en: 'Total 94 with the frame — ready Thursday. Pop in any time and we\'ll adjust the fit for free.',
+          zh: '含镜框一共 94 镑——周四可取。随时来店里，我们免费调整佩戴松紧。',
+        },
+        choices: [
+          {
+            en: '94, Thursday, free adjustments — deal. Is there a warranty on the lenses themselves?',
+            zh: '94 镑、周四取、免费调整——成交。镜片本身有保修吗？',
+            quality: 'best',
+            feedback: '复述要点+追问保修，配镜全流程一次闭环。',
+          },
+          {
+            en: 'OK, see you Thursday.',
+            zh: '好，周四见。',
+            quality: 'ok',
+            feedback: '流程正常；保修和调整范围多问一句不吃亏。',
+          },
+          {
+            en: '94?! My friend pays 40 online!',
+            zh: '94 镑？！我朋友网上配只要 40！',
+            quality: 'weak',
+            feedback: '线上配镜没有验光适配和现场调整；比价要对比完整服务。',
+          },
+        ],
+        speechTip: 'adjust the fit 连读 /ə-ˈdʒʌst-ðə-fɪt/；warranty 读 /ˈwɒ-rən-ti/。',
+      },
+    ],
+    completion: {
+      en: 'Symptoms mapped, prescription decoded, coatings chosen with reasons — clear evenings are one week away.',
+      zh: '症状讲清、处方弄懂、镀膜按需选——清晰的夜晚一周后到达。',
+    },
+  },
+  {
+    id: 'b1-phone-repair',
+    level: 'B1',
+    category: '服务',
+    title: 'Repairing a Cracked Phone Screen',
+    titleZh: '手机屏幕维修',
+    minutes: 6,
+    intro: {
+      en: 'Your phone slipped on the pavement yesterday. The screen is cracked, and the top strip of the touchscreen is unreliable.',
+      zh: '昨天手机摔在了人行道上。屏幕裂了，触屏顶部一指宽的区域时灵时不灵。',
+    },
+    roles: {
+      system: { name: 'Repair Technician', nameZh: '维修技师' },
+      user: { name: 'Owner', nameZh: '机主' },
+    },
+    tips: [
+      '报修讲清机型+故障+诱因：\"iPhone 13, cracked screen, top strip misses taps.\"',
+      '原厂件与副厂件要对比差异再决定。',      
+      '维修前确认数据备份——这是不可逆操作的红线。',
+    ],
+    keyPhrases: [
+      { en: 'The top strip of the touchscreen misses taps.', zh: '触屏顶部区域点按没反应。' },
+      { en: 'What\'s the difference between the parts?', zh: '这两种配件有什么区别？' },
+      { en: 'Is my data safe during the repair?', zh: '维修过程中我的数据安全吗？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Morning — what seems to be the problem?',
+          zh: '早上好——机器什么问题？',
+        },
+        choices: [
+          {
+            en: 'iPhone 13, screen cracked on the pavement yesterday — it still works, but the top strip of the touchscreen misses taps.',
+            zh: 'iPhone 13，昨天摔在人行道上屏裂了——还能用，但触屏顶部区域点按没反应。',
+            quality: 'best',
+            feedback: '机型+故障+诱因+残余功能一次讲全，技师可直接进入检测流程。',
+          },
+          {
+            en: 'Screen broke. It works, mostly.',
+            zh: '屏碎了。基本还能用。',
+            quality: 'ok',
+            feedback: '大意没错，但\"顶部触控失灵\"这种细节才是诊断关键。',
+          },
+          {
+            en: 'It\'s broken. Fix everything you find.',
+            zh: '坏了。查到什么修什么。',
+            quality: 'weak',
+            feedback: '无边界授权等于无上限账单；先诊断报价再决定修什么。',
+          },
+        ],
+        speechTip: 'cracked 读 /krækt/；pavement 读 /ˈpeɪv-mənt/（英式为人行道）。',
+      },
+      {
+        system: {
+          en: 'Cracked glass with touch faults — the aftermarket screen is 89, the genuine Apple part 129. Both carry a 90-day warranty.',
+          zh: '玻璃碎裂伴触控故障——副厂屏 89 镑，苹果原厂屏 129 镑，都带 90 天保修。',
+        },
+        choices: [
+          {
+            en: 'What actually differs — colour accuracy, touch response? I edit photos on this phone, so I\'d pay 40 for real colour.',
+            zh: '实际差在哪——色准还是触控响应？我在这台手机上修图，为了真实色彩我愿意多付 40 镑。',
+            quality: 'best',
+            feedback: '先问差异再按自己的使用场景决策，40 镑的差价花得明明白白。',
+          },
+          {
+            en: 'The 89 one, please.',
+            zh: '就 89 的吧。',
+            quality: 'ok',
+            feedback: '选了便宜件；如果日常修图看视频，色准差异值得先问一句。',
+          },
+          {
+            en: 'Do it free — the screen was clearly weak from the factory.',
+            zh: '免费修——这屏明显是出厂就有问题。',
+            quality: 'weak',
+            feedback: '摔落是外因不是质量问题；指责式开场只会让报价变硬。',
+          },
+        ],
+        speechTip: 'aftermarket 读 /ˈɑːf-tə-mɑː-kɪt/；genuine 读 /ˈde-nju-ɪn/。',
+      },
+      {
+        system: {
+          en: 'Whichever part — is your data backed up? We can\'t guarantee contents during a screen swap.',
+          zh: '无论选哪种配件——您数据备份了吗？换屏过程中我们无法保证数据完好。',
+        },
+        choices: [
+          {
+            en: 'Backed up to my laptop last night — but I\'ll double-check the photo folder right now before handing it over.',
+            zh: '昨晚备到笔记本电脑了——不过交机前我现在再核对一遍相册。',
+            quality: 'best',
+            feedback: '已备份+当场复核，把数据风险压到最低，技师也放心。',
+          },
+          {
+            en: 'No backup... is that a problem?',
+            zh: '没备份……这有问题吗？',
+            quality: 'ok',
+            feedback: '发现问题了；先去店里角落备份或回家备份，别裸奔送修。',
+          },
+          {
+            en: 'You deal with the data. I don\'t care.',
+            zh: '数据你们处理。我不在乎。',
+            quality: 'weak',
+            feedback: '数据丢失无法复原，\"不在乎\"的代价可能是几年照片；备份是机主的责任。',
+          },
+        ],
+        speechTip: 'backed up 连读 /bækt-ʌp/；swap 读 /swɒp/。',
+      },
+      {
+        system: {
+          en: 'Two hours today if the part behaves — otherwise first thing tomorrow.',
+          zh: '配件没问题的话今天两小时就好——否则就明早第一批。',
+        },
+        choices: [
+          {
+            en: 'Two hours works — I\'ll be at the café across the road. Could you text me the moment it\'s done?',
+            zh: '两小时没问题——我在马路对面咖啡店等。修好能发短信告诉我吗？',
+            quality: 'best',
+            feedback: '接受时间+约定通知方式，等待安排明明白白。',
+          },
+          {
+            en: 'Tomorrow morning is fine.',
+            zh: '明天上午也行。',
+            quality: 'ok',
+            feedback: '接受改期没问题；如果今天能修，多跑一趟不如就地等。',
+          },
+          {
+            en: 'Now! I have calls all afternoon!',
+            zh: '现在就修！我一下午都有会！',
+            quality: 'weak',
+            feedback: '催促改变不了维修工序；换屏有既定流程，急着拿反而容易返工。',
+          },
+        ],
+        speechTip: 'the moment it\'s done 连读 /ðə-ˈməʊ-mən-ɪts-ˈdʌn/；across the road 连读 /ə-ˈkrɒs-ðə-rəʊd/。',
+      },
+      {
+        system: {
+          en: 'We\'ll text you. The warranty covers the new screen and its touch function for 90 days.',
+          zh: '我们会发短信。保修涵盖新屏幕及其触控功能，为期 90 天。',
+        },
+        choices: [
+          {
+            en: 'Does it also cover water damage if the seal is disturbed during the swap — or strictly the screen itself?',
+            zh: '如果换屏时密封被破坏导致进水，保修也涵盖吗——还是只限屏幕本身？',
+            quality: 'best',
+            feedback: '把保修边界问到底，出问题时才知道能不能找回来。',
+          },
+          {
+            en: 'Good to know, thanks.',
+            zh: '了解了，谢谢。',
+            quality: 'ok',
+            feedback: '记下了保修范围；边界条款（如进水）值得再确认一句。',
+          },
+          {
+            en: 'Warranties are just marketing. Whatever.',
+            zh: '保修就是营销话术。随便。',
+            quality: 'weak',
+            feedback: '犬儒态度省不了心；90 天保修真出问题就能省一次维修费。',
+          },
+        ],
+        speechTip: 'seal（密封）读 /siːl/；disturbed 读 /dɪ-ˈstɜːbd/。',
+      },
+      {
+        system: {
+          en: 'All set — genuine part, as you chose. Give it a proper test here at the counter.',
+          zh: '修好了——按您选的原厂屏装好了。请在柜台充分测试一下。',
+        },
+        choices: [
+          {
+            en: 'Testing now — camera, Face ID, and the top strip that was missing taps... all responsive. Card, please.',
+            zh: '现在测——相机、面容 ID，还有之前失灵的顶部区域……都灵敏了。刷卡。',
+            quality: 'best',
+            feedback: '按故障点逐项验证再付款，维修闭环滴水不漏。',
+          },
+          {
+            en: 'Looks fine. Thanks.',
+            zh: '看着挺好。谢谢。',
+            quality: 'ok',
+            feedback: '只看外观不算测试；原故障点必须当场验证。',
+          },
+          {
+            en: 'Trust you. I\'ll test at home.',
+            zh: '信你。回家再测。',
+            quality: 'weak',
+            feedback: '离店后发现触控问题就要再跑一趟；柜台两分钟的事别拖。',
+          },
+        ],
+        speechTip: 'responsive 读 /rɪ-ˈspɒn-sɪv/；Face ID 读 /feɪs-aɪ-ˈdiː/。',
+      },
+    ],
+    completion: {
+      en: 'Symptom precise, parts compared, data secured, warranty pinned, tested at the counter — your phone lives another day.',
+      zh: '症状精准、配件比清、数据保住、保修问透、柜台验机——手机再战一年。',
+    },
+  },
+  {
+    id: 'b1-lunch-colleague',
+    level: 'B1',
+    category: '社交',
+    title: 'Lunch with the New Colleague',
+    titleZh: '邀新同事吃午餐',
+    minutes: 6,
+    intro: {
+      en: 'A new teammate, Sam, joined on Monday. It is Wednesday, and you want to make the first lunch move.',
+      zh: '新同事 Sam 周一入职。今天周三，你想迈出第一顿午餐的邀请。',
+    },
+    roles: {
+      system: { name: 'Sam', nameZh: '新同事 Sam' },
+      user: { name: 'Teammate', nameZh: '老成员' },
+    },
+    tips: [
+      '邀请带具体信息：\"There\'s a good ramen place round the corner — want to grab lunch?\"',
+      '同事有顾虑（忌口）就给选项，别替人做主。',
+      '账单 AA 最简单：\"Shall we split this?\"（我们分摊吧？）',
+    ],
+    keyPhrases: [
+      { en: 'Want to grab lunch together?', zh: '一起吃个午饭？' },
+      { en: 'They do a mild broth, if spice is a concern.', zh: '他们有不辣的汤底，怕辣也没关系。' },
+      { en: 'Shall we split this?', zh: '我们把这单分摊了吧？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Morning! Still finding the printer, honestly — this building has a sense of humour.',
+          zh: '早上好！说实话我还没找到打印机——这栋楼很有幽默感。',
+        },
+        choices: [
+          {
+            en: 'Took me a week too. There\'s a decent ramen place round the corner — want to grab lunch together? I\'ll show you the printer trick with it.',
+            zh: '我也找了一周。拐角有家不错的拉面店——一起吃午饭？顺便告诉你打印机的窍门。',
+            quality: 'best',
+            feedback: '共情+具体邀约+附加价值（打印机窍门），新人想拒绝都难。',
+          },
+          {
+            en: 'It\'s downstairs, next to finance.',
+            zh: '在楼下，财务部旁边。',
+            quality: 'ok',
+            feedback: '回答了问题但没有邀约；信息给完就散，关系建立少了一步。',
+          },
+          {
+            en: 'Ask the office manager. I\'m buried today.',
+            zh: '问行政经理吧。我今天忙死了。',
+            quality: 'weak',
+            feedback: '新人第一周的一句闲聊不是打扰；把门关上团队就冷了一度。',
+          },
+        ],
+        speechTip: 'round the corner 连读 /raʊnd-ðə-ˈkɔː-nə/；grab lunch 连读 /ɡræb-lʌntʃ/。',
+      },
+      {
+        system: {
+          en: 'Ramen sounds perfect — how spicy are we talking? I\'m a lightweight.',
+          zh: '拉面听起来很好——有多辣？我不太能吃辣。',
+        },
+        choices: [
+          {
+            en: 'They do a mild soy-butter broth — zero risk. Let\'s leave at 12:15 sharp; the queue turns silly after half past.',
+            zh: '有不辣的黄油豆汤底——零风险。我们 12:15 准时走，过了半点排队会排到崩溃。',
+            quality: 'best',
+            feedback: '接住忌口顾虑+给出避峰策略，安排周到得像老手。',
+          },
+          {
+            en: 'It\'s nice food. You\'ll like it.',
+            zh: '东西挺好吃的。你会喜欢的。',
+            quality: 'ok',
+            feedback: '安心话说了，但辣度与排队时间两个实际问题没答。',
+          },
+          {
+            en: 'Everything there is extremely spicy. Character building.',
+            zh: '那边的东西都特辣。锻炼意志。',
+            quality: 'weak',
+            feedback: '明知对方怕辣还推全辣店；幽默不是建立在别人的胃上。',
+          },
+        ],
+        speechTip: 'lightweight（不胜酒力/怕辣的人）读 /ˈlaɪt-weɪt/；soy-butter 连读 /sɔɪ-ˈbʌ-tə/。',
+      },
+      {
+        system: {
+          en: 'So many options... what\'s actually good here?',
+          zh: '选择太多了……这里到底什么好吃？',
+        },
+        choices: [
+          {
+            en: 'Tonkotsu is the classic, but the grilled mackerel set is the quiet star. Fancy sharing a gyoza plate to start?',
+            zh: '豚骨是经典款，但烤青花鱼套餐才是隐藏王牌。要不要先分一份煎饺？',
+            quality: 'best',
+            feedback: '推荐有层次（经典+隐藏款）+提出分享开场菜，点餐变社交。',
+          },
+          {
+            en: 'Everything is quite good here, honestly.',
+            zh: '说实话这儿样样都不错。',
+            quality: 'ok',
+            feedback: '没有错误信息但等于没推荐；新人要的是答案不是民主。',
+          },
+          {
+            en: 'Two chef\'s specials for the lady! Trust me on this.',
+            zh: '给这位女士来两份主厨特选！信我的。',
+            quality: 'weak',
+            feedback: '替人做主+\"the lady\" 的称呼也不合适；问过喜好再点。',
+          },
+        ],
+        speechTip: 'tonkotsu 读 /tɒn-ˈkɒt-suː/；mackerel 读 /ˈmæ-kə-rəl/。',
+      },
+      {
+        system: {
+          en: 'Honestly? I\'m still nervous about the Hartwell project...',
+          zh: '说真的……我对 Hartwell 项目还是挺紧张的……',
+        },
+        choices: [
+          {
+            en: 'Normal for week one. I\'ll add you to the project channel this afternoon — lurk first, nobody expects instant answers there.',
+            zh: '第一周都这样。今天下午我把你拉进项目频道——先潜水观察，没人指望你立刻回答。',
+            quality: 'best',
+            feedback: '把焦虑正常化+给出可执行的第一步，新人安全感立刻建立。',
+          },
+          {
+            en: 'You\'ll be fine. Don\'t worry.',
+            zh: '你会没事的。别担心。',
+            quality: 'ok',
+            feedback: '安慰到位但空泛；一个具体的动作（拉频道、约答疑）比三句安心话有用。',
+          },
+          {
+            en: 'It\'s not that hard, really. Anyone can do it.',
+            zh: '其实没那么难。谁都能做。',
+            quality: 'weak',
+            feedback: '对方的紧张被一句话否定；先接情绪再给方法才是职场情商。',
+          },
+        ],
+        speechTip: 'lurk 读 /lɜːk/；nervous about 连读 /ˈnɜː-vəs-ə-ˈbaʊt/。',
+      },
+      {
+        system: {
+          en: 'This was exactly what I needed. Shall we split this?',
+          zh: '这顿饭来得正好。我们把这单分了吧？',
+        },
+        choices: [
+          {
+            en: 'Split works — workday lunches stay simple. The treat-yourselves version can wait for a Friday.',
+            zh: '分摊好——工作日午餐从简。请客版留给周五。',
+            quality: 'best',
+            feedback: '干脆接受 AA 并划定\"请客\"的场合，关系边界清爽。',
+          },
+          {
+            en: 'I\'ll get this one — call it a welcome.',
+            zh: '这顿我来——就当欢迎你。',
+            quality: 'ok',
+            feedback: '大方没错，只是首次午餐就请客反而让对方欠了人情；AA 更轻松。',
+          },
+          {
+            en: 'You ordered first, so it\'s only fair you get it.',
+            zh: '你先点的，所以理应你付。',
+            quality: 'weak',
+            feedback: '把账单变成算术题很伤气氛；AA 是最不欠谁的方式。',
+          },
+        ],
+        speechTip: 'split 读 /splɪt/；treat yourselves 连读 /triːt-jə-ˈselvz/。',
+      },
+      {
+        system: {
+          en: 'Thanks — that was a proper break. Same time next week?',
+          zh: '谢谢——这真是好好的休息。下周这个时间？',
+        },
+        choices: [
+          {
+            en: 'Any time. Channel invite is coming this afternoon, plus the printer trick — my real gift to you.',
+            zh: '随时奉陪。频道邀请下午就到，还有打印机窍门——那才是我送你的真礼。',
+            quality: 'best',
+            feedback: '接住再会邀约+兑现承诺清单， Lunch 关系变成工作盟友。',
+          },
+          {
+            en: 'See you at the standup.',
+            zh: '站会上见。',
+            quality: 'ok',
+            feedback: '简短自然；把\"下周同时间\"答应下来会更暖。',
+          },
+          {
+            en: 'Anyway, back to my emails.',
+            zh: '总之，我回去处理邮件了。',
+            quality: 'weak',
+            feedback: '对方已经伸出橄榄枝，冷收尾等于把它折断；一句话的成本，关系的复利。',
+          },
+        ],
+        speechTip: 'standup 读 /ˈstæn-dʌp/；invite 读 /ˈɪn-vaɪt/（名词）。',
+      },
+    ],
+    completion: {
+      en: 'Invitation with specifics, menu rescue, bill without drama — lunch is the oldest onboarding tool, and it still works.',
+      zh: '邀请有细节、点餐有救场、账单无戏码——午餐是最古老的融入工具，至今好用。',
+    },
+  },
+  {
+    id: 'b1-museum-visit',
+    level: 'B1',
+    category: '文化',
+    title: 'Two Hours at the Maritime Museum',
+    titleZh: '海事博物馆参观',
+    minutes: 6,
+    intro: {
+      en: 'You have two free hours in the city and choose the Maritime Museum. The ticket desk is right ahead.',
+      zh: '你在城里有两小时空闲，选了海事博物馆。售票处就在前方。',
+    },
+    roles: {
+      system: { name: 'Ticket Clerk', nameZh: '售票员' },
+      user: { name: 'Visitor', nameZh: '观众' },
+    },
+    tips: [
+      '票价+附加项一起问：\"Is there a separate fee for the special exhibition?\"',
+      '拍照规则提前确认：\"Is photography allowed?\"（允许拍照吗？）',
+      '时间有限就请工作人员标出精华路线。',
+    ],
+    keyPhrases: [
+      { en: 'Is there a separate fee for the special exhibition?', zh: '特展需要另外付费吗？' },
+      { en: 'Is photography allowed inside?', zh: '馆内允许拍照吗？' },
+      { en: 'Could you mark the highlights route on the map?', zh: '能在地图上标出精华路线吗？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Welcome to the Maritime Museum! Adult entry is 12; the audio guide is 4 extra.',
+          zh: '欢迎来到海事博物馆！成人票 12 镑；语音导览加 4 镑。',
+        },
+        choices: [
+          {
+            en: 'One adult with the guide, please — and is there a separate fee for the special exhibition?',
+            zh: '一张成人票带导览——特展需要另外付费吗？',
+            quality: 'best',
+            feedback: '购票+追问特展费用，预算一次算清，柜台前不返工。',
+          },
+          {
+            en: 'One ticket, please.',
+            zh: '一张票。',
+            quality: 'ok',
+            feedback: '购票干脆；导览和特展费用没问，进去后还得回来补。',
+          },
+          {
+            en: 'Twelve pounds? Museums should be free for everyone!',
+            zh: '12 镑？博物馆就该对所有人免费！',
+            quality: 'weak',
+            feedback: '向售票员发表制度演讲改变不了票价；要省钱可以问免费开放日。',
+          },
+        ],
+        speechTip: 'audio guide 连读 /ˈɔː-diəʊ-ɡaɪd/；separate fee 读 /ˈse-prət-fiː/。',
+      },
+      {
+        system: {
+          en: 'The special exhibition, Vikings of the North Sea, is 6 — or 16 combined with entry; it runs until January.',
+          zh: '特展\"北海维京\"6 镑——或与门票合并 16 镑；展期到一月。',
+        },
+        choices: [
+          {
+            en: 'How long does the Vikings part usually take — and is entry timed?',
+            zh: '维禁部分一般要看多久——进入是分时段的吗？',
+            quality: 'best',
+            feedback: '两个问题决定两小时怎么分配，时间管理型观众的标准问法。',
+          },
+          {
+            en: 'The combined 16, please.',
+            zh: '要 16 镑的联票。',
+            quality: 'ok',
+            feedback: '决策效率高；\"分时段进入\"没问，可能到场即被限流。',
+          },
+          {
+            en: 'Vikings? Boring. Just the basics.',
+            zh: '维京？无聊。就要基础票。',
+            quality: 'weak',
+            feedback: '特展常是镇馆精华；\"无聊\"的判断最好建立在问过内容之后。',
+          },
+        ],
+        speechTip: 'timed entry 读 /taɪmd-ˈen-tri/；Vikings 读 /ˈvaɪ-kɪŋz/。',
+      },
+      {
+        system: {
+          en: 'Entry to Vikings is timed every 30 minutes. Photography is fine without flash; the special room is no-photos. Free lockers sit past the cloakroom.',
+          zh: '维京展每 30 分钟放一批。拍照可以但不能开闪光灯；特展厅内禁止拍照。免费储物柜在衣帽间过去一点。',
+        },
+        choices: [
+          {
+            en: 'No flash in the special room — got it. Would a small cabin backpack fit the lockers?',
+            zh: '特展厅禁闪光——明白了。小号登机背包放得进储物柜吗？',
+            quality: 'best',
+            feedback: '复述规则确认理解+追问柜子尺寸，细节控的完美剧本。',
+          },
+          {
+            en: 'OK, thanks.',
+            zh: '好的，谢谢。',
+            quality: 'ok',
+            feedback: '规则收下了；背包能不能存这种实际问题多问一句不亏。',
+          },
+          {
+            en: 'I\'ll use flash anyway — it\'s quicker than adjusting settings.',
+            zh: '我还是会用闪光灯——比调设置快。',
+            quality: 'weak',
+            feedback: '闪光灯伤展品也扰人；\"快\"不能成为违反规则的借口。',
+          },
+        ],
+        speechTip: 'cloakroom 读 /ˈkləʊk-ruːm/；locker 读 /ˈlɒ-kə/。',
+      },
+      {
+        system: {
+          en: 'Anything else before you head in?',
+          zh: '进馆之前还需要别的吗？',
+        },
+        choices: [
+          {
+            en: 'I have about two hours — could you mark the highlights route on the map?',
+            zh: '我大概有两小时——能在地图上给我标出精华路线吗？',
+            quality: 'best',
+            feedback: '交代时间预算+要精华路线，有限时间看最多真品。',
+          },
+          {
+            en: 'Where\'s a good place to start?',
+            zh: '从哪儿开始看比较好？',
+            quality: 'ok',
+            feedback: '问了对但笼统；给出自己的时间才能换来定制路线。',
+          },
+          {
+            en: 'Where\'s the gift shop? I like to plan backwards.',
+            zh: '礼品店在哪？我喜欢倒着规划。',
+            quality: 'weak',
+            feedback: '先逛商店后看展的时间管理，本末倒置；展览才是主角。',
+          },
+        ],
+        speechTip: 'highlights 读 /ˈhaɪ-laɪts/；route 读 /ruːt/（英式）或 /raʊt/。',
+      },
+      {
+        system: {
+          en: 'Start on floor two with the ship-model room, then follow the gold numbers. Last entry to Vikings is 5:15; we close at six.',
+          zh: '从二层船模厅开始，然后跟着金色数字走。维京展最后入场 5:15；六点闭馆。',
+        },
+        choices: [
+          {
+            en: 'Floor two, gold numbers, 5:15 last entry — that\'s a plan. Thank you for the details.',
+            zh: '二层、金色数字、5:15 最后入场——计划成立。谢谢你讲得这么细。',
+            quality: 'best',
+            feedback: '复述三要素+致谢，参观动线清清楚楚。',
+          },
+          {
+            en: 'Great, thanks.',
+            zh: '太好了，谢谢。',
+            quality: 'ok',
+            feedback: '礼貌到位；把 5:15 复述一遍更保险。',
+          },
+          {
+            en: 'Maps ruin the adventure. I\'ll wander.',
+            zh: '地图毁了探险感。我随便逛。',
+            quality: 'weak',
+            feedback: '随便逛在两小时里大概率错过精华；冒险精神留给第二次来。',
+          },
+        ],
+        speechTip: 'ship-model 连读 /ʃɪp-ˈmɒ-dəl/；last entry 连读 /lɑːst-ˈen-tri/。',
+      },
+      {
+        system: {
+          en: 'Enjoy! And if you need fuel, the café does a decent scone.',
+          zh: '参观愉快！要是需要补充能量，咖啡店的司康饼不错。',
+        },
+        choices: [
+          {
+            en: 'Scone at four, museum until six — thank you for being so thorough!',
+            zh: '四点吃司康，看到六点闭馆——谢谢你讲得这么周到！',
+            quality: 'best',
+            feedback: '把建议编进自己的行程再致谢，接待员的好意物尽其用。',
+          },
+          {
+            en: 'Thank you!',
+            zh: '谢谢！',
+            quality: 'ok',
+            feedback: '有礼；接住司康这个友好细节会更有人情味。',
+          },
+          {
+            en: 'Café prices are daylight robbery. I brought sandwiches.',
+            zh: '咖啡店的价格就是明抢。我带了三明治。',
+            quality: 'weak',
+            feedback: '还没消费先骂价，好意变尴尬；自带食物安静吃就好，不必宣言。',
+          },
+        ],
+        speechTip: 'scone 读 /skɒn/（英式）或 /skəʊn/；thorough 读 /ˈθʌ-rə/。',
+      },
+    ],
+    completion: {
+      en: 'Tickets decoded, exhibition timed, rules respected, highlights mapped — two hours, zero regrets.',
+      zh: '票价算清、特展约好、规则守足、路线标好——两小时，零遗憾。',
     },
   },
 ];
