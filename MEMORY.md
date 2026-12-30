@@ -1033,3 +1033,68 @@
 - server.rar `0bf4df85…` / 手机 APK `602D06C1…` / 平板 APK `94DFD3E5…` /
   windows zip `3A583DD2…`（全部为最新构建，部署后 admin 后台按 platform 上传）。
 - WPF/Rust 产物暂不入 Up（Phase 1 可跑后才打包）。
+
+### 6.43 Phase 1 听写核心闭环：WPF + Rust 双端完成（可跑 MVP）
+
+#### 一、实现范围（提交 4aefceb，已推送）
+- **WPF**（client-wpf/，net8.0-windows，TreatWarningsAsErrors）：三视图单窗口
+  （登录 → 课程库 → 听写工作室）。Models/ApiModels.cs（Lesson/LoginResponse/
+  LessonsResponse 带 JsonPropertyName）；Services/TokenStore.cs（DPAPI CurrentUser
+  保护存 %APPDATA%\LinguaPulse\session.bin，损坏降级为无会话）；Services/ApiClient.cs
+  （HttpClient 20s 超时，登录/课程/语音合成，错误体 {error} 结构化转用户文案）；
+  Services/DictationDiff.cs（LCS 对齐移植，GeneratedRegex 归一化）；MainWindow
+  （登录表单、难度筛选 ComboBox、LBS 课程模板、播放/停止、四色 chips 结果卡、
+  译文/IPA 揭示、上一课/下一课、MediaPlayer + Temp 文件缓存）。csproj 加
+  System.Security.Cryptography.ProtectedData 8.0.0 + Compile Remove Tests glob
+  （否则测试项目源码被主项目吞进去报 CS0246）。
+- **WPF 测试**：LinguaPulse.Wpf.Tests（xunit 2.9.2）DictationDiffTests 8/8 ✅；
+  `dotnet build -c Release` 0 警告。断言教训：替换合并产出 1 个 Wrong（不是 2）；
+  多写场景 matched=3、accuracy=75%（3/(3+1)）——先按算法实际行为校准断言。
+- **Rust**（client-rust/，edition 2024）：src/lib.rs（pub mod api/audio/diff/secure）
+  + main.rs（eframe 0.38 `fn ui(&mut self, ui, frame)`）。api.rs（ureq 2.12.1，
+  AgentBuilder.timeout(20s)，camelCase serde）；diff.rs（LCS 移植 + 8 tests）；
+  secure.rs（keyring 3，服务名 LinguaPulse/desktop-session）；audio.rs（rodio 0.23
+  Player + MixerDeviceSink）；main.rs（三视图 egui、后台线程 TTS 合成 + mpsc
+  回传、音频缓存 HashMap、登录态恢复 keyring → 静默拉课、CJK 字体注入）。
+  `cargo test` 11/11 ✅；`cargo build` 0 警告；`cargo clippy --all-targets
+  -- -D warnings` ✅。
+- **E2E 真机冒烟**（voice_e2e seed 8792，e2eadmin）：WPF 侧
+  D:\Temp\opencode\wpf_smoke（csproj Compile Include 直编 WPF 源码，运行真链路）
+  SMOKE 8/8；Rust 侧 `cargo run --example live_smoke` SMOKE 8/8——
+  登录 → 42 课 → TTS MP3 23,472 B → 对齐校验全绿。
+
+#### 二、本轮新坑（下次直坑）
+- **TTS 格式铁律：MP3 only**。内置 Edge TTS（edge_tts.js FORMAT_CONFIG）只支持
+  mp3/webm，Microsoft read-aloud 端点拒 WAV/PCM（400 "Edge TTS upstream rejected
+  the request"）——最初按 tts_proxy 白名单选了 wav，E2E 才发现。两端统一 mp3：
+  WPF MediaPlayer 原生、rodio 默认 feature（symphonia-mp3）原生解码。
+- **Edge 输出的 MP3 无 ID3 标签**，直接 0xFF F3 MPEG 帧头开头——头校验要兼容
+  两种（ID3 或 0xFF Ex sync）。
+- **rodio 0.23 API**（相对旧版大改）：Sink → Player（append/stop/empty/is_paused）；
+  `Player::connect_new(&Mixer)`；DeviceSinkBuilder/MixerDeviceSink/DeviceSinkError
+  在 `rodio::stream::` 子模块（root 无 re-export）；Decoder 在 `rodio::decoder::`
+  （root 无 Decoder，只有 Player）；`Decoder::try_from(File)` ✅（自动 BufReader +
+  seek 优化）；MixerDeviceSink::log_on_drop(false) 是 &mut 方法；mp3 是默认 feature。
+- **ureq 2 语法**：Agent.post/get 参数是 &str —— 要 `&self.url(...)`（String 取引用）；
+  Response 没有 .ok() —— 用 `(200..300).contains(&response.status())`；
+  错误处理 ureq::Error::Status(status, response)/Transport(transport)。
+- **serde camelCase**：LoginResponse/PublicUser 必须 `#[serde(rename_all =
+  "camelCase")]`（expiresAt/displayName），否则静默 None。
+- **egui 默认字体无 CJK**：中文全是豆腐块。启动注入系统字体
+  （C:\Windows\Fonts\msyh.ttc → FontData::from_owned + families.push，両 family），
+  多平台候选列表降级。
+- **clippy -D warnings 常客**：new_without_default（ApiClient 补 Default 委托）；
+  collapsible_if —— edition 2024 可用 let-chains `if let A && B && C` 合并嵌套 if；
+  unused_must_use（save_session 的 Result 必须 let _ = 或 eprintln）。
+- **ureq 冒烟首跑 RelativeUrlWithoutBase**：ApiClient::new() 后忘 configure(base)
+  就 login，URL 成了相对路径——示例/测试要先 configure。
+- **cargo 不在会话 PATH**：用 %USERPROFILE%\.cargo\bin\cargo.exe 全路径；
+  PowerShell 里 cargo stderr 触发 NativeCommandError + 假 exit 1（输出 ok 即真过）。
+
+#### 三、收尾与产物
+- copy-to-up.py 门禁通过：Up/server 3874 files，server.rar 443,801,184 B
+  4221 entries，SHA-256 `abfed2a24bfeaac23791b3822f8a9a088ec7a6a9a0ffbbb5932e17ede4b71446`。
+- docs/client_port_checklist.md Phase 1 全勾（含决策记录）。
+- WPF/Rust 产物仍未入 Up（Phase 2 后再打包）。
+- **下一步 Phase 2**：学习主环（home 全卡片族 / library / 词冲刺 / 生词本云同步 /
+  场景训练器）→ 发音评估 → 绘本阅读器。
