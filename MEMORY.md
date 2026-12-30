@@ -882,3 +882,14 @@
 - **坑位记录**：①集成测试 mock `globalThis.fetch` 会拦截测试自己发往服务器的请求——mock 必须按 URL（/chat/completions）分流，其余透传原始 fetch，否则断言拿到假 200；②UI 的 `.scene-choice` 顺序是按场景 id 打乱的（sceneShuffledOrder），DOM 第一个 ≠ best，断言只能依赖 feedback 的质量 pill 文本；③场景播放器停留时目录级过滤按钮不可见，Playwright 需先点「返回列表」再操作过滤器。
 - **部署包**：copy-to-up.py 全门禁通过（lint/tsc/npm test 87/87/MySQL 5/5）；`Up/server` 3869 文件 / 546,766,045 字节，`Up/server.rar` SHA-256 `17544d0d8a8c4bfa88e61bf9db09e32edbab75a812468a7e02a0a3435daa90da`（55 关键文件校验）。本批含前端改动（client_scenes.js/styles.css），bundle hash 会更新。
 - **下一步**：生产机 english.docsop.com 部署（累积四批场景 + AI 分支；部署后重建被覆盖的友链）；第五批 20 场景（80→100）可选；生产启用需管理员在控制台配置真实 AI 端点。
+
+### ⏸ 断点备忘（2026-12-30 傍晚 → 晚上继续）
+
+- **已完成并推送**：第四批 20 场景（`ae46ef7`，80/100，每级 20）；B2/C1 AI 深度应答分支（`381e6d5`，scene_ai.js + app.js 端点 + client_scenes.js 气泡/按钮）。npm test **87/87**；浏览器冒烟：经典 10/10、AI 专项 5/5。MEMORY.md §6.36–6.38 已补。
+- **部署包就绪**：`Up/server` 3869 文件 / `Up/server.rar` SHA-256 `17544d0d8a8c4bfa88e61bf9db09e32edbab75a812468a7e02a0a3435daa90da`（55 关键文件校验）。无 schema 变更。本批含前端改动（client_scenes.js/styles.css），bundle hash 已更新（不再是 c7313b0515a4）。
+- **晚上待办（按优先级）**：
+  1. 生产部署 english.docsop.com：上传/解压 server.rar → npm run build && npm run start；部署后重建被覆盖的友链；管理员在控制台配置真实 AI 端点（启用后目录 aiCoach.enabled 才为 true，B2/C1 才出现 AI 按钮）。
+  2. 可选：第五批 20 场景（80→100，每级 25），主题与已有 80 个错开；追加走 node 脚本（String.raw 保 `\'` 转义 + 尾锚 `];`），断言更新：cloud.test.js total 80→100 / byLevel 20→25、smoke_scenes.py cards 80→100 / B1 20→25、validate_batch4.mjs 的 want/batch4 清单。
+  3. 可选：client_help.js 场景章节补 AI 深度应答说明（入口条件：B2/C1 + 管理员启用 + 选非 best 台词）。
+- **E2E 辅助**（D:\Temp\opencode\scenes_e2e\）：smoke_scenes.py（经典 10 步）、smoke_scenes_ai.py（AI 5 步）、validate_batch4.mjs（数据校验）、check_batch4.mjs（进度）；debug_ai_*.py 可删。服务器：`node D:\Temp\opencode\voice_e2e\seed_and_start.mjs`（8792，admin e2eadmin/E2eAdmin123，JSON store db.json）；跑完记得杀 8792 listener。
+- **测试用户**：E2E store 里已存在 sceneai / scenedbg / scenedbg2（密码 ScenePass123），AI 冒烟脚本 409 时自动改走登录。
