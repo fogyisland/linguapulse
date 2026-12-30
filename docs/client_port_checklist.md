@@ -71,12 +71,21 @@ POST /api/assess/speech      （发音评估）
       `cargo build` ✅ + `cargo clippy -- -D warnings` ✅
 - [x] WPF/Rust 首次构建验证
 
-### Phase 1 — 听写核心闭环（可跑 MVP）
+### Phase 1 — 听写核心闭环（可跑 MVP）✅ 本会话完成
 
-- [ ] WPF：登录页（/api/auth/login，token 安全存储）→ 课程列表（/api/lessons）→ 听写工作室
-      （studio_player 对齐：拉课文 → TTS 播放 → 输入 → NW 对齐校验 → 结果卡）
-- [ ] Rust：同上（egui 版；对齐算法先本地移植 NW，完成后提议下沉 server）
-- [ ] 共用：两端的 API client + token 存储规范（WPF: DPAPI 保护；Rust: keyring crate）
+- [x] WPF：登录页（/api/auth/login，DPAPI 保护存 %APPDATA%\LinguaPulse\session.bin）→ 课程库
+      （/api/lessons + 难度筛选）→ 听写工作室（播放/停止/输入 → LCS 对齐校验 → 四色 chips 结果卡
+      + 译文/IPA 揭示、上一课/下一课）
+      `dotnet build -c Release` 0 警告；`dotnet test` 8/8（DictationDiffTests）
+- [x] Rust：同 scope egui 版（ureq 2 HTTP / rodio 0.23 播放 / keyring 3 存储；
+      后台线程合成 TTS + mpsc 回传；CJK 字体注入 msyh.ttc）
+      `cargo build` 0 警告；`cargo test` 11/11；`cargo clippy --all-targets -- -D warnings` ✅
+- [x] 共用：两端的 API client + token 存储规范（WPF: DPAPI 保护；Rust: keyring crate）
+- [x] E2E 真机冒烟（voice_e2e seed 8792）：WPF `D:\Temp\opencode\wpf_smoke`（SMOKE 8/8）+
+      Rust `cargo run --example live_smoke`（SMOKE 8/8）——登录→42 课→TTS MP3→校验全链路
+- [x] 关键决策：TTS 用 **MP3**（内置 Edge 路径只出 mp3/webm，Microsoft 端点拒 WAV/PCM；
+      WPF MediaPlayer 与 rodio symphonia-mp3 均原生解码）；对齐算法 LCS 移植与 Dart 版
+      逐行为一致（相邻 miss/extra 合并 substitution；accuracy = matched/(expected+extra)）
 
 ### Phase 2 — 学习主环
 

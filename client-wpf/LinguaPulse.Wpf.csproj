@@ -8,8 +8,16 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>LinguaPulse.Wpf</RootNamespace>
     <AssemblyName>LinguaPulse</AssemblyName>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="LinguaPulse.Wpf.Tests\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+  </ItemGroup>
 
 </Project>
