@@ -1,6 +1,6 @@
 /**
  * Scene-based English learning content — CEFR B2 (work & study).
- * Five scenes with register control (formal vs semi-formal), hedging and
+ * Ten scenes with register control (formal vs semi-formal), hedging and
  * negotiation language, plus longer system turns.
  */
 
@@ -530,6 +530,976 @@ export const B2_SCENES = [
     completion: {
       en: 'Question sharpened, methods sized, attribution fixed, timeline buffered — your thesis is on a healthy track.',
       zh: '问题聚焦、方法定模、引用合规、时间留缓冲——论文进度健康。',
+    },
+  },
+  {
+    id: 'b2-performance-review',
+    level: 'B2',
+    category: '职场',
+    title: 'Quarterly Performance Review',
+    titleZh: '季度绩效面谈',
+    minutes: 7,
+    intro: {
+      en: 'It is your first quarterly review at the company. Your manager has booked a 30-minute one-on-one.',
+      zh: '这是你入职后的第一次季度绩效面谈，主管预约了 30 分钟的一对一。',
+    },
+    roles: {
+      system: { name: 'Manager', nameZh: '部门经理' },
+      user: { name: 'Employee', nameZh: '员工' },
+    },
+    tips: [
+      '自评用数据说话："I shipped two features that cut load time by 30%."',
+      '谈短板要带改进计划："X is my gap; my plan is Y."',
+      '争取资源要具体："A senior reviewer would help me deliver Y."',
+    ],
+    keyPhrases: [
+      { en: 'In Q3 I delivered X, which improved Y.', zh: '三季度我交付了 X，改进了 Y。' },
+      { en: 'My gap is delegation — my plan is to fix it with...', zh: '我的短板是授权，我的改进计划是……' },
+      { en: 'What would "exceeds expectations" look like next quarter?', zh: '下季度"超出预期"的标准是什么？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Thanks for making time. Let\'s start with the wins — what are you proudest of this quarter?',
+          zh: '谢谢抽时间。先聊亮点——这个季度你最自豪的是什么？',
+        },
+        choices: [
+          {
+            en: 'Shipping the search redesign on time — search usage is up 22% and related support tickets dropped by half.',
+            zh: '搜索改版按时上线——使用量涨了 22%，相关工单少了一半。',
+            quality: 'best',
+            feedback: '成果+两个量化指标，一分钟立住"高绩效"人设。',
+          },
+          {
+            en: 'I worked very hard on many things this quarter.',
+            zh: '这季度我在很多事情上都非常努力。',
+            quality: 'ok',
+            feedback: '态度分满分、事实分零分；评审要的是可验证的成果。',
+          },
+          {
+            en: 'Honestly? Keeping my head down and surviving the reorg.',
+            zh: '说实话？低头干活，在组织调整里活下来。',
+            quality: 'weak',
+            feedback: '自嘲式开场会让评审失去锚点，把你的贡献也一并抹掉。',
+          },
+        ],
+        speechTip: 'redesign 读 /ˌriː-dɪ-ˈzaɪn/；22% 读 "twenty-two percent"。',
+      },
+      {
+        system: {
+          en: 'Strong numbers. Where do you feel you fell short?',
+          zh: '数字漂亮。你觉得自己哪里没做到位？',
+        },
+        choices: [
+          {
+            en: 'I underestimated the migration — it slipped two weeks. I\'ve since started buffer-planning every estimate.',
+            zh: '我低估了迁移的难度——延误了两周。之后我开始给每个估算留缓冲。',
+            quality: 'best',
+            feedback: '认领+具体改进动作，这是面试级的短板答案。',
+          },
+          {
+            en: 'Nothing major comes to mind, really.',
+            zh: '真想不起来什么大的问题。',
+            quality: 'ok',
+            feedback: '完全想不起短板显得缺乏自省；准备一个"真短板+改进"更可信。',
+          },
+          {
+            en: 'The timeline was unrealistic. Not my fault.',
+            zh: '时间表本来就不现实。不是我的错。',
+            quality: 'weak',
+            feedback: '甩锅损害信任；即便有客观因素，先讲自己的可控部分。',
+          },
+        ],
+        speechTip: 'migration 读 /maɪ-ˈɡreɪ-ʃən/；buffer-planning 连读 /ˈbʌ-fə-ˈplæ-nɪŋ/。',
+      },
+      {
+        system: {
+          en: 'Good awareness. What support would help you next quarter?',
+          zh: '自省到位。下季度什么支持对你最有用？',
+        },
+        choices: [
+          {
+            en: 'A senior reviewer for the migration, and a short course on distributed systems — both directly feed the roadmap.',
+            zh: '给迁移配一位资深评审，再加一门分布式系统短课——两项都直接服务路线图。',
+            quality: 'best',
+            feedback: '资源请求具体且能说清如何转化为产出，批准率最高。',
+          },
+          {
+            en: 'Maybe some training, if possible.',
+            zh: '如果可以的话，也许来点培训。',
+            quality: 'ok',
+            feedback: '方向对但太模糊；"什么培训、解决什么问题"要说清。',
+          },
+          {
+            en: 'A promotion. That would fix everything.',
+            zh: '升职。升了职一切问题都解决。',
+            quality: 'weak',
+            feedback: '把晋升当资源要求是错位；晋升是产出结果，不是输入条件。',
+          },
+        ],
+        speechTip: 'distributed 读 /dɪ-ˈstrɪ-bju-tɪd/；roadmap 读 /ˈrəʊd-mæp/。',
+      },
+      {
+        system: {
+          en: 'Noted. Let\'s set goals — what does success look like for you in Q4?',
+          zh: '记下了。定一下目标——四季度对你来说什么叫成功？',
+        },
+        choices: [
+          {
+            en: 'Migration done with zero critical incidents, and the search ranking experiment shipped to 20% of users.',
+            zh: '迁移完成且零重大事故，搜索排序实验推送到 20% 用户。',
+            quality: 'best',
+            feedback: '两条目标都带可验收标准，主管可以直接写进 OKR。',
+          },
+          {
+            en: 'Finish the migration, hopefully.',
+            zh: '完成迁移吧，希望如此。',
+            quality: 'ok',
+            feedback: '目标单一且靠"希望"；"hopefully" 在目标设定里是减分词。',
+          },
+          {
+            en: 'Whatever you decide. You\'re the boss.',
+            zh: '您定就行。您是老板。',
+            quality: 'weak',
+            feedback: '放弃目标设定等于放弃绩效话语权；目标要自己先有草稿。',
+          },
+        ],
+        speechTip: 'critical incidents 连读 /ˈkrɪ-tɪ-kəl-ˈɪn-sɪ-dənts/；experiment 读 /ɪk-ˈsper-ɪ-mənt/。',
+      },
+      {
+        system: {
+          en: 'Concrete — I like it. For "exceeds expectations", I\'d add mentoring one junior.',
+          zh: '很具体，我喜欢。要够"超出预期"，我建议加上带一位新人。',
+        },
+        choices: [
+          {
+            en: 'Deal — I\'ll pair with the new hire on onboarding docs. Shall we review progress monthly?',
+            zh: '成交——我带新人熟悉入职文档。我们每月核对一次进展？',
+            quality: 'best',
+            feedback: '当场接下目标并加设检查节奏，把口头共识变成管理机制。',
+          },
+          {
+            en: 'OK, I can mentor someone.',
+            zh: '行，我可以带带人。',
+            quality: 'ok',
+            feedback: '接受了但没定对象与节奏；"带谁、怎么带、多久复盘"要落地。',
+          },
+          {
+            en: 'Mentoring? I don\'t have time for that.',
+            zh: '带人？我没时间。',
+            quality: 'weak',
+            feedback: '当着主管拒绝发展目标，等于亲手把"超出预期"降级。',
+          },
+        ],
+        speechTip: 'mentoring 读 /ˈmen-tə-rɪŋ/；new hire 连读 /njuː-ˈhaɪə/。',
+      },
+      {
+        system: {
+          en: 'Monthly it is. Overall a solid "meets", trending up. Well done.',
+          zh: '那就每月一次。总体"符合预期"，趋势向上。干得不错。',
+        },
+        choices: [
+          {
+            en: 'Thank you — I\'ll send the Q4 goals summary in writing today so we\'re aligned.',
+            zh: '谢谢——我今天就把四季度目标书面发给您，确保我们理解一致。',
+            quality: 'best',
+            feedback: '书面确认是绩效面谈的点睛之笔，避免三个月后记忆偏差。',
+          },
+          {
+            en: 'Thanks. See you next month.',
+            zh: '谢谢。下个月见。',
+            quality: 'ok',
+            feedback: '礼貌收尾；少了书面确认这一步，共识容易走样。',
+          },
+          {
+            en: 'Only "meets"? After all that?',
+            zh: '才"符合预期"？就这？',
+            quality: 'weak',
+            feedback: '评级是结果不是谈判对象；当场不满只会显得情绪化。',
+          },
+        ],
+        speechTip: 'trending up 连读 /ˈtren-dɪŋ-ʌp/；aligned 读 /əˈlaɪnd/。',
+      },
+    ],
+    completion: {
+      en: 'Wins quantified, gaps owned, resources requested, goals locked — that\'s how a review becomes a career lever.',
+      zh: '成果量化、短板认领、资源申请、目标锁定——绩效面谈就该谈成职业杠杆。',
+    },
+  },
+  {
+    id: 'b2-client-complaint',
+    level: 'B2',
+    category: '职场',
+    title: 'Client Complaint Call',
+    titleZh: '客户投诉电话处理',
+    minutes: 7,
+    intro: {
+      en: 'A key client calls: their order is five days late and their product launch depends on it. You are the account manager.',
+      zh: '核心客户来电：订单晚了五天，而他们的发布会全靠这批货。你是客户经理。',
+    },
+    roles: {
+      system: { name: 'Client', nameZh: '客户' },
+      user: { name: 'Account Manager', nameZh: '客户经理' },
+    },
+    tips: [
+      '先共情再解释："You\'re right to flag this — let me walk you through it."',
+      '补偿要当场给出且已授权："I\'ve authorized a 10% credit on this order."',
+      '防再犯要讲机制，不讲态度："We\'ve added a daily confirmation checkpoint."',
+    ],
+    keyPhrases: [
+      { en: 'You\'re right to raise this — let me walk you through what happened.', zh: '您提出这个问题完全合理，我来说明情况。' },
+      { en: 'We can expedite the shipment to arrive by Friday.', zh: '我们可以把货加急到周五送达。' },
+      { en: 'Here\'s what we\'ll change so this doesn\'t happen again.', zh: '我们会这样调整，确保不再发生。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'I\'ll be direct — our order is five days late and our launch is next Monday. What\'s going on?',
+          zh: '我直说了——订单晚了五天，我们下周一就发布会。到底怎么回事？',
+        },
+        choices: [
+          {
+            en: 'You\'re right to flag this, and I\'m sorry for the silence. Let me give you the status first, then the fix.',
+            zh: '您提醒得对，之前的沉默我道歉。我先说现状，再讲补救方案。',
+            quality: 'best',
+            feedback: '认账+道歉+议程设置，三步把失控的电话拉回掌控。',
+          },
+          {
+            en: 'There was a shipping delay. Very sorry about that.',
+            zh: '发货出了延误。非常抱歉。',
+            quality: 'ok',
+            feedback: '道歉到位但没有议程；客户接下来还是会追问细节。',
+          },
+          {
+            en: 'The port is busy. Supply chains are hard these days, you know?',
+            zh: '港口忙。现在供应链都难，您懂的？',
+            quality: 'weak',
+            feedback: '用宏观理由开脱最激怒客户；先认自己的账再说环境。',
+          },
+        ],
+        speechTip: 'expedite 读 /ˈek-spə-daɪt/；flag this 连读 /flæɡ-ðɪs/。',
+      },
+      {
+        system: {
+          en: 'Fine. So where exactly is my order?',
+          zh: '行。那我的货现在到底在哪？',
+        },
+        choices: [
+          {
+            en: 'It cleared our warehouse Tuesday and is at the regional hub. I can expedite delivery to Friday morning.',
+            zh: '周二已出我们仓库，现在在区域枢纽。我可以加急到周五上午送达。',
+            quality: 'best',
+            feedback: '位置准确+补救动作带时间点，客户焦虑直接减半。',
+          },
+          {
+            en: 'I think it is at a warehouse somewhere. I will check.',
+            zh: '我记得在某个仓库。我去查一下。',
+            quality: 'ok',
+            feedback: '"某个仓库+我去查"会让客户觉得你并不掌控他的订单。',
+          },
+          {
+            en: 'Somewhere between here and there. These things take time.',
+            zh: '在这和那之间吧。这种事就是慢。',
+            quality: 'weak',
+            feedback: '模糊位置+消极态度，是客服语录反面教材第一页。',
+          },
+        ],
+        speechTip: 'regional hub 连读 /ˈriː-dʒə-nəl-hʌb/；warehouse 读 /ˈweə-haʊs/。',
+      },
+      {
+        system: {
+          en: 'Friday morning works, barely. What do I get for the trouble?',
+          zh: '周五上午勉强赶上。这次麻烦你们打算怎么补？',
+        },
+        choices: [
+          {
+            en: 'I\'ve authorized a 10% credit on this order, plus free shipping on your next two.',
+            zh: '我已批准本单 10% 的退款额度，外加接下来两单免运费。',
+            quality: 'best',
+            feedback: '已授权的补偿当场给出，最止损也最有诚意；"authorized" 是关键词。',
+          },
+          {
+            en: 'Maybe... a discount? I will ask my manager.',
+            zh: '也许……给个折扣？我问问经理。',
+            quality: 'ok',
+            feedback: '把补偿挂起等审批，客户会觉得自己不重要；提前备好授权额度。',
+          },
+          {
+            en: 'We don\'t do compensation for weather delays.',
+            zh: '天气原因造成的延误我们不做补偿。',
+            quality: 'weak',
+            feedback: '本单延误是内部流程问题，搬出免责条款等于火上浇油。',
+          },
+        ],
+        speechTip: 'authorized 读 /ˈɔː-θə-raɪzd/；credit 在此指退款额度，读 /ˈkre-dɪt/。',
+      },
+      {
+        system: {
+          en: 'Better. But why did it happen — I need to trust this won\'t repeat.',
+          zh: '好些了。但为什么会发生——我要相信它不会再犯。',
+        },
+        choices: [
+          {
+            en: 'Root cause: our logistics provider switched systems last week and two pickups were missed. We\'ve since added a daily confirmation with them.',
+            zh: '根因是物流商上周切换系统导致两次揽收漏单。我们已经加了每日确认机制。',
+            quality: 'best',
+            feedback: '根因+已落地的机制，把"信任"建立在流程而非道歉上。',
+          },
+          {
+            en: 'We had some internal problems. We will improve.',
+            zh: '内部出了些问题。我们会改进。',
+            quality: 'ok',
+            feedback: '方向对但全是模糊词；"root cause + mechanism" 才能重建信任。',
+          },
+          {
+            en: 'Honestly, it\'s the courier\'s fault, not ours.',
+            zh: '说实话，是快递公司的错，不是我们的。',
+            quality: 'weak',
+            feedback: '甩锅供应商在客户眼里等于甩锅给你自己；供应商也是你的责任范围。',
+          },
+        ],
+        speechTip: 'root cause 连读 /ˈruːt-kɔːz/；pickups 读 /ˈpɪk-ʌps/。',
+      },
+      {
+        system: {
+          en: 'And if Friday slips again?',
+          zh: '那如果周五又延误了呢？',
+        },
+        choices: [
+          {
+            en: 'If it slips, I\'ll call you Thursday noon with a backup: air freight on us, arrival Saturday guaranteed.',
+            zh: '如果又延误，周四中午我会带着备用方案打电话：我们承担空运费，保证周六到。',
+            quality: 'best',
+            feedback: '给出明确触发条件和成本已定的 Plan B，重建信任最有效的一招。',
+          },
+          {
+            en: 'It will not slip. I promise.',
+            zh: '不会再延误。我保证。',
+            quality: 'ok',
+            feedback: '空头保证撑不住追问；客户要的是"万一"，不是"一定"。',
+          },
+          {
+            en: 'Let\'s hope for the best.',
+            zh: '祈祷顺利吧。',
+            quality: 'weak',
+            feedback: '"听天由命"是客服禁语；Plan B 才是职业化的标志。',
+          },
+        ],
+        speechTip: 'air freight 读 /eə-freɪt/；guaranteed 读 /ˌɡær-ən-ˈtiːd/。',
+      },
+      {
+        system: {
+          en: 'Air freight on us — okay, that\'s a fair safety net. Send me the plan in writing.',
+          zh: '空运你们承担——好，这个安全网公道。书面方案发我。',
+        },
+        choices: [
+          {
+            en: 'Done — you\'ll have a written timeline and the credit memo within the hour. Thank you for bearing with us.',
+            zh: '没问题——一小时内书面时间线和退款单都会到您邮箱。感谢您的耐心。',
+            quality: 'best',
+            feedback: '承诺兑现时限+感谢收尾，把危机电话谈成信任升级的机会。',
+          },
+          {
+            en: 'OK, I will email you later.',
+            zh: '好，我稍后发邮件。',
+            quality: 'ok',
+            feedback: '承诺了但没有时限；"within the hour" 这种边界让承诺可信。',
+          },
+          {
+            en: 'In writing? We usually just do calls...',
+            zh: '还要书面？我们一般都打电话……',
+            quality: 'weak',
+            feedback: '抗拒书面确认会让客户怀疑你反悔；白纸黑字才是职业操守。',
+          },
+        ],
+        speechTip: 'credit memo 读 /ˈkre-dɪt-ˈme-məʊ/；bearing with 连读 /ˈbeə-rɪŋ-wɪð/。',
+      },
+    ],
+    completion: {
+      en: 'De-escalated with facts, compensated with authority, prevented with process — the account is saved.',
+      zh: '用事实降温、用授权补偿、用流程防再犯——客户稳稳保住了。',
+    },
+  },
+  {
+    id: 'b2-conference-networking',
+    level: 'B2',
+    category: '学术',
+    title: 'Networking at a Research Conference',
+    titleZh: '学术会议交流合作',
+    minutes: 7,
+    intro: {
+      en: 'You are a postdoc at a machine-learning conference. Coffee break — the author of a paper you admired is standing by the poster wall.',
+      zh: '你是机器学习会议上的博士后。茶歇时间，你 admire 的一篇论文的作者正站在海报墙旁。',
+    },
+    roles: {
+      system: { name: 'Dr. Okafor', nameZh: 'Okafor 博士' },
+      user: { name: 'Postdoc', nameZh: '博士后' },
+    },
+    tips: [
+      '学术搭讪从对方的论文切入："Your take on X was refreshing — especially Y."',
+      '一句话介绍研究：问题+方法。"We tackle A using B."',
+      '合作意向要具体："Would you be open to sharing the dataset for a replication study?"',
+    ],
+    keyPhrases: [
+      { en: 'Your approach to sparse attention was really clever.', zh: '你们对稀疏注意力的处理非常巧妙。' },
+      { en: 'We tackle the same problem from the data side.', zh: '我们从数据角度攻同一个问题。' },
+      { en: 'Would you be open to a small collaboration?', zh: '你愿意做个小型合作吗？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Quite a crowd at your poster earlier — congratulations!',
+          zh: '刚才你的海报前人不少——祝贺！',
+        },
+        choices: [
+          {
+            en: 'Thank you! Actually, I\'ve been meaning to meet you — your sparse-attention trick in Tuesday\'s talk was elegant.',
+            zh: '谢谢！其实我正想认识您——周二报告里那个稀疏注意力技巧非常漂亮。',
+            quality: 'best',
+            feedback: '把赞美给对方并落到具体细节，是打开学术社交最优雅的钥匙。',
+          },
+          {
+            en: 'Thanks. I know your paper also.',
+            zh: '谢谢。我也知道您的论文。',
+            quality: 'ok',
+            feedback: '礼貌合格但"也知道"太平淡；点出具体哪部分打动了你，对话立刻升温。',
+          },
+          {
+            en: 'Yes, my poster is very popular. Everyone loves it.',
+            zh: '是的，我的海报非常受欢迎。大家都爱它。',
+            quality: 'weak',
+            feedback: '自夸开场会把对话聊死；把聚光灯先给对方才能打开话匣。',
+          },
+        ],
+        speechTip: 'sparse 读 /spɑːs/；elegant 读 /ˈe-lɪ-ɡənt/。',
+      },
+      {
+        system: {
+          en: 'Ha, kind of you — it took three failed attempts to get right. What\'s your angle on attention?',
+          zh: '哈，谢谢——那个技巧试错三次才成功。你从什么角度研究注意力？',
+        },
+        choices: [
+          {
+            en: 'We attack it from the data side: curriculum sampling to make dense attention affordable at 128k context.',
+            zh: '我们从数据侧切入：用课程采样让稠密注意力在 128k 上下文下算得起。',
+            quality: 'best',
+            feedback: '角度+方法+关键数字，三句话立住研究人设，专业对话顺畅展开。',
+          },
+          {
+            en: 'We study attention too. Different method.',
+            zh: '我们也研究注意力。方法不同。',
+            quality: 'ok',
+            feedback: '信息量为零；"different" 之后的那句话才是对方真正想听的。',
+          },
+          {
+            en: 'Our model is bigger than yours, naturally.',
+            zh: '我们的模型自然比你们的大。',
+            quality: 'weak',
+            feedback: '学术交流不是军备竞赛攀比；用方法与洞察对话，不用体量。',
+          },
+        ],
+        speechTip: 'curriculum 读 /kə-ˈrɪ-kyə-ləm/；128k 读 "one twenty-eight k"。',
+      },
+      {
+        system: {
+          en: 'Curriculum sampling — interesting. Does it hold up on out-of-domain data?',
+          zh: '课程采样——有意思。在域外数据上依然成立吗？',
+        },
+        choices: [
+          {
+            en: 'It holds on two of three benchmarks; the biomedical set is our weak spot, likely tokenizer artifacts.',
+            zh: '三个基准里两个成立；生物医学集是我们的弱项，疑似 tokenizer 的伪影问题。',
+            quality: 'best',
+            feedback: '主动亮出失败案例并给出归因假设，诚实+专业是最高级的自信。',
+          },
+          {
+            en: 'Mostly yes, I think so.',
+            zh: '基本成立吧，我觉得。',
+            quality: 'ok',
+            feedback: '"基本成立"经不起追问；具体到哪个基准、什么原因才立得住。',
+          },
+          {
+            en: 'It works on everything. No weaknesses.',
+            zh: '什么数据都行。没有弱点。',
+            quality: 'weak',
+            feedback: '"零弱点"的宣告在同行面前等于零可信度；弱点才是讨论的入口。',
+          },
+        ],
+        speechTip: 'benchmarks 读 /ˈbentʃ-mɑːks/；artifacts 读 /ˈɑː-tɪ-fækts/。',
+      },
+      {
+        system: {
+          en: 'Honest and specific — refreshing. Our biomedical corpus might help; we released it last month.',
+          zh: '诚实又具体——难得。我们的生物医学语料库也许用得上，上个月刚开源。',
+        },
+        choices: [
+          {
+            en: 'That would be a huge leg up. Would you be open to a replication study together — your corpus, our sampler?',
+            zh: '那将是巨大的助力。您愿意合作一个复现研究吗——您的语料，我们的采样器？',
+            quality: 'best',
+            feedback: '当场提出具体到分工的合作提案，把善意转化为机会。',
+          },
+          {
+            en: 'Oh, nice. Maybe useful for us.',
+            zh: '哦，不错。也许对我们有用。',
+            quality: 'ok',
+            feedback: '把对方的善意晾在一边是最贵的社交失误；当场回应并提案。',
+          },
+          {
+            en: 'Send me the link. I will look sometime.',
+            zh: '把链接发我。我有空看看。',
+            quality: 'weak',
+            feedback: '"有空看看"等于终结对话；机会只留给当场有动作的人。',
+          },
+        ],
+        speechTip: 'replication 读 /ˌre-plɪ-ˈkeɪ-ʃən/；corpus 读 /ˈkɔː-pəs/。',
+      },
+      {
+        system: {
+          en: 'In principle, yes — I\'d want a short proposal first. Are you on the usual channels?',
+          zh: '原则上可以——不过我想先看个简短提案。常用渠道能联系到你吗？',
+        },
+        choices: [
+          {
+            en: 'I\'ll email you a one-pager this week — methods, timeline, and authorship split up front.',
+            zh: '本周我把一页纸提案发您——方法、时间线、署名分配都写在开头。',
+            quality: 'best',
+            feedback: '响应快+结构全+主动谈署名，学术合作的信任三件套一步配齐。',
+          },
+          {
+            en: 'Sure, find me online.',
+            zh: '行，网上找我。',
+            quality: 'ok',
+            feedback: '把推进责任丢给对方；提案是你欠的第一步，不是对方。',
+          },
+          {
+            en: 'Proposal? We can just start coding tonight!',
+            zh: '提案？我们今晚就能开写代码！',
+            quality: 'weak',
+            feedback: '热情有余结构不足；没有书面框架的合作往往无疾而终。',
+          },
+        ],
+        speechTip: 'one-pager 读 /wʌn-ˈpeɪ-dʒə/；authorship 读 /ˈɔː-θə-ʃɪp/。',
+      },
+      {
+        system: {
+          en: 'A person after my own heart. Here\'s my card — mention the poster chat in the subject line.',
+          zh: '和我想法一致的人。这是我的名片——邮件主题里提一下海报聊天。',
+        },
+        choices: [
+          {
+            en: 'Will do. It was a genuine pleasure, Dr. Okafor — see you at the banquet.',
+            zh: '一定。非常荣幸，Okafor 博士——晚宴见。',
+            quality: 'best',
+            feedback: '答应细节+真诚致谢+接住场景钩子，关系在告别时又进一层。',
+          },
+          {
+            en: 'Thank you. See you around.',
+            zh: '谢谢。回头见。',
+            quality: 'ok',
+            feedback: '礼貌收尾；接住"晚宴"这个再会钩子能让联系更自然。',
+          },
+          {
+            en: 'Card? Just follow me on every platform.',
+            zh: '名片？各平台都关注我就行。',
+            quality: 'weak',
+            feedback: '学术圈的有效渠道是邮件不是社交平台；尊重对方的联系方式偏好。',
+          },
+        ],
+        speechTip: 'subject line 连读 /ˈsʌb-dʒɪkt-laɪn/；banquet 读 /ˈbæŋ-kwɪt/。',
+      },
+    ],
+    completion: {
+      en: 'Praise given, research pitched, collaboration seeded — networking is a sport, and you just scored.',
+      zh: '赞美到位、研究讲清、合作播种——学术社交是一场运动，而你刚刚得分。',
+    },
+  },
+  {
+    id: 'b2-insurance-claim',
+    level: 'B2',
+    category: '生活',
+    title: 'Home Insurance Claim Call',
+    titleZh: '家庭保险理赔电话',
+    minutes: 7,
+    intro: {
+      en: 'A burst pipe flooded part of your flat last night. You are calling your home insurance company to start a claim.',
+      zh: '昨晚水管爆裂淹了公寓一角，你正在给家庭保险公司打电话报案理赔。',
+    },
+    roles: {
+      system: { name: 'Claims Agent', nameZh: '理赔专员' },
+      user: { name: 'Policyholder', nameZh: '投保人' },
+    },
+    tips: [
+      '报案先给保单号和时间线："Policy 88123, incident last night around 9 pm."',
+      '问清自付额："What\'s my excess for water damage?"（水损的自付额是多少？）',
+      '受损物保留到查勘完成，所有费用留发票。',
+    ],
+    keyPhrases: [
+      { en: 'I\'d like to file a claim for water damage.', zh: '我要申报一起水损理赔。' },
+      { en: 'What\'s my excess on this type of claim?', zh: '这类理赔我的自付额是多少？' },
+      { en: 'Could I get the claim number, please?', zh: '请给我案件号好吗？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Claims department, this is Sarah. How can I help?',
+          zh: '理赔部，我是 Sarah。有什么能帮您？',
+        },
+        choices: [
+          {
+            en: 'Hi Sarah. I\'d like to file a claim — a pipe burst last night and water damaged the hallway and one sofa.',
+            zh: '你好 Sarah。我要报一起理赔——昨晚水管爆裂，淹了走廊和一张沙发。',
+            quality: 'best',
+            feedback: '诉求+事件+受损范围一次报齐，报案效率满分。',
+          },
+          {
+            en: 'Water problem in my flat. I claim insurance.',
+            zh: '我家进水了。我报保险。',
+            quality: 'ok',
+            feedback: '大意对但太粗；时间、受损物都是必填项，一次说全省两轮。',
+          },
+          {
+            en: 'Something broke. Send someone to pay me.',
+            zh: '东西坏了。派人给我赔钱。',
+            quality: 'weak',
+            feedback: '理赔需要事实与证据；命令式开场让专员无从立案。',
+          },
+        ],
+        speechTip: 'file a claim 连读 /faɪ-lə-kleɪm/；pipe burst 连读 /paɪp-bɜːst/。',
+      },
+      {
+        system: {
+          en: 'I\'m sorry to hear that. Can I take your policy number and the date of the incident?',
+          zh: '很遗憾听到这个。能给我保单号和事发日期吗？',
+        },
+        choices: [
+          {
+            en: 'Policy 88123 under Li Wen. The burst was yesterday around 9 pm; I shut the mains by 9:20.',
+            zh: '保单 88123，投保人李文。昨晚 9 点左右爆管，9:20 就关了总阀。',
+            quality: 'best',
+            feedback: '保单+投保人+时间线+止损动作，专业到让专员眼前一亮。',
+          },
+          {
+            en: 'Number is... wait, I find it. One moment.',
+            zh: '保单号是……等等，我找找。稍等。',
+            quality: 'ok',
+            feedback: '找号可以理解；提前把保单和事发时间写在纸上会更从容。',
+          },
+          {
+            en: 'I don\'t know numbers. You find me in the system.',
+            zh: '我不知道号码。你系统里找我吧。',
+            quality: 'weak',
+            feedback: '连保单号都不提供会拖慢整个流程；报案前把材料摆在手边。',
+          },
+        ],
+        speechTip: 'policy number 连读 /ˈpɒ-lɪ-si-ˈnʌm-bə/；mains（总阀）读 /meɪnz/。',
+      },
+      {
+        system: {
+          en: 'Found it. Water damage is covered; your excess is 150 pounds. Have you taken photos?',
+          zh: '查到了。水损在保障范围内；自付额 150 镑。拍照了吗？',
+        },
+        choices: [
+          {
+            en: 'Yes — 24 photos plus a short video of the source pipe, all timestamped last night.',
+            zh: '拍了——24 张照片加上源管短视频，全都带昨晚时间戳。',
+            quality: 'best',
+            feedback: '证据量+证据质量（时间戳）双达标，理赔一路绿灯。',
+          },
+          {
+            en: 'Some photos on my phone, I think.',
+            zh: '手机里好像有几张照片。',
+            quality: 'ok',
+            feedback: '"好像有"在理赔里是危险词；整理好证据清单再打电话。',
+          },
+          {
+            en: 'Photos? I already threw everything out.',
+            zh: '照片？我把东西都扔了。',
+            quality: 'weak',
+            feedback: '丢掉受损物等于丢掉证据；理赔现场要保留到查勘完成。',
+          },
+        ],
+        speechTip: 'timestamped 读 /ˈtaɪm-stæmpt/；excess（自付额）读 /ɪk-ˈses/。',
+      },
+      {
+        system: {
+          en: 'Excellent documentation. An assessor can visit Thursday 10 am — does that work?',
+          zh: '证据非常完善。查勘员周四上午 10 点上门——方便吗？',
+        },
+        choices: [
+          {
+            en: 'Thursday 10 am works. Should I keep the damaged items until then?',
+            zh: '周四 10 点可以。受损物品在那之前要保留吗？',
+            quality: 'best',
+            feedback: '确认时间并主动确认证据保管要求，流程意识一流。',
+          },
+          {
+            en: 'Thursday OK, I think.',
+            zh: '周四吧，应该行。',
+            quality: 'ok',
+            feedback: '确认了时间但没问保管要求；扔早了会自担损失。',
+          },
+          {
+            en: 'Come today! I am very busy Thursday!',
+            zh: '今天就来！周四我很忙！',
+            quality: 'weak',
+            feedback: '查勘排期是调度问题不是态度问题；硬要求加急通常办不到。',
+          },
+        ],
+        speechTip: 'assessor 读 /ə-ˈse-sə/；damaged items 连读 /ˈdæ-mɪ-dʒd-ˈaɪ-təmz/。',
+      },
+      {
+        system: {
+          en: 'Yes, please keep everything for the assessor. Emergency plumbing repair is reimbursable up to 200 pounds.',
+          zh: '是的，查勘前请保留所有物品。紧急水管维修费可报销，上限 200 镑。',
+        },
+        choices: [
+          {
+            en: 'Noted — I\'ll send the plumber\'s invoice with the claim number as reference.',
+            zh: '记下了——我会把水管工发票附上案件号一起发过去。',
+            quality: 'best',
+            feedback: '报销规则+凭证规范一并落实，理赔零返工。',
+          },
+          {
+            en: 'OK, invoice later.',
+            zh: '好，发票晚点给。',
+            quality: 'ok',
+            feedback: '口头答应不如当场说清"怎么给、什么时候给"。',
+          },
+          {
+            en: 'I fix myself already. No receipt, cash deal.',
+            zh: '我自己已经修好了。没发票，现金交易。',
+            quality: 'weak',
+            feedback: '无票据的现金交易无法核销；务必走正规渠道并索取发票。',
+          },
+        ],
+        speechTip: 'reimbursable 读 /ˌriː-ɪm-ˈbɜː-sə-bəl/；invoice 读 /ˈɪn-vɔɪs/。',
+      },
+      {
+        system: {
+          en: 'Perfect. Your claim number is CLM-40219 — keep it for all correspondence.',
+          zh: '完美。您的案件号是 CLM-40219——所有往来都请引用它。',
+        },
+        choices: [
+          {
+            en: 'CLM-40219, saved and screenshotted. Thanks for making this painless, Sarah.',
+            zh: 'CLM-40219，记下并截图了。谢谢你把这事办得这么顺畅，Sarah。',
+            quality: 'best',
+            feedback: '复述案件号+致谢，把一次灾难理赔变成一次愉快服务体验。',
+          },
+          {
+            en: 'Got it. Thank you.',
+            zh: '记住了。谢谢。',
+            quality: 'ok',
+            feedback: '收下案件号；截图存档这个动作更保险。',
+          },
+          {
+            en: 'CLM-what? Spell it. Never mind, I call again later.',
+            zh: 'CLM 什么？拼一下。算了，我之后再打吧。',
+            quality: 'weak',
+            feedback: '放弃记录案件号等于放弃理赔；听不清就请对方拼写或重发邮件。',
+          },
+        ],
+        speechTip: 'claim number 连读 /kleɪm-ˈnʌm-bə/；correspondence 读 /ˌkɒ-rɪ-ˈspɒn-dəns/。',
+      },
+    ],
+    completion: {
+      en: 'Claim filed, evidence timestamped, assessor booked — disaster managed like a project.',
+      zh: '报案立案、证据带时间戳、查勘排期——把灾难处理成了一个项目。',
+    },
+  },
+  {
+    id: 'b2-project-update',
+    level: 'B2',
+    category: '职场',
+    title: 'Project Update to the Director',
+    titleZh: '项目进度汇报',
+    minutes: 7,
+    intro: {
+      en: 'Monthly steering meeting: you are the project lead reporting the ERP migration status to the director. One vendor milestone is slipping.',
+      zh: '月度指导委员会：你是项目负责人，向总监汇报 ERP 迁移进展。其中一个供应商里程碑正在延误。',
+    },
+    roles: {
+      system: { name: 'Director', nameZh: '总监' },
+      user: { name: 'Project Lead', nameZh: '项目负责人' },
+    },
+    tips: [
+      '汇报结构：进度 → 风险 → 对策 → 需要的决策。',
+      '风险要量化："Vendor slip is two weeks; critical path impact is nine days."',
+      '带方案要决策："Option A costs X, Option B delays Y — I recommend A."',
+    ],
+    keyPhrases: [
+      { en: 'Overall we\'re 80% complete, on budget.', zh: '总体完成 80%，预算内。' },
+      { en: 'The vendor milestone has slipped two weeks.', zh: '供应商里程碑已延误两周。' },
+      { en: 'I recommend Option A; I need your sign-off today.', zh: '我建议方案 A，今天需要您拍板。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Right, the migration. Give me the two-minute version.',
+          zh: '好，迁移项目。给我两分钟版本。',
+        },
+        choices: [
+          {
+            en: '80% complete, on budget, data migration done for two of three modules — but the vendor\'s interface milestone slipped two weeks.',
+            zh: '完成 80%、预算内，三个模块里两个的数据迁移已完成——但供应商的接口里程碑延误了两周。',
+            quality: 'best',
+            feedback: '进度、成本、亮点、风险四要素两句话讲完，结构化汇报的范本。',
+          },
+          {
+            en: 'Mostly good. Some problems with vendor, small delays.',
+            zh: '基本都好。供应商有点问题，小的延误。',
+            quality: 'ok',
+            feedback: '定性有余定量不足；"两周"和"80%"这类数字才是汇报的硬通货。',
+          },
+          {
+            en: 'It\'s complicated. Lots of moving parts. Hard to say.',
+            zh: '很复杂。牵一发动全身。不好说。',
+            quality: 'weak',
+            feedback: '"说不清"是汇报大忌；领导要的是结构化摘要，不是免责声明。',
+          },
+        ],
+        speechTip: 'migration 读 /maɪ-ˈɡreɪ-ʃən/；milestone 读 /ˈmaɪl-stəʊn/。',
+      },
+      {
+        system: {
+          en: 'Two weeks — how does that hit the go-live?',
+          zh: '两周——对上线日期影响多大？',
+        },
+        choices: [
+          {
+            en: 'Critical path impact is nine days. If we absorb it internally, go-live holds; if not, we slip a week.',
+            zh: '关键路径影响 9 天。内部消化则上线不变；消化不了就顺延一周。',
+            quality: 'best',
+            feedback: '量化影响+给出分支情景，总监要的决策信息一次给足。',
+          },
+          {
+            en: 'Maybe one week late. We will see.',
+            zh: '也许晚一周。到时候看。',
+            quality: 'ok',
+            feedback: '"到时候看"是把决策推回给领导；先给出情景分析再谈结论。',
+          },
+          {
+            en: 'It will be fine. Don\'t worry about it.',
+            zh: '没问题的。您别担心。',
+            quality: 'weak',
+            feedback: '空洞的安抚最让人不安；风险要靠数字和预案管理，不靠嘴。',
+          },
+        ],
+        speechTip: 'critical path 连读 /ˈkrɪ-tɪ-kəl-pɑːθ/；go-live 读 /ˈɡəʊ-laɪv/。',
+      },
+      {
+        system: {
+          en: 'Absorb how, exactly?',
+          zh: '"内部消化"具体指什么？',
+        },
+        choices: [
+          {
+            en: 'Pull two contractors from the analytics team for three weeks — 30k internal cost, no new hiring.',
+            zh: '从数据分析组借调两名外包三周——内部成本 3 万，不新增招聘。',
+            quality: 'best',
+            feedback: '方案带资源来源、期限、成本三要素，直接可批。',
+          },
+          {
+            en: 'Add some people. I handle it.',
+            zh: '加些人。我来搞定。',
+            quality: 'ok',
+            feedback: '"我来搞定"很豪迈但不可审计；成本和期限才是决策依据。',
+          },
+          {
+            en: 'The team will work weekends for free.',
+            zh: '让团队免费周末加班。',
+            quality: 'weak',
+            feedback: '"免费加班"不可持续也有合规风险；方案要有成本和期限。',
+          },
+        ],
+        speechTip: 'contractors 读 /kən-ˈtræk-təz/；analytics 读 /æ-nə-ˈle-tɪks/。',
+      },
+      {
+        system: {
+          en: '30k is real money. What happens if we do nothing?',
+          zh: '3 万不是小钱。如果我们什么都不做呢？',
+        },
+        choices: [
+          {
+            en: 'Go-live moves to the 28th, which collides with the year-end freeze — realistically a January launch.',
+            zh: '上线会挪到 28 号，撞上年底冻结期——实际上就是一月上线。',
+            quality: 'best',
+            feedback: '把"什么都不做"的成本具体化到日期与连锁后果，比较基础立刻建立。',
+          },
+          {
+            en: 'Then we delay, I guess.',
+            zh: '那就延期呗，我猜。',
+            quality: 'ok',
+            feedback: '结论对但推理缺位；把延误的连锁后果说出来才有说服力。',
+          },
+          {
+            en: 'Nothing! The vendor will magically catch up.',
+            zh: '没事！供应商会神奇地赶上来。',
+            quality: 'weak',
+            feedback: '把项目押在"魔法"上是管理失职；备选情景必须摆上台面。',
+          },
+        ],
+        speechTip: 'collides with 读 /kə-ˈlaɪdz-wɪð/；freeze（冻结期）读 /friːz/。',
+      },
+      {
+        system: {
+          en: 'So it\'s 30k now or a six-week slip. Your recommendation?',
+          zh: '所以要么现在花 3 万，要么延六周。你的建议是？',
+        },
+        choices: [
+          {
+            en: 'The contractors — the January window also eats our training time, so the true cost of "nothing" is higher than 30k.',
+            zh: '借调外包——一月上线的窗口还会吃掉培训时间，"什么都不做"的真实成本高于 3 万。',
+            quality: 'best',
+            feedback: '用隐性成本支撑建议，把决策从价格比较升维成价值比较。',
+          },
+          {
+            en: 'Contractors, probably better.',
+            zh: '外包吧，可能更好。',
+            quality: 'ok',
+            feedback: '建议正确但论证薄弱；加一句"为什么"立刻提升说服力。',
+          },
+          {
+            en: 'Whichever is cheaper on paper.',
+            zh: '纸面上哪个便宜选哪个。',
+            quality: 'weak',
+            feedback: '纸面便宜常常是最贵的选项；项目决策要看总成本。',
+          },
+        ],
+        speechTip: 'recommendation 读 /ˌre-kə-men-ˈdeɪ-ʃən/；true cost 连读 /truː-kɒst/。',
+      },
+      {
+        system: {
+          en: 'Convince me the contractors land in three weeks.',
+          zh: '说服我外包三周内能交付。',
+        },
+        choices: [
+          {
+            en: 'Fixed scope, a demo every Friday, and I personally review their first pull request on day one.',
+            zh: '范围锁定、每周五演示，第一天我就亲自评审他们的第一个提交。',
+            quality: 'best',
+            feedback: '用机制回答信心问题：范围、节奏、亲力亲为三重保障。',
+          },
+          {
+            en: 'I will supervise them closely.',
+            zh: '我会严密监督他们。',
+            quality: 'ok',
+            feedback: '态度有了但没有机制；"每周演示+首日评审"才是可验证的承诺。',
+          },
+          {
+            en: 'Trust me. It will work out.',
+            zh: '相信我。会有办法的。',
+            quality: 'weak',
+            feedback: '"相信我"不是交付计划；把保障机制说成可检查的动作。',
+          },
+        ],
+        speechTip: 'pull request 读 /pʊl-rɪ-ˈwest/；fixed scope 连读 /fɪkst-skəʊp/。',
+      },
+    ],
+    completion: {
+      en: 'Status in two minutes, risk quantified, option costed, decision won — steering meetings fear you now.',
+      zh: '两分钟讲清、风险量化、方案带价、决策拿到——指导委员会开始怕你了。',
     },
   },
 ];

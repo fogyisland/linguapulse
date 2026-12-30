@@ -1,7 +1,9 @@
 /**
  * Scene-based English learning content — CEFR C1 (high-stakes negotiation).
- * Five scenes: salary negotiation, complaint escalation, specialist
- * consultation, academic Q&A and landlord dispute. Long turns, register
+ * Ten scenes: salary negotiation, complaint escalation, specialist
+ * consultation, academic Q&A, landlord dispute, investor Q&A, team
+ * mediation, customs inspection, media crisis interview and non-compete
+ * legal consult. Long turns, register
  * control, hedging and diplomatic pushback.
  */
 
@@ -519,6 +521,1003 @@ export const C1_SCENES = [
     completion: {
       en: 'Statutory duty enforced, comparables dismantled, renewal traded for the last tenner — negotiation mastery achieved.',
       zh: '法定义务立住、可比案例拆解、续约速度换最后 10 镑——谈判大师课结业。',
+    },
+  },
+  {
+    id: 'c1-investor-qa',
+    level: 'C1',
+    category: '职场',
+    title: 'Investor Q&A After the Pitch',
+    titleZh: '融资答辩投资人问答',
+    minutes: 8,
+    intro: {
+      en: 'Demo day: you have four minutes pitched, and now it is open Q&A with the lead partner of the fund.',
+      zh: '路演日：四分钟 pitch 讲完，现在进入基金主管合伙人的开放问答。',
+    },
+    roles: {
+      system: { name: 'Partner', nameZh: '投资合伙人' },
+      user: { name: 'Founder', nameZh: '创始人' },
+    },
+    tips: [
+      '被质疑先承认再转折："Fair concern — here\'s what the data shows."',
+      '数字要能下钻："Churn is 3.2% monthly, down from 6% after onboarding revamp."',
+      '收尾要行动："Happy to send the cohort model after this session."',
+    ],
+    keyPhrases: [
+      { en: 'Fair concern — here\'s what the data shows.', zh: '这个担忧合理——数据是这样反映的。' },
+      { en: 'Our moat compounds with every workflow we absorb.', zh: '每多吸收一个工作流，我们的壁垒就更厚一层。' },
+      { en: 'I\'d love to walk you through the cohort model in detail.', zh: '我很乐意给您详细讲讲同期群模型。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Nice deck. But 40% quarter-on-quarter growth from a tiny base is noise, not signal. Convince me.',
+          zh: 'Deck 不错。但小基数上的环比 40% 增长是噪声不是信号。说服我。',
+        },
+        choices: [
+          {
+            en: 'Fair — the absolute number is small. What matters is the shape: growth held above 35% after our first ten design partners, which is where most tools plateau.',
+            zh: '公允——绝对值确实小。关键在形态：头十个设计伙伴之后增速仍稳在 35% 以上，而多数工具在那个节点就平台化了。',
+            quality: 'best',
+            feedback: '承认对方前提+把论点从量级切换到形态+行业参照，三层反驳滴水不漏。',
+          },
+          {
+            en: 'I understand, but we will grow much faster next year, trust me.',
+            zh: '我理解，但明年我们会快得多，相信我。',
+            quality: 'ok',
+            feedback: '空口增长预测在尽调面前一文不值；用留存形态和历史锚点说话。',
+          },
+          {
+            en: 'You\'re wrong — our growth is amazing. Everybody says so.',
+            zh: '您错了——我们的增长非常惊人。大家都这么说。',
+            quality: 'weak',
+            feedback: '顶撞投资人+"大家都说"是最弱证据；被质疑是答辩的常态，不是冒犯。',
+          },
+        ],
+        speechTip: 'plateau 读 /ˈplæ-təʊ/；quarter-on-quarter 连读 /ˈkwɔː-tər-ɒn-ˈkwɔː-tə/。',
+      },
+      {
+        system: {
+          en: 'And your churn?',
+          zh: '流失率呢？',
+        },
+        choices: [
+          {
+            en: '3.2% monthly, down from 6% after we rebuilt onboarding. Logo retention is 96% annually — the two diverge because seats expand inside accounts.',
+            zh: '月流失 3.2%，改版 onboarding 后从 6% 降下来的。年度客户留存 96%——两者分化是因为账户内席位在扩张。',
+            quality: 'best',
+            feedback: '两个口径的数字+分化的机制解释，一句话展示数据素养。',
+          },
+          {
+            en: 'Churn is fine. Low. Very low.',
+            zh: '流失率挺好。低。非常低。',
+            quality: 'ok',
+            feedback: '"非常低"撑不住一个追问；精确数字是创始人的信用货币。',
+          },
+          {
+            en: 'Churn? We don\'t really track that yet.',
+            zh: '流失率？我们还没怎么追踪。',
+            quality: 'weak',
+            feedback: '不追踪留存是对 SaaS 尽调的红牌；没有数据就没有故事。',
+          },
+        ],
+        speechTip: 'churn 读 /tʃɜːn/；retention 读 /rɪ-ˈten-ʃən/。',
+      },
+      {
+        system: {
+          en: 'Seat expansion is a nice story. What stops your customer building this in-house?',
+          zh: '席位扩张是个好故事。什么能拦住客户自研这套东西？',
+        },
+        choices: [
+          {
+            en: 'Nothing stops them — which is why 11 of our 40 accounts migrated from homegrown tools. The switching cost runs the other way once we hold the workflow graph.',
+            zh: '拦不住——所以 40 个客户里有 11 个正是从自研迁移过来的。一旦工作流图谱在我们手里，切换成本就朝反方向起作用。',
+            quality: 'best',
+            feedback: '大方承认自研可行，再用迁移数据和数据引力反转论点，降维打击。',
+          },
+          {
+            en: 'In-house builds usually fail. Everyone knows that.',
+            zh: '自研通常都会失败。大家都知道。',
+            quality: 'ok',
+            feedback: '断言没有数据支撑；你的客户构成本身就是最好的反例库。',
+          },
+          {
+            en: 'Our tech is simply too advanced to copy.',
+            zh: '我们的技术太先进，抄不了。',
+            quality: 'weak',
+            feedback: '技术傲慢是尽调重灾区；护城河讲机制，不讲修仙。',
+          },
+        ],
+        speechTip: 'homegrown 读 /ˈhəʊm-ɡrəʊnd/；workflow graph 连读 /ˈwɜːk-fləʊ-ɡrɑːf/。',
+      },
+      {
+        system: {
+          en: 'Competitors with deeper pockets — the usual suspects. Why you?',
+          zh: '那 pockets 更深的对手呢——老几位。凭什么是你？',
+        },
+        choices: [
+          {
+            en: 'They integrate vertically; we own the horizontal workflow layer where their tools merely coexist. Every workflow we absorb compounds the moat — it\'s data gravity, not features.',
+            zh: '他们做纵向集成；我们占的是横向工作流层——他们的工具在那只能共存。每吸收一个工作流壁垒都在复利——这是数据引力，不是功能堆叠。',
+            quality: 'best',
+            feedback: '结构性定位+复利机制，一句话讲清"为什么是大公司做不了的生意"。',
+          },
+          {
+            en: 'We are faster and cheaper than them.',
+            zh: '我们比他们快、比他们便宜。',
+            quality: 'ok',
+            feedback: '快与便宜是最易被复制的优势；护城河要讲结构性原因。',
+          },
+          {
+            en: 'No real competitors, honestly. The market is empty.',
+            zh: '说实话没有真正的竞争对手。市场是空的。',
+            quality: 'weak',
+            feedback: '宣称"没有竞争"等于宣称"没有市场验证"；合伙人会立刻质疑判断力。',
+          },
+        ],
+        speechTip: 'horizontally 读 /ˌhɒrɪ-ˈzɒn-tə-li/；data gravity 连读 /ˈdeɪ-tə-ˈɡræ-və-ti/。',
+      },
+      {
+        system: {
+          en: 'Let\'s talk money. Use of the 5 million?',
+          zh: '谈谈钱。500 万怎么花？',
+        },
+        choices: [
+          {
+            en: '60% engineering to double the integration surface, 25% enterprise sales with two vertical specialists, 15% compliance for SOC 2 and HIPAA tracks that unlock healthcare.',
+            zh: '60% 工程投入让集成面翻倍，25% 企业销售配两名垂直行业专家，15% 合规跑 SOC 2 和 HIPAA 认证打开医疗市场。',
+            quality: 'best',
+            feedback: '每个比例都对应一个可验证的里程碑，资金分配即战略表达。',
+          },
+          {
+            en: 'Mostly on product and marketing. Standard split.',
+            zh: '主要花在产品和市场。标准配比。',
+            quality: 'ok',
+            feedback: '"标准配比"没有信息量；投资人想看到你的钱怎么变成里程碑。',
+          },
+          {
+            en: 'That depends. We\'ll decide as opportunities appear.',
+            zh: '看情况。机会出现时再决定。',
+            quality: 'weak',
+            feedback: '资金无规划等于战略无骨架；机会主义的用法是尽调红旗。',
+          },
+        ],
+        speechTip: 'compliance 读 /kəm-ˈplaɪ-əns/；HIPAA 读 /ˈhɪ-pə/ 或逐字母。',
+      },
+      {
+        system: {
+          en: 'And the milestone that makes you fundable next round?',
+          zh: '下一轮让你能融资的里程碑是什么？',
+        },
+        choices: [
+          {
+            en: '2 million ARR with net revenue retention above 120% in eighteen months — the cohort math to get there is in the appendix.',
+            zh: '18 个月内做到 200 万 ARR 且净收入留存超 120%——达成路径的同期群测算在附录。',
+            quality: 'best',
+            feedback: '可验证指标+时间边界+测算可查，融资里程碑的标准答案。',
+          },
+          {
+            en: 'ARR will be big. Very big. I promise.',
+            zh: 'ARR 会很大。非常大。我保证。',
+            quality: 'ok',
+            feedback: '形容词不是里程碑；数字+时间+可核查路径三者缺一不可。',
+          },
+          {
+            en: 'Next round? We focus on now, not future rounds.',
+            zh: '下一轮？我们专注当下，不想未来。',
+            quality: 'weak',
+            feedback: '不想下一轮的创始人融不到下一轮；里程碑思维是融资基本功。',
+          },
+        ],
+        speechTip: 'ARR 逐字母读；net revenue retention 读 /net-ˈre-və-njuː-rɪ-ˈten-ʃən/。',
+      },
+      {
+        system: {
+          en: 'The appendix answer is the right answer. Send the cohort model — I\'ll bring it to Monday\'s partner meeting.',
+          zh: '"在附录里"是正确的答案。把同期群模型发我——周一合伙人会我带上。',
+        },
+        choices: [
+          {
+            en: 'You\'ll have it within the hour, live version included — I can walk your team through it any day this week.',
+            zh: '一小时内送达，附可交互版本——本周任何一天我都可以给您的团队现场讲一遍。',
+            quality: 'best',
+            feedback: '响应速度+主动提供演示，把"发材料"升级成"再进一次门"。',
+          },
+          {
+            en: 'Sure, I email you later.',
+            zh: '好，我晚点发您邮件。',
+            quality: 'ok',
+            feedback: '答应到位但没热度；给出时限和演示邀约才算乘胜追击。',
+          },
+          {
+            en: 'Partner meeting? Can I come and present myself? Please?',
+            zh: '合伙人会？我能自己去讲吗？求您了？',
+            quality: 'weak',
+            feedback: '恳求式追问显得失格；让材料说话，机会自然会来。',
+          },
+        ],
+        speechTip: 'appendix 读 /ə-ˈpen-dɪks/；partner meeting 连读 /ˈpɑːt-nə-ˈmiː-tɪŋ/。',
+      },
+    ],
+    completion: {
+      en: 'Traction defended with cohorts, moat argued with structure, funds allocated with intent — term sheet territory.',
+      zh: '用同期群守增长、用结构讲壁垒、有意图地分配资金——已进入条款书射程。',
+    },
+  },
+  {
+    id: 'c1-team-mediation',
+    level: 'C1',
+    category: '职场',
+    title: 'Mediating a Team Conflict',
+    titleZh: '团队冲突调解',
+    minutes: 8,
+    intro: {
+      en: 'Two engineers have been clashing over deadlines and credit. As their manager you are mediating a one-on-one with Maya, the more vocal one.',
+      zh: '两位工程师因为排期与功劳归属持续冲突。作为经理，你正和嗓门更大的 Maya 一对一调解。',
+    },
+    roles: {
+      system: { name: 'Manager', nameZh: '工程经理' },
+      user: { name: 'Maya', nameZh: '成员 Maya' },
+    },
+    tips: [
+      '先处理情绪再处理事情："Before we fix the process, help me understand the frustration."',
+      '把指责转成诉求："You want X — let\'s design a mechanism for it."',
+      '共识落到机制：谁、何时、以什么标准，缺一不可。',
+    ],
+    keyPhrases: [
+      { en: 'Before we fix the process, help me understand the frustration.', zh: '在改流程之前，先帮我理解你的不满。' },
+      { en: 'What I hear is that you need earlier visibility.', zh: '我听到的是你需要更早的知情权。' },
+      { en: 'Let\'s turn that into a mechanism we can both hold.', zh: '我们把它变成双方都能遵守的机制。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Thanks for coming. I\'ll be candid: the design-review blow-up on Tuesday can\'t keep happening. Walk me through your view.',
+          zh: '谢谢你过来。我直说：周二评审会上的爆发不能再继续了。讲讲你的视角。',
+        },
+        choices: [
+          {
+            en: 'Honestly, it\'s not one fight — it\'s three sprints of the same pattern: I flag risks early, nothing moves until Leo\'s sign-off, and then his name is on the fix.',
+            zh: '说实话，这不是一次争吵——是三个冲刺里同一个模式：我提前标记风险，但没到 Leo 签字什么都不会动，最后功劳却记在他名下。',
+            quality: 'best',
+            feedback: '用"模式"而非"事件"陈述冲突，具体可核查又聚焦系统性问题。',
+          },
+          {
+            en: 'Tuesday was Leo\'s fault. He always blocks me. That\'s all.',
+            zh: '周二是 Leo 的错。他总是挡我。就这样。',
+            quality: 'ok',
+            feedback: '情绪真实但全是归罪；"怎么挡、挡了什么"才是调解需要的材料。',
+          },
+          {
+            en: 'Whatever. We\'re professionals. It\'s fine now.',
+            zh: '随便吧。我们都是职业人。现在没事了。',
+            quality: 'weak',
+            feedback: '表面和事佬式回避让冲突转入地下；被请来谈话就该说真话。',
+          },
+        ],
+        speechTip: 'sign-off 读 /ˈsaɪn-ɒf/；sprint 读 /sprɪnt/。',
+      },
+      {
+        system: {
+          en: 'Say more about "nothing moves" — where does it actually stall?',
+          zh: '展开讲讲"什么都不会动"——具体卡在哪个环节？',
+        },
+        choices: [
+          {
+            en: 'Design docs sit unread for days, then Leo rewrites the API in review instead of aligning upfront. I lose the week, then get called "too slow" in standup.',
+            zh: '设计文档躺好几天没人看，然后 Leo 不做前置对齐，直接在评审里重写 API。我损失一周，还在站会上被说"太慢"。',
+            quality: 'best',
+            feedback: '冲突落到可核查的具体环节（文档搁置、评审改 API），调解立刻有抓手。',
+          },
+          {
+            en: 'Reviews are slow. Everyone knows.',
+            zh: '评审很慢。大家都知道。',
+            quality: 'ok',
+            feedback: '模糊的抱怨无法定位流程断点；时间线和动作才能。',
+          },
+          {
+            en: 'He ignores me on purpose. Ask him why he hates me.',
+            zh: '他故意无视我。你去问他为什么讨厌我。',
+            quality: 'weak',
+            feedback: '动机猜测让调解无从下手；描述行为而非读心。',
+          },
+        ],
+        speechTip: 'upfront 读 /ʌp-ˈfrʌnt/；standup 读 /ˈstæn-dʌp/。',
+      },
+      {
+        system: {
+          en: 'I can see how that reads as credit-stealing. What would "fixed" look like to you?',
+          zh: '我能理解这为什么像在抢功劳。对你来说"解决"长什么样？',
+        },
+        choices: [
+          {
+            en: 'Two things: API contracts agreed in a 30-minute session before implementation, and review comments framed as questions first — not unilateral rewrites.',
+            zh: '两件事：实现前用 30 分钟会议敲定 API 契约；评审意见先以提问形式给出——而不是单方面重写。',
+            quality: 'best',
+            feedback: '把不满翻译成两条可执行的机制诉求，谈判从情绪升级为工程。',
+          },
+          {
+            en: 'He should just be nicer in reviews.',
+            zh: '他在评审里态度好点就行。',
+            quality: 'ok',
+            feedback: '"态度好点"无法执行；把语气问题转成格式约定（问题先行）才落地。',
+          },
+          {
+            en: 'Simple: Leo apologizes in front of the team.',
+            zh: '简单：Leo 当着全队道歉。',
+            quality: 'weak',
+            feedback: '索要公开道歉是把调解变成审判；机制修复优于情绪赔偿。',
+          },
+        ],
+        speechTip: 'unilateral 读 /ˌjuː-nɪ-ˈlæ-tə-rəl/；contracts 读 /ˈkɒn-trækts/。',
+      },
+      {
+        system: {
+          en: 'Both are actionable. Leo\'s counter is that your docs arrive after he\'s committed sprints.',
+          zh: '两条都可执行。Leo 的反驳是你的文档总是赶在他排完冲刺之后才到。',
+        },
+        choices: [
+          {
+            en: 'That\'s fair for the last sprint — I shipped the doc late. I\'ll hold a Tuesday checkpoint; if a doc slips, I\'ll flag it in planning, not in review.',
+            zh: '上个冲刺确实如此——文档是我发晚了。我会设周二检查点；文档延误时我在规划会上标记，而不是拖到评审里爆发。',
+            quality: 'best',
+            feedback: '承认自己的可改进点会瞬间降低对方防御，同时给出自我约束机制。',
+          },
+          {
+            en: 'OK, I can admit some delay on my side.',
+            zh: '行，我可以承认我这边有些延误。',
+            quality: 'ok',
+            feedback: '承认有了但没有配套动作；"承认+机制"才是完整闭环。',
+          },
+          {
+            en: 'That\'s his excuse. Don\'t fall for it.',
+            zh: '那是他的借口。别被他骗了。',
+            quality: 'weak',
+            feedback: '否认一切只会加深对抗；经理正在寻找双方共同持有的责任。',
+          },
+        ],
+        speechTip: 'checkpoint 读 /ˈtʃek-pɔɪnt/；committed 读 /kə-ˈmɪ-tɪd/。',
+      },
+      {
+        system: {
+          en: 'That\'s the spirit. Proposal: Tuesday contract sessions, question-first reviews, and a shared RFC log so attribution is visible. Can you hold that?',
+          zh: '这才是解决问题的姿态。提议：周二契约会、提问式评审、共享 RFC 日志让贡献可见。你能遵守吗？',
+        },
+        choices: [
+          {
+            en: 'I can hold all three — and I\'d add one: if we deadlock for 48 hours, it escalates to you with a written summary, not a standup showdown.',
+            zh: '三条都能遵守——我再补一条：僵持超过 48 小时就升级给你，附书面摘要，而不是站会对峙。',
+            quality: 'best',
+            feedback: '接受机制再补一条升级路径，把协议升级成带冗余的工程制度。',
+          },
+          {
+            en: 'Sounds fine to me.',
+            zh: '听起来没问题。',
+            quality: 'ok',
+            feedback: '接受但无加固；补充边界情况的处理方式才见成熟度。',
+          },
+          {
+            en: 'Only if Leo agrees to everything I wrote. Then yes.',
+            zh: '除非 Leo 全盘接受我的方案。那才行。',
+            quality: 'weak',
+            feedback: '全有全无的立场是谈判破裂配方；机制谈判求交集不求投降。',
+          },
+        ],
+        speechTip: 'RFC 逐字母读；deadlock 读 /ˈded-lɒk/。',
+      },
+      {
+        system: {
+          en: 'Escalation with a paper trail — agreed. I\'ll bring Leo in tomorrow and set the same bar for him.',
+          zh: '带书面记录的升级路径——同意。明天我找 Leo 谈，对他设同样的标准。',
+        },
+        choices: [
+          {
+            en: 'Thanks for not making this a "who\'s right" meeting. That\'s why I\'m still hopeful about this team.',
+            zh: '谢谢您没把这次谈话变成"谁对谁错"。这也是我对这个团队仍有信心的原因。',
+            quality: 'best',
+            feedback: '点出经理处理方式的得体并表达信任，调解以关系升级收尾。',
+          },
+          {
+            en: 'OK, I\'m in.',
+            zh: '好，我加入。',
+            quality: 'ok',
+            feedback: '简洁表态；补一句对流程的认可会更暖。',
+          },
+          {
+            en: 'Fine. But I\'m watching him.',
+            zh: '行。但我会盯着他。',
+            quality: 'weak',
+            feedback: '监督式收尾把和解稀释成停火；信任机制交给流程，不靠盯梢。',
+          },
+        ],
+        speechTip: 'paper trail 连读 /ˈpeɪ-pə-treɪl/；hopeful 读 /ˈhəʊp-fəl/。',
+      },
+    ],
+    completion: {
+      en: 'Emotions heard, positions reframed into mechanisms, escalation designed — that\'s mediation, not refereeing.',
+      zh: '先接情绪、立场重构为机制、升级路径设计好——这是调解，不是当裁判。',
+    },
+  },
+  {
+    id: 'c1-customs-audit',
+    level: 'C1',
+    category: '服务',
+    title: 'Secondary Customs Inspection',
+    titleZh: '海关二次查验申辩',
+    minutes: 7,
+    intro: {
+      en: 'At the border, customs has pulled you into secondary inspection: the professional camera gear in your bags exceeds the duty-free allowance.',
+      zh: '在边境，海关把你带入二次查验：包里的专业摄影器材超出了免税额度。',
+    },
+    roles: {
+      system: { name: 'Customs Officer', nameZh: '海关关员' },
+      user: { name: 'Traveler', nameZh: '旅客' },
+    },
+    tips: [
+      '配合但知情："I\'m happy to cooperate — may I ask under which provision?"',
+      '主张权利用证据：ATA Carnet 单证册、发票、保修记录。',
+      '记录关键信息：关员工号、查验地点、扣留单编号。',
+    ],
+    keyPhrases: [
+      { en: 'I\'m happy to cooperate — could you clarify the concern?', zh: '我很配合——能否说明一下关注点？' },
+      { en: 'This equipment is on a temporary importation, documented by an ATA Carnet.', zh: '这些设备是暂准进口，有 ATA 单证册。' },
+      { en: 'May I note your badge number for the record?', zh: '请问可以记录您的工号吗？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Sir, step this way please. Your bags exceed the declared value limit. Anything to declare?',
+          zh: '先生，请往这边走。您的行李超过申报价值上限。有需要申报的吗？',
+        },
+        choices: [
+          {
+            en: 'I declared the camera body and lenses on my form — they\'re professional equipment travelling on an ATA Carnet.',
+            zh: '相机机身和镜头我在申报单上都申报了——它们是持 ATA 单证册暂准进口的专业设备。',
+            quality: 'best',
+            feedback: '亮出申报记录+专业资质文件，查验从"可疑"转向"例行"。',
+          },
+          {
+            en: 'I have cameras. They are expensive, yes. But normal.',
+            zh: '我有相机。是挺贵的。但很正常。',
+            quality: 'ok',
+            feedback: '承认了但没有出示文件；"normal" 在海关语境里没有效力。',
+          },
+          {
+            en: 'Nothing to declare. Why are you stopping me? Am I suspicious?',
+            zh: '没什么可申报的。为什么拦我？我很可疑吗？',
+            quality: 'weak',
+            feedback: '对抗式开场必然延长查验；配合+出示文件才是最快的通行证。',
+          },
+        ],
+        speechTip: 'Carnet 读 /ˈkɑː-neɪ/；provision 读 /prə-ˈvɪ-zən/。',
+      },
+      {
+        system: {
+          en: 'An ATA Carnet — let\'s see it... this covers the body and two lenses, but the tripod head isn\'t listed.',
+          zh: 'ATA 单证册——我看一下……覆盖机身和两只镜头，但云台没列在上面。',
+        },
+        choices: [
+          {
+            en: 'You\'re right, the head was bought after I issued the carnet — here\'s the purchase receipt, dated last month.',
+            zh: '您说得对，云台是办单证册之后买的——这是购买发票，上个月的日期。',
+            quality: 'best',
+            feedback: '承认疏漏+出示带日期的证据，比争辩"系统错了"高效十倍。',
+          },
+          {
+            en: 'The tripod head... I forgot it. Sorry. It is new.',
+            zh: '云台……我忘了写。抱歉。它是新的。',
+            quality: 'ok',
+            feedback: '坦白正确但缺证据；"新买的"要有发票佐证才能算申报路径。',
+          },
+          {
+            en: 'The list is wrong. I\'m sure I listed it. Your system missed it.',
+            zh: '清单错了。我确定我列了。是你们系统漏了。',
+            quality: 'weak',
+            feedback: '指控官方系统出错而没有凭证，只会把例行查验升级成重点审查。',
+          },
+        ],
+        speechTip: 'tripod head 连读 /ˈtraɪ-pəd-hed/；issued 读 /ˈɪ-ʃuːd/。',
+      },
+      {
+        system: {
+          en: 'New equipment over the allowance attracts duty — roughly 8% on 900 euros.',
+          zh: '超出免税额的新设备需要缴税——约 900 欧元的 8%。',
+        },
+        choices: [
+          {
+            en: 'Understood. Does the 8% apply at resale value or purchase price — and is there a temporary admission option for it?',
+            zh: '明白。8% 按二手价值还是购买价计——另外它有暂准进口选项吗？',
+            quality: 'best',
+            feedback: '先确认计税基准再追问替代路径，两个问题把规则边界摸清。',
+          },
+          {
+            en: '8%... on what price exactly?',
+            zh: '8%……按什么价？',
+            quality: 'ok',
+            feedback: '问对了一半；暂准进口才是省钱的关键出口，别忘了问。',
+          },
+          {
+            en: '900 euros? That camera head costs 200! You\'re overcharging!',
+            zh: '900 欧？那云台才 200！你们乱收费！',
+            quality: 'weak',
+            feedback: '计税基数包含整批器材而非单件；先弄清口径再谈金额。',
+          },
+        ],
+        speechTip: 'duty（关税）读 /ˈdjuː-ti/；admission 读 /əd-ˈmɪ-ʃən/。',
+      },
+      {
+        system: {
+          en: 'Purchase price with the receipt; and yes — a temporary admission form lets you post a deposit, refundable on export.',
+          zh: '凭发票按购买价计；而且——有暂准进口表格，可以交押金，出境时退还。',
+        },
+        choices: [
+          {
+            en: 'The deposit route suits me, since the head returns with me in three weeks. What documents do you need?',
+            zh: '押金路径适合我，云台三周后随我出境。需要什么材料？',
+            quality: 'best',
+            feedback: '选定路径并说明匹配理由（三周后复出口），再要清单——办理流程一气呵成。',
+          },
+          {
+            en: 'OK, deposit. What do I do?',
+            zh: '好，押金。我怎么做？',
+            quality: 'ok',
+            feedback: '方向正确；说明自己符合条件的原因能让流程更顺。',
+          },
+          {
+            en: 'Deposit? Sounds like a scam. I want a lawyer.',
+            zh: '押金？听着像骗局。我要找律师。',
+            quality: 'weak',
+            feedback: '把法定程序当骗局是无知的表现；暂准进口是全球通行制度。',
+          },
+        ],
+        speechTip: 'deposit 读 /dɪ-ˈpɒ-zɪt/；refundable 读 /rɪ-ˈfʌn-də-bəl/。',
+      },
+      {
+        system: {
+          en: 'Passport, the receipt, and form C-288 — I\'ll walk you through it. Ten minutes.',
+          zh: '护照、发票、C-288 表格——我带你填。十分钟。',
+        },
+        choices: [
+          {
+            en: 'Thank you. For my records — may I note your badge number and the reference on the deposit receipt?',
+            zh: '谢谢。留档需要——我可以记下您的工号和押金收据编号吗？',
+            quality: 'best',
+            feedback: '礼貌留档是专业旅行的自我保护，理性且不冒犯。',
+          },
+          {
+            en: 'Badge number? Why do I need it? OK fine.',
+            zh: '工号？我要那干嘛？好吧。',
+            quality: 'ok',
+            feedback: '记录了但不明白意义；出境退押金时这些编号是唯一凭证。',
+          },
+          {
+            en: 'I record everything! You are on camera! Everyone will know!',
+            zh: '我全都记下来！你被拍下来了！所有人都会知道！',
+            quality: 'weak',
+            feedback: '威胁式维权只会升级对抗；理性记录信息才是有效自我保护。',
+          },
+        ],
+        speechTip: 'badge number 连读 /ˈbæ-dʒ-ˈnʌm-bə/；reference 读 /ˈre-fə-rəns/。',
+      },
+      {
+        system: {
+          en: 'Badge 214, reference TA-8841. All set — the deposit refunds automatically at exit.',
+          zh: '工号 214，编号 TA-8841。办好了——押金在出境时自动退还。',
+        },
+        choices: [
+          {
+            en: 'Badge 214, TA-8841 — noted. Thanks for making the options clear, officer.',
+            zh: '工号 214、TA-8841——记下了。谢谢您把选项讲清楚，关员先生。',
+            quality: 'best',
+            feedback: '复述双编号+致谢，这次查验以专业与体面双双收尾。',
+          },
+          {
+            en: 'OK. Thank you. Bye.',
+            zh: '好。谢谢。再见。',
+            quality: 'ok',
+            feedback: '合格收尾；复述编号避免出境时对不上号。',
+          },
+          {
+            en: 'Finally. Twenty minutes of my life gone. I will write a complaint.',
+            zh: '总算完了。浪费我 20 分钟生命。我要投诉。',
+            quality: 'weak',
+            feedback: '依法查验是关员的职责；投诉权当然有，但在这场面里既失礼又无据。',
+          },
+        ],
+        speechTip: 'TA-8841 逐字母+数字读；exit 读 /ˈek-zɪt/。',
+      },
+    ],
+    completion: {
+      en: 'Declared, evidenced, temp-imported, deposit logged — you crossed the line between traveler and professional.',
+      zh: '申报、举证、暂准进口、押金留档——你已经从旅客进化成了专业人士。',
+    },
+  },
+  {
+    id: 'c1-media-interview',
+    level: 'C1',
+    category: '媒体',
+    title: 'Crisis Interview with a Tech Journalist',
+    titleZh: '科技媒体危机采访',
+    minutes: 8,
+    intro: {
+      en: 'Your platform had a nine-hour outage affecting payment processing. A tech journalist is interviewing you — and she has internal emails suggesting you knew about the flaw earlier.',
+      zh: '你的平台发生了影响支付处理的九小时宕机。科技记者正在采访你——而且她手上有内部邮件，显示你们早知道这个隐患。',
+    },
+    roles: {
+      system: { name: 'Journalist', nameZh: '记者' },
+      user: { name: 'Spokesperson', nameZh: '公关负责人' },
+    },
+    tips: [
+      '承认事实范围，拒绝事实猜测："What I can confirm is X; what I can\'t is Y."',
+      '绝不甩锅供应商或团队——那会变成第二则新闻。',
+      '每个回答带回补救动作："Here\'s what changes tomorrow."',
+    ],
+    keyPhrases: [
+      { en: 'Here\'s what I can confirm, and what I can\'t yet.', zh: '这是我能确认的，以及还不能确认的。' },
+      { en: 'The responsibility sits with us — full stop.', zh: '责任在我们——就这么简单。' },
+      { en: 'What changes tomorrow is X, with a public post-mortem by Friday.', zh: '明天起改变的是 X，周五前发布公开复盘。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Nine hours offline, two million transactions stuck. Was this a failure of infrastructure or of judgment?',
+          zh: '九小时宕机，两百万笔交易卡住。这是基础设施的失败，还是判断的失败？',
+        },
+        choices: [
+          {
+            en: 'Both questions matter, so let\'s separate them: the trigger was a routine certificate rotation; the nine-hour tail was our judgment call on rollback sequencing.',
+            zh: '两个问题都很重要，所以分开回答：触发点是例行证书轮换；九小时的长尾是我们对回滚顺序的判断失误。',
+            quality: 'best',
+            feedback: '把二选一的问题拆解成两层事实，控制叙事框架，坦诚而专业。',
+          },
+          {
+            en: 'It was a technical problem. Very complex. Hard to explain.',
+            zh: '这是技术问题。非常复杂。很难解释。',
+            quality: 'ok',
+            feedback: '"很难解释"在采访里等于"我不想解释"；分层叙述并不难。',
+          },
+          {
+            en: 'Neither — the media is exaggerating as usual.',
+            zh: '都不是——媒体照例在夸大。',
+            quality: 'weak',
+            feedback: '指责记者是最快的头版升级；两百万笔卡住的交易不是夸大。',
+          },
+        ],
+        speechTip: 'rollback 读 /ˈrəʊl-bæk/；rotation 读 /rəʊ-ˈteɪ-ʃən/。',
+      },
+      {
+        system: {
+          en: 'Internal emails suggest engineering flagged the certificate risk six months ago. Did leadership ignore it?',
+          zh: '内部邮件显示工程团队六个月前就标记了证书风险。管理层是否无视了它？',
+        },
+        choices: [
+          {
+            en: 'What I can confirm: the risk was logged in March with a quarterly review tag. What I can\'t yet confirm is why remediation didn\'t reach the top of the queue — the post-mortem will answer that on the record.',
+            zh: '我能确认的是：该风险 3 月已记录并标记了季度评审。还不能确认的是为何修复没有排到队首——周五的公开复盘会正式回答这个问题。',
+            quality: 'best',
+            feedback: '承认可证实的事实+拒绝跳跃结论+给出有据可查的答案时点，危机应答的教科书。',
+          },
+          {
+            en: 'I cannot talk about internal emails at this time.',
+            zh: '此时我无法谈论内部邮件。',
+            quality: 'ok',
+            feedback: '合规但零信息；至少确认邮件所述事实是否存在，避免"回避"印象。',
+          },
+          {
+            en: 'Those emails are stolen and off the record. Delete that question.',
+            zh: '那些邮件是被窃取的，不能引用。删掉这个问题。',
+            quality: 'weak',
+            feedback: '"删问题"本身会成为头条；对既成事实恼怒只会加深嫌疑。',
+          },
+        ],
+        speechTip: 'remediation 读 /ˌre-mɪ-di-ˈeɪ-ʃən/；post-mortem 读 /ˌpəʊst-ˈmɔː-təm/。',
+      },
+      {
+        system: {
+          en: 'So no one is accountable until Friday?',
+          zh: '所以在周五之前没有人需要负责？',
+        },
+        choices: [
+          {
+            en: 'Accountability starts now — the responsibility sits with us, full stop. Friday is when we publish the mechanics, not the blame.',
+            zh: '问责现在就开始——责任在我们，就这么简单。周五公布的是机制，不是替罪羊。',
+            quality: 'best',
+            feedback: '把"问责"与"归因"分开，态度鲜明又不泄露未完成的调查。',
+          },
+          {
+            en: 'We take responsibility. The report comes Friday.',
+            zh: '我们承担责任。报告周五出。',
+            quality: 'ok',
+            feedback: '立场正确但单薄；"full stop" 式的斩钉截铁能拦住追问。',
+          },
+          {
+            en: 'Our vendor bears most of the responsibility here.',
+            zh: '我们的供应商承担大部分责任。',
+            quality: 'weak',
+            feedback: '甩锅供应商等于制造第二则新闻；服务链也是你的责任链。',
+          },
+        ],
+        speechTip: 'accountability 读 /ə-ˌkaʊn-tə-ˈbɪ-lə-ti/；full stop 连读 /fʊl-stɒp/。',
+      },
+      {
+        system: {
+          en: 'Merchants lost sales during peak hours. Any compensation?',
+          zh: '商户在高峰时段损失了销售额。有补偿吗？',
+        },
+        choices: [
+          {
+            en: 'From today, affected merchants get automatic fee credits — no claim forms — plus a goodwill payout tiered by downtime logged in their dashboards.',
+            zh: '从今天起，受影响商户自动获得手续费抵扣——无需申请表——外加按后台停机时长分级的慰问金。',
+            quality: 'best',
+            feedback: '补偿机制具体到"免申请+分级"，可执行可传播，安抚力拉满。',
+          },
+          {
+            en: 'We will compensate affected users somehow.',
+            zh: '我们会以某种方式补偿受影响的用户。',
+            quality: 'ok',
+            feedback: '"某种方式"没有新闻价值也没有安抚力；机制具体才是诚意。',
+          },
+          {
+            en: 'Contracts clearly exclude indirect losses. Our terms protect us.',
+            zh: '合同明确排除间接损失。条款保护我们。',
+            quality: 'weak',
+            feedback: '用合同条款挡受害用户是公关自杀；法律赢了，市场输了。',
+          },
+        ],
+        speechTip: 'goodwill payout 连读 /ˌɡʊd-wɪl-ˈpeɪ-aʊt/；tiered 读 /tɪəd/。',
+      },
+      {
+        system: {
+          en: 'Convince me the same outage can\'t recur next quarter.',
+          zh: '说服我同样的宕机不会在下季度重演。',
+        },
+        choices: [
+          {
+            en: 'Three changes shipped this week: dual-certificate rotation, a monthly automated rollback drill, and a customer-visible status page with incident timelines.',
+            zh: '本周已上线三项改变：双证书轮换、每月自动回滚演练、带事故时间线的客户可见状态页。',
+            quality: 'best',
+            feedback: '三项具体措施各对应复发的一个环节，"已上线"比"计划"可信十倍。',
+          },
+          {
+            en: 'We improved many things. It will be safe.',
+            zh: '我们改进了很多东西。会很安全的。',
+            quality: 'ok',
+            feedback: '模糊改进清单没有说服力；数一数二数三，每条带机制名。',
+          },
+          {
+            en: 'It can\'t recur. Nine hours was a one-in-a-million event.',
+            zh: '不会复发。九小时是百万分之一的事件。',
+            quality: 'weak',
+            feedback: '向记者保证"绝不再犯"是最危险的承诺；概率语言救不了你。',
+          },
+        ],
+        speechTip: 'dual 读 /ˈdjuː-əl/；drill 读 /drɪl/。',
+      },
+      {
+        system: {
+          en: 'Last one: what do you say to the merchant who lost their biggest sales day?',
+          zh: '最后一个问题：你对那位失去全年最大销售日的商户说什么？',
+        },
+        choices: [
+          {
+            en: 'That we cost them trust, not just revenue — credits fix the invoice, but the Friday post-mortem and my direct line are how we start earning it back.',
+            zh: '我们让他们失去的不只是收入，还有信任——抵扣修的是账单，周五的公开复盘和我的直线电话才是赢回信任的开始。',
+            quality: 'best',
+            feedback: '承认情感损失+区分金钱与信任的修复路径，人性与机制并存，采访完美收官。',
+          },
+          {
+            en: 'We apologize to all affected merchants.',
+            zh: '我们向所有受影响的商户道歉。',
+            quality: 'ok',
+            feedback: '道歉合格但模板化；具体到"信任如何修复"才有记忆点。',
+          },
+          {
+            en: 'They should read our status page next time before panicking.',
+            zh: '下次慌张之前先看我们的状态页。',
+            quality: 'weak',
+            feedback: '责怪受害者是危机公关的头号禁忌；这句话明天就会变成标题。',
+          },
+        ],
+        speechTip: 'earning it back 连读 /ˈɜː-nɪŋ-ɪt-bæk/；direct line 连读 /də-ˈrekt-laɪn/。',
+      },
+    ],
+    completion: {
+      en: 'Facts fenced, blame owned, remedy concrete, recurrence answered — a hard interview, survived with credibility.',
+      zh: '事实设界、责任认领、补救具体、复发有答——最难采访，以信誉生还。',
+    },
+  },
+  {
+    id: 'c1-legal-consult',
+    level: 'C1',
+    category: '法律',
+    title: 'Solicitor Consult on a Non-Compete',
+    titleZh: '律师咨询竞业限制条款',
+    minutes: 8,
+    intro: {
+      en: 'You are leaving your current employer for a competitor. Before resigning, you bring your employment contract to a solicitor — clause 14 is a non-compete.',
+      zh: '你打算从现雇主跳槽到竞争对手。辞职之前，你带着劳动合同去见律师——第 14 条是竞业限制。',
+    },
+    roles: {
+      system: { name: 'Solicitor', nameZh: '律师' },
+      user: { name: 'Client', nameZh: '委托人' },
+    },
+    tips: [
+      '咨询目标先行："My goal is X — is clause 14 enforceable against it?"',
+      '合理性三要素：限制的范围、地域、期限。',
+      '留下书面意见："Could I get your view in writing for the file?"',
+    ],
+    keyPhrases: [
+      { en: 'Is clause 14 enforceable against my move?', zh: '第 14 条对我的跳槽有执行力吗？' },
+      { en: 'The restraint must be reasonable in scope, geography and duration.', zh: '限制条款须在范围、地域与期限上都合理。' },
+      { en: 'I\'d like your preliminary view in writing.', zh: '我想要你的初步意见以书面形式给我。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Good morning. Before we start — what outcome are you hoping for?',
+          zh: '早上好。开始之前——你希望达成什么结果？',
+        },
+        choices: [
+          {
+            en: 'I\'m joining a competitor in eight weeks. My goal is a clean start without breaching clause 14 — or negotiating it down first.',
+            zh: '我八周后加入一家竞争对手。目标是干净利落地开始，不违反第 14 条——或者先把条款谈窄。',
+            quality: 'best',
+            feedback: '目标+时间线+两条路径，律师立刻能定咨询策略。',
+          },
+          {
+            en: 'I want to know if I can ignore clause 14 and resign now.',
+            zh: '我想知道能不能无视第 14 条，现在就辞职。',
+            quality: 'ok',
+            feedback: '"无视条款"的目标会把咨询引向风险评估；合法合规的路径设计更专业。',
+          },
+          {
+            en: 'My employer is evil. Help me fight them in court.',
+            zh: '我老板是恶魔。帮我上法庭打他们。',
+            quality: 'weak',
+            feedback: '情绪目标不是法律目标；律师需要的是可执行的诉求。',
+          },
+        ],
+        speechTip: 'non-compete 读 /ˌnɒn-kəm-ˈpiːt/；breaching 读 /ˈbriː-tʃɪŋ/。',
+      },
+      {
+        system: {
+          en: 'Sensible framing. Let\'s read clause 14... twelve months, nationwide, "any business in financial software". Broad. What was your role?',
+          zh: '目标设定很清醒。我们看第 14 条……12 个月、全国范围、"任何金融软件业务"。很宽。你的职位是什么？',
+        },
+        choices: [
+          {
+            en: 'Product lead for two products — but I\'d be taking a partnerships role, not product, and a different segment: payment infrastructure.',
+            zh: '两款产品的产品负责人——但新职位是商务合作，不是产品，而且细分领域不同：支付基础设施。',
+            quality: 'best',
+            feedback: '主动给出职位差异与细分差异，这两点正是限制条款合理性的攻击面。',
+          },
+          {
+            en: 'I was a product person. Now different job, similar field.',
+            zh: '我原来是做产品的。新工作不同，领域类似。',
+            quality: 'ok',
+            feedback: '"类似"太含糊；竞业分析恰恰要精确到职能与细分市场。',
+          },
+          {
+            en: 'Clause? I never read it. Just standard stuff, right?',
+            zh: '条款？我从没读过。就是标准的东西吧？',
+            quality: 'weak',
+            feedback: '没读过就签字是把自己的职业生涯交给运气；签前必读。',
+          },
+        ],
+        speechTip: 'nationwide 读 /ˈneɪ-ʃən-waɪd/；segment 读 /ˈseɡ-mənt/。',
+      },
+      {
+        system: {
+          en: 'That distinction matters. English courts test reasonableness: scope, geography, duration. "Any financial software, nationwide, 12 months" looks vulnerable on all three.',
+          zh: '这个区分很关键。英国法院测试合理性：范围、地域、期限。"任何金融软件、全国、12 个月"三条都站不住。',
+        },
+        choices: [
+          {
+            en: 'So the role-based carve-out and segment shift are my strongest arguments — is that something their counsel would settle on?',
+            zh: '所以按职能划出的豁免和细分转换是我最强的论点——对方律师会接受就此和解吗？',
+            quality: 'best',
+            feedback: '把法律分析转化为谈判筹码并询问和解可行性，正确的商业思维。',
+          },
+          {
+            en: 'So it is not enforceable at all? I can go anywhere?',
+            zh: '所以完全无效？我哪儿都能去？',
+            quality: 'ok',
+            feedback: '把"可能无效"当成"必然无效"最危险；法院会个案判断。',
+          },
+          {
+            en: 'Great — so it\'s void. I\'ll tell HR they\'re wrong.',
+            zh: '太好了——所以它无效。我去告诉 HR 他们错了。',
+            quality: 'weak',
+            feedback: '单方面宣布条款无效并挑衅雇主，等于先开战；谈判筹码要留在谈判桌上。',
+          },
+        ],
+        speechTip: 'reasonableness 读 /ˈriː-zə-nə-bəl-nəs/；carve-out 读 /ˈkɑːv-aʊt/。',
+      },
+      {
+        system: {
+          en: 'Settle, possibly — but expect them to open with a threat letter. Your counter is a proposed side letter narrowing clause 14 to product roles, 6 months, financial software only.',
+          zh: '有可能和解——但预期他们会先发威胁函。你的反制是提议一份补充协议，把第 14 条收窄为：产品职能、6 个月、仅限金融软件。',
+        },
+        choices: [
+          {
+            en: 'And if they refuse to narrow it and threaten an injunction anyway?',
+            zh: '如果他们拒绝收窄条款，还威胁申请禁令呢？',
+            quality: 'best',
+            feedback: '追问升级路径而非假设顺利，律师可以提前部署预案。',
+          },
+          {
+            en: 'And if they say no?',
+            zh: '如果他们说不行呢？',
+            quality: 'ok',
+            feedback: '问到了升级场景；具体到"禁令威胁"会让预案更聚焦。',
+          },
+          {
+            en: 'Then I\'ll just start work anyway. What can they do?',
+            zh: '那我就照常开工。他们能把我怎么样？',
+            quality: 'weak',
+            feedback: '无视禁令威胁可能直接败诉并赔偿；法律风险要用法律手段管理。',
+          },
+        ],
+        speechTip: 'side letter 连读 /saɪd-ˈle-tə/；injunction 读 /ɪn-ˈdʒʌŋk-ʃən/。',
+      },
+      {
+        system: {
+          en: 'Then we assess injunction risk honestly: their likelihood of success, your exposure, and whether interim relief would be granted. You\'d want litigation insurance in place either way.',
+          zh: '然后我们诚实评估禁令风险：他们的胜诉概率、你的暴露程度，以及中间禁令会不会被批准。无论如何你都该配置诉讼保险。',
+        },
+        choices: [
+          {
+            en: 'Understood — and I should preserve evidence of my recruitment timeline to show good faith, correct?',
+            zh: '明白——我还应该保留招聘过程的时间线证据以示善意，对吗？',
+            quality: 'best',
+            feedback: '主动想到"善意证据链"，把法律策略前置到行为层面，是最高级的委托人。',
+          },
+          {
+            en: 'Insurance? More costs... but OK.',
+            zh: '保险？更多开销……但好吧。',
+            quality: 'ok',
+            feedback: '接受了建议但有抵触；诉讼保险正是为这种风险设计的。',
+          },
+          {
+            en: 'Injunctions are just scare tactics. Nobody enforces them.',
+            zh: '禁令不过是恐吓手段。没人真的执行。',
+            quality: 'weak',
+            feedback: '禁令是真实存在的法律武器，轻视它可能一夜之间失去新工作。',
+          },
+        ],
+        speechTip: 'injunction 读 /ɪn-ˈdʒʌŋk-ʃən/；interim relief 读 /ˈɪn-tə-rɪm-rɪ-ˈliːf/。',
+      },
+      {
+        system: {
+          en: 'Exactly — a documented, cooperative exit is your best shield. I\'ll draft the side-letter proposal today.',
+          zh: '完全正确——有记录的、合作式的离职是你最好的盾牌。我今天起草补充协议提案。',
+        },
+        choices: [
+          {
+            en: 'Perfect. One last thing — may I get your preliminary view in writing for my file? It disciplines everyone\'s memory later.',
+            zh: '完美。最后一件事——我能拿到您的书面初步意见存档吗？它会约束所有人日后的记忆。',
+            quality: 'best',
+            feedback: '要书面意见既保护自己也约束记忆偏差，是成熟委托人的标志。',
+          },
+          {
+            en: 'Sure, email me the summary.',
+            zh: '好，邮件发我摘要。',
+            quality: 'ok',
+            feedback: '要了书面但没有说明用途；"for my file" 让请求更显专业。',
+          },
+          {
+            en: 'Writing? Verbal is fine. Lawyers love billable letters, don\'t they?',
+            zh: '书面？口头就行。律师不是最爱计费函件吗？',
+            quality: 'weak',
+            feedback: '省小钱吃大亏；书面意见正是律师费里最值钱的部分。',
+          },
+        ],
+        speechTip: 'preliminary 读 /prɪ-ˈlɪ-mɪ-nə-ri/；disciplines 读 /ˈdɪ-sə-plɪnz/。',
+      },
+    ],
+    completion: {
+      en: 'Clause decoded, leverage mapped, exit scripted with paper — you resign like counsel, not like a defendant.',
+      zh: '条款解码、筹码盘点、书面护航的离职剧本——你以律师思维辞职，而非被告姿态。',
     },
   },
 ];
