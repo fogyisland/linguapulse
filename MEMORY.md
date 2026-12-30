@@ -953,3 +953,83 @@
 **产物**：手机 APK 145,254,524 字节 SHA256 `31B13FAA9B06558D097C88118B931D6FA38DDC52F7EAED6B4CFA2D1D577BDE6C`；平板 APK 145,254,524 字节 SHA256 `29F06121C587BB7FC7203ECFB9E78551CCFB49D0076E9C7D07D3FDB4C27DFAA9`（两次独立构建，字节数巧合相同、哈希不同，与 12-28/12-29 批次规律一致）；Windows 整目录 robocopy /MIR，lingua_pulse.exe 因 runner C++ 未变走增量构建 mtime 不动，**Dart AOT 产物在 data\app.so**，已核验 build 与 Up 哈希一致。
 
 **附带评估**（用户问 Windows 端换 Rust+egui 是否更省）：结论是不迁——UI 引擎税约 40–100MB 可省，但内存大头是 sherpa-onnx 模型（piper ~64MB / kokoro ~80MB+）换框架动不了；egui 移动端不成熟会打断 lib/ 一套代码出手机/平板/Windows/iOS 的共享；egui 默认 continuous 重绘不切 reactive mode 空闲 CPU 反而高。性价比路线：先 profile 模型占用做懒加载/卸载，真要 Rust 化先看 Tauri 2.x 而非 egui。
+
+### 6.42 中文朗读音色 + 试听 DEMO；三端重建；WPF/Rust 双端骨架 Phase 0
+
+**日期**：2026-12-30
+**提交**：`6ddcc50`（语音试听功能）、`c221560`→`c2cc238`（WPF/Rust 骨架+清单）、`535f8be`（Cargo.lock）
+
+#### 一、中文朗读音色 + 试听 DEMO（用户需求：听写/评估中英文都有中文读音，提供 DEMO 播放）
+
+- **TTS preview 旁路**（server/src/tts_proxy.js）：`/v1/audio/speech` 新增
+  `preview: true`（body）或 `?preview=1`（query）——登录用户的 `preferredVoice`
+  强制覆盖会劫持试听，preview 请求跳过覆盖，听见的就是所选音色。
+  转发上游体改为白名单字段（model/input/voice/response_format/speed），
+  preview 标志不外泄（旧实现 `JSON.stringify(payload)` 导致 cloud.test
+  deepStrictEqual 失败——教训：内部标志必须显式剔除，不能整包转发）。
+- **门户共享试听**（client_core.js）：`speakVoiceSample(voiceName)` 优先服务端
+  Edge-TTS 代理（带 token + preview:true），失败回退浏览器 speechSynthesis
+  （zh-* 音色配 zh-CN 示例句「你好，我是中文朗读音色…」，en 配英文示例）。
+  `stopVoiceDemo` / `speakAdminVoiceDemo(fieldId)` / `speakProfileVoiceDemo()`。
+- **后台站点音色**（client_admin_content.js + adminVoiceFieldHtml）：三个音色字段
+  （默认朗读/单句朗读/对话英语）各加「试听」按钮（data-lp-click）。
+- **个人配置**（body.html）：profilePreferredVoice 旁加「试听」按钮；选「跟随站点默认」
+  时试听站点默认音色。
+- **Flutter App**（api_settings_screen.dart）：Edge TTS 音色下拉从 5 个英文音色扩到
+  13 个（+zh-CN Xiaoxiao/Xiaoyi/Yunjian/Yunxi/Yunyang + en 多语言 Ava/Andrew）；
+  加「试听音色」按钮（`_demoVoicePlaying` 状态、zh 前缀判语种、enabled:true 让
+  未开全局开关时也能就地试听，speakText + 失败结构化报错）。
+- **测试**：server 94/94（新增 preview 旁路三断言：无 preview 被劫持/带 preview
+  原样透传/qs 形式生效）；flutter analyze 清零 + 105/105；playwright 冒烟
+  （smoke_voice_demo.py）：后台 3 字段试听按钮 → POST preview:true + 中文音色 ✅，
+  /profile 试听 zh-CN-YunxiNeural ✅，无 console 错误。
+
+#### 二、门户 E2E 调试教训（本轮新坑）
+
+- **admin 门禁看 `lp_role`**：client_core.js `isAdmin()` = token && role==='admin'，
+  role 来自 `localStorage.getItem('lp_role')`——只写 lp_token/lp_username 会
+  「需要管理员权限才能访问管理后台」（toast + adminContent 空壳），tab 尺寸 0×0。
+- **个人页路由是 `/profile`**（不是 /account；body.html 导航 `data-tab="profile"`）。
+- admin 导航 tab 定位用 `button[data-admin-section="site"]`（:has-text("站点") 会误中
+  「站点公告」announcements）。隐藏元素 `.first` 会撞不可见，作用域限定到字段容器。
+- E2E seed 脚本 `D:\Temp\opencode\voice_e2e\seed_and_start.mjs`（8792 端口，
+  e2eadmin/E2eAdmin123 role:admin）。
+
+#### 三、三端重建（语音功能进包）
+
+- analyze 3.0s 清零 → test 105/105（BadPadding 栈仍为预期注入）→ Windows 50s →
+  平板 APK 83.9s 138.5MB → 手机 APK 撞 `fileHashes.lock`（老坑，rebuild_clients
+  整链失败于 step5）→ rebuild_phone_and_sync.ps1 单独重跑 87s ✅。
+- robocopy /MIR 同步 Up\windows；`data\app.so` build==Up（`C808739D…FA87`）。
+- **产物哈希**：手机 APK 145,254,524 B `602D06C1…87B19`；平板 APK 145,254,524 B
+  `94DFD3E5…94B069`；**Windows zip 重新打包**（语音功能后的新产物）：
+  `Up\lingua_pulse-windows-x64.zip` 21,738,350 B SHA-256 `3A583DD2…D5E0`
+  （旧 3DB87B62… 作废）。
+- copy-to-up.py：Up/server 3873 files，server.rar 443,782,070 B 4220 entries
+  SHA-256 `0bf4df85…68c9`，55 key files 哈希验证 ✅。
+
+#### 四、WPF/Rust 双端骨架（用户拍板「完整平移」+ rustup 安装）
+
+- **工具链**：rustup 1.101.0 stable-msvc 装好（首次 600s 超时被打断，重跑成功）。
+  **坑**：旧安装残留 `~/.cargo/config.toml` 强制 `build.target=x86_64-pc-windows-gnu`
+  + WinLibs mingw linker → 构建诡异失败（fingerprint/parse output 错误）。
+  已改名备份 `config.gnu-leftover.bak`，msvc 默认链一切正常。
+- **WPF**（client-wpf/，net8.0-windows，TreatWarningsAsErrors）：App + MainWindow，
+  「测试连接」真实 HttpClient ping `/api/site-info`（校验 URL、10s 超时、
+  TaskCanceled/HttpRequestException 分支处理）。`dotnet build -c Release`
+  0 警告 0 错误 7.4s。
+- **Rust**（client-rust/，eframe 0.38.1，crates.io 最新）：PulseApp 骨架窗口。
+  **API 变更**：eframe ≥0.38 `App` trait 必须实现 `fn ui(&mut self, ui: &mut
+  egui::Ui, frame: &mut Frame)`（`update(ctx, frame)` 已删除，CentralPanel 由框架建）。
+  `cargo build` ✅ 1m01s + `cargo clippy -- -D warnings` ✅。
+  `cargo add` 写 Cargo.toml 遇 os error 5（AV 锁），手工写版本号绕过。
+  Cargo.lock 已入库（应用 crate 可复现构建）。
+- **平移清单**：`docs/client_port_checklist.md`（8 features 模块 + 12 core 服务
+  盘点带行数与优先级、客户端消费的 server API 清单、Phase 0-3 路线、构建速查）。
+  Phase 0 全勾。**Phase 1 = 听写核心闭环**（登录→课程列表→听写工作室，两端）。
+
+#### 五、Up/ 部署包现状（部署 english.docsop.com 时用）
+
+- server.rar `0bf4df85…` / 手机 APK `602D06C1…` / 平板 APK `94DFD3E5…` /
+  windows zip `3A583DD2…`（全部为最新构建，部署后 admin 后台按 platform 上传）。
+- WPF/Rust 产物暂不入 Up（Phase 1 可跑后才打包）。
