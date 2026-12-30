@@ -24,6 +24,7 @@ import {
 } from './admin_helpers.js';
 import { SCHEMA_VERSION } from './schema_migrations.js';
 import { normalizeLearningEventBatch } from './tracking_helpers.js';
+import { mergeWordbookEntries } from './wordbook.js';
 
 /** Returned when admins try to edit story content while using JSON storage. */
 const JSON_CONTENT_READONLY_ERROR =
@@ -47,6 +48,7 @@ export class CloudStore {
       progressByUser: {},
       customLessonsByUser: {},
       settingsByUser: {},
+      wordbooksByUser: {},
       siteSettings: {},
       auditLogs: [],
       authLogs: [],
@@ -81,6 +83,10 @@ export class CloudStore {
         settingsByUser:
           parsed.settingsByUser && typeof parsed.settingsByUser === 'object'
             ? parsed.settingsByUser
+            : {},
+        wordbooksByUser:
+          parsed.wordbooksByUser && typeof parsed.wordbooksByUser === 'object'
+            ? parsed.wordbooksByUser
             : {},
         siteSettings:
           parsed.siteSettings && typeof parsed.siteSettings === 'object'
@@ -938,6 +944,7 @@ export class CloudStore {
     for (const id of wanted) {
       delete this.data.progressByUser[id];
       delete this.data.settingsByUser[id];
+      delete this.data.wordbooksByUser[id];
       delete this.data.customLessonsByUser[id];
     }
     this.data.attempts = this.data.attempts.filter((attempt) => !wanted.has(attempt.userId));
@@ -1180,6 +1187,26 @@ export class CloudStore {
 
   getSettings(userId) {
     return this.data.settingsByUser[userId] || null;
+  }
+
+  /* ---------- Mistake wordbook (per-user merged cloud copy) ---------- */
+
+  getWordbook(userId) {
+    return this.data.wordbooksByUser[userId] || null;
+  }
+
+  /**
+   * Merges the incoming portal wordbook into the stored copy and returns the
+   * merged document. Merging happens on the server (see wordbook.js) so the
+   * same PUT can be replayed from several devices without losing words.
+   */
+  saveWordbook(userId, incomingWords) {
+    const existing = this.data.wordbooksByUser[userId] || null;
+    const words = mergeWordbookEntries(existing ? existing.words : [], incomingWords);
+    const doc = { words, updatedAt: new Date().toISOString() };
+    this.data.wordbooksByUser[userId] = doc;
+    this._save();
+    return doc;
   }
 
   /**

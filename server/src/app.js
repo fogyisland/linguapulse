@@ -103,6 +103,7 @@ import {
 import { getLandingBundle, getPortalAsset, matchPortalRoute } from './web_page.js';
 import { getInitBundle } from './init_page.js';
 import { getContentManifest } from './resources/content_manifest.js';
+import { wordbookView } from './wordbook.js';
 import {
   queryVocabulary,
   vocabularySummary,
@@ -2844,6 +2845,29 @@ export function createApp(initialStore, options = {}) {
         );
         return sendJson(res, 200, {
           settings: saved,
+          syncedAt: new Date().toISOString(),
+        });
+      }
+
+      // ---------------- User: mistake wordbook sync ----------------
+      // The portal dictation wordbook keeps its cloud copy here. PUT merges
+      // the incoming list into the stored one server-side (see wordbook.js)
+      // so devices converge without last-write-wins clobbering.
+      if (req.method === 'GET' && pathName === '/api/users/me/wordbook') {
+        return sendJson(res, 200, {
+          wordbook: wordbookView(await store.getWordbook(authUser.id)),
+        });
+      }
+
+      if (req.method === 'PUT' && pathName === '/api/users/me/wordbook') {
+        const body = await readJsonBody(req);
+        const incoming = Array.isArray(body) ? body : body.words;
+        if (!Array.isArray(incoming)) {
+          return sendJson(res, 400, { error: 'words 必须是数组' });
+        }
+        const merged = await store.saveWordbook(authUser.id, incoming);
+        return sendJson(res, 200, {
+          wordbook: wordbookView(merged),
           syncedAt: new Date().toISOString(),
         });
       }

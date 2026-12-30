@@ -916,3 +916,27 @@
 **工程要点**：
 - 追加脚本 append_b5_{a2,b1,b2,c1}.mjs 放 D:\Temp\opencode\scenes_e2e\，String.raw 保留英文撇号 \' 转义；写回后 node --check 逐个验证。
 - 校验器 note：验撇号转义无需自写扫描器，node --check 已覆盖（未转义撇号必然语法错误）。
+
+
+## 6.40 生词本云同步：/api/users/me/wordbook + 门户 mastered 语义（2026-12-30）
+
+**设计落地**（方案即 §6.24 末备查稿）：不做进 settings 文档（Flutter 端 LWW 整段覆盖会冲掉生词本），走独立轻量接口；服务端按词合并，PUT 幂等天然成立、无需 clientId。
+
+**服务端**：
+- 新模块 `server/src/wordbook.js`：WORDBOOK_MAX=500、normalizeWordbookEntry（word 规范化为小写、2–40 字符 `[a-z0-9][a-z0-9'\- ]`、非法整条丢弃；mistakes 钳位 1–99999；ISO 校验）、normalizeWordbookList（按 word 去重折叠、lastAt 降序、钳位）、mergeWordbookEntries（**mistakes 取 max、lastAt 取新、mastered 取任一端=true（吸收态，永不因旧推送回退）、masteredAt 取更早、dueDate 跟随较新一侧**）、wordbookView（稳定返回形状）。
+- 存储：JSON `wordbooksByUser[userId] = { words, updatedAt }`（store.js，deleteUser 同步清键）；MySQL 新表 `user_wordbooks`（user_id PK + payload JSON + updated_at，FK CASCADE），**schema v10**（schema_migrations.js 注册 + ensureUserWordbooksTable + sql/schema.sql 补表）；两 store 的 saveWordbook 都走 wordbook.js 的同一合并函数，语义完全一致；MySQL deleteUser 靠 FK CASCADE 无需手工删。
+- 接口：GET/PUT `/api/users/me/wordbook`（登录门 401；PUT 接受 `{words:[...]}` 或裸数组，非数组 400；非法条目丢弃不整体失败；响应回合并后视图）。
+
+**门户客户端**：
+- client_studio.js：本地 localStorage 仍为离线缓存（上限 80，云端 500）；条目新增 mastered/masteredAt；「已掌握」按钮从**删除词条**改为 markWordbookMastered（**mastered 吸收态**——听写再次拼错只涨计数不解除掌握，因为 OR 合并会让解除无效，UI 上 mastered 条目只留朗读按钮）；renderWordbook 加 is-mastered 置灰划线样式 + 掌握计数；queueWordbookSync（2s 防抖，state.token 门控，失败 console.warn 不打扰 UI）挂在 recordWordbookMistakes/removeWordbookItem 之后；syncWordbookWithCloud（PUT 本地全量 → 采纳服务端合并结果覆盖本地 → 重渲染）。
+- 同步触发点：①登录成功流程（client_core.js，migrateGuestLessonsToCloud 旁）②client_boot.js 已登录启动分支 ③听写提交/掌握/删除后的防抖推送。
+- styles.css：.wordbook-item.is-mastered（透明度 0.62 + 虚线边框 + 划线）与 .wordbook-mastered-pill；CSS 1929 块平衡。client_help.js「新注入能力」区补一条生词本云同步说明。
+
+**测试**：
+- 新 `test/wordbook_unit.test.js`（5 例，package.json test 列表已登记）：规范化丢弃/钳位、词内去重折叠、上限 500、合并语义（max/新/OR 掌握/吸收态）、幂等回放、view 形状。
+- cloud.test.js 追加端到端（401 双动词、400 非数组、首推丢弃非法条目、第二推合并 + 掌握、同载荷回放幂等、GET 一致、旧未掌握推送不回退掌握）；**SCHEMA_VERSION 断言 9→10**（cloud.test.js 2651 行，93/93 基线里唯一需要跟进的硬断言）。
+- mysql.test.js：SHOW TABLES 清单加 user_wordbooks、迁移 pending/applied 列表加 10、cascade 测试给受害者先存 wordbook 行（**注意必须在 DELETE 之前，FK 会拒绝已删用户的行**）、新增 store 级合并/重载持久化/级联删除测试。MySQL 套件 6/6。
+
+**验证**：npm test **93/93**（87 基线 + wordbook 5 + 端到端 1）；MySQL **6/6**；E2E 新增 `D:\Temp\opencode\scenes_e2e\smoke_wordbook.py` 5 步全过（游客听写收词→防抖上云→掌握 pill + 云端一致→刷新后掌握保留 + boot 同步）；打包门禁通过，Up/server 3871 文件，server.rar 4217 entries / 443,710,541 bytes，SHA-256 `51432d27372d922717ffe9dedb2638adee6482b0b1ef91182cf643be64d38e4c`（上批 b0989080…，bundle hash 因 4 个前端文件改动而变）。
+
+**边界与后续**：Flutter 端 mistake wordbook（reviewState 里的 FSRS 卡）本轮未接入该接口——需 Dart 侧改动 + App 重建，留待后续；两端真正的词表合流（门户 wordbook 条目 vs Flutter `wordbook:<word>` 卡）设计时再议。部署仍无手工迁移动作：新库首次 init 直接建 v10 全新表，旧库由启动迁移或 /api/admin/schema/upgrade 自动补 v10。

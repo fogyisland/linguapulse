@@ -455,6 +455,7 @@ function renderHelpPage() {
         '<article class="help-tech-item"><h4>拼句词块 + 错词生词本</h4><p>在「精听听写」提供词块排序过渡模式，并将错词自动沉淀至生词本（参考 Earthworm / Qwerty-Learner）。</p></article>' +
         '<article class="help-tech-item"><h4>词级 DP 口语对齐</h4><p>端云口语评分均采用 Needleman-Wunsch 词级对齐，漏词或加词不再导致后续整句误判。</p></article>' +
         '<article class="help-tech-item"><h4>场景 AI 深度应答</h4><p>B2/C1 场景选择非最佳台词后，可让系统角色通过管理后台配置的 AI 端点即兴生成角色内回应与中文点评；学员输入仅为剧本选项，模型解析失败自动回退剧本对话。</p></article>' +
+        '<article class="help-tech-item"><h4>生词本云同步</h4><p>听写生词本登录后自动上云：多设备按词合并（错误次数取多、最近时间取新、已掌握状态互通），「已掌握」不再删除词条而是打上标记，本地列表仍可离线使用。</p></article>' +
         '<article class="help-tech-item"><h4>后续规划（FSRS / 双波形）</h4><p>计划升级 FSRS 记忆调度、原声与录音双波形对比、理解力测验与端侧 G2P 音素诊断。</p></article>' +
       '</div>' +
     '</section>' +

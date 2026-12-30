@@ -671,6 +671,11 @@ function appendScrambleWord(btn, word) {
 
 /* ---------- Dictation mistake wordbook (Qwerty-Learner-inspired) ---------- */
 const WORDBOOK_STORAGE_KEY = 'lp_wordbook_v1';
+/* Local cache ceiling (the cloud copy holds up to 500). */
+const WORDBOOK_LOCAL_MAX = 80;
+/* Coalesces rapid dictation submissions into one wordbook PUT. */
+const WORDBOOK_SYNC_DEBOUNCE_MS = 2000;
+let wordbookSyncTimer = 0;
 
 function loadWordbook() {
   try {
@@ -683,8 +688,37 @@ function loadWordbook() {
 
 function saveWordbook(items) {
   try {
-    localStorage.setItem(WORDBOOK_STORAGE_KEY, JSON.stringify(items.slice(0, 80)));
+    localStorage.setItem(WORDBOOK_STORAGE_KEY, JSON.stringify(items.slice(0, WORDBOOK_LOCAL_MAX)));
   } catch {}
+}
+
+/** Best-effort cloud push: signed-in users only, failures never disturb UI. */
+function queueWordbookSync() {
+  if (!state.token) return;
+  clearTimeout(wordbookSyncTimer);
+  wordbookSyncTimer = setTimeout(() => {
+    syncWordbookWithCloud().catch((err) => {
+      console.warn('wordbook sync skipped:', err && err.message ? err.message : err);
+    });
+  }, WORDBOOK_SYNC_DEBOUNCE_MS);
+}
+
+/**
+ * Pushes the local wordbook and adopts the server-merged copy. The server
+ * merges per word (mistakes max / lastAt newer / mastered either), so this
+ * is safe to call on every sign-in and from every device.
+ */
+async function syncWordbookWithCloud() {
+  if (!state.token) return;
+  const data = await api('/api/users/me/wordbook', {
+    method: 'PUT',
+    body: { words: loadWordbook() },
+  });
+  const view = data && data.wordbook;
+  if (view && Array.isArray(view.words)) {
+    saveWordbook(view.words.slice(0, WORDBOOK_LOCAL_MAX));
+    renderWordbook();
+  }
 }
 
 function recordWordbookMistakes(ops) {
@@ -700,10 +734,12 @@ function recordWordbookMistakes(ops) {
   for (const word of missed) {
     const existing = byWord.get(word);
     if (existing) {
+      // Mastery is absorbing locally too: a re-missed mastered word just
+      // bumps the counters, the cloud merge keeps it mastered either way.
       existing.mistakes = (existing.mistakes || 1) + 1;
       existing.lastAt = now;
     } else {
-      byWord.set(word, { word, mistakes: 1, lastAt: now });
+      byWord.set(word, { word, mistakes: 1, lastAt: now, mastered: false, masteredAt: '', dueDate: '' });
     }
     if (typeof fsrsScheduleLocalCard === 'function') {
       const card = fsrsScheduleLocalCard('wordbook:' + word, 0, {
@@ -718,12 +754,26 @@ function recordWordbookMistakes(ops) {
   );
   saveWordbook(next);
   renderWordbook();
+  queueWordbookSync();
+}
+
+/** Marks one entry mastered instead of deleting it, so the state syncs. */
+function markWordbookMastered(word) {
+  const list = loadWordbook();
+  const item = list.find((entry) => entry.word === word);
+  if (!item) return;
+  item.mastered = true;
+  if (!item.masteredAt) item.masteredAt = new Date().toISOString();
+  saveWordbook(list);
+  renderWordbook();
+  queueWordbookSync();
 }
 
 function removeWordbookItem(word) {
   const next = loadWordbook().filter((item) => item.word !== word);
   saveWordbook(next);
   renderWordbook();
+  queueWordbookSync();
 }
 
 function speakWordbookEntry(word) {
@@ -743,7 +793,13 @@ function renderWordbook() {
   const countEl = $id('dicWordbookCount');
   if (!box) return;
   const list = loadWordbook();
-  if (countEl) countEl.textContent = list.length ? list.length + ' 词' : '暂无';
+  if (countEl) {
+    const masteredCount = list.filter((item) => item.mastered).length;
+    const summary = list.length ? list.length + ' 词' : '暂无';
+    countEl.textContent = masteredCount
+      ? summary + '（已掌握 ' + masteredCount + '）'
+      : summary;
+  }
   if (!list.length) {
     box.innerHTML =
       '<div class="empty-state" style="padding:12px;">当前暂无错词，提交听写后拼错的词会自动收录于此。</div>';
@@ -751,16 +807,21 @@ function renderWordbook() {
   }
   box.innerHTML = list
     .slice(0, 12)
-    .map(
-      (item) =>
-        '<div class="wordbook-item">' +
+    .map((item) => {
+      const mastered = item.mastered === true;
+      const actions = mastered
+        ? '<button type="button" class="btn-ghost btn-sm" data-lp-click="speakWordbookEntry" data-lp-args="' + lpJsonArgs([item.word]) + '">朗读</button>'
+        : '<button type="button" class="btn-ghost btn-sm" data-lp-click="speakWordbookEntry" data-lp-args="' + lpJsonArgs([item.word]) + '">朗读</button>' +
+          '<button type="button" class="btn-outline btn-sm" data-lp-click="markWordbookMastered" data-lp-args="' + lpJsonArgs([item.word]) + '">已掌握</button>';
+      return (
+        '<div class="wordbook-item' + (mastered ? ' is-mastered' : '') + '">' +
           '<div><strong>' + esc(item.word) + '</strong>' +
-            '<span class="small muted"> · 错 ' + (item.mistakes || 1) + ' 次</span></div>' +
-          '<div class="row au-gap-8">' +
-            '<button type="button" class="btn-ghost btn-sm" data-lp-click="speakWordbookEntry" data-lp-args="' + lpJsonArgs([item.word]) + '">朗读</button>' +
-            '<button type="button" class="btn-outline btn-sm" data-lp-click="removeWordbookItem" data-lp-args="' + lpJsonArgs([item.word]) + '">已掌握</button>' +
-          '</div>' +
-        '</div>',
-    )
+            '<span class="small muted"> · 错 ' + (item.mistakes || 1) + ' 次' +
+            (mastered ? ' · <span class="wordbook-mastered-pill">已掌握</span>' : '') +
+            '</span></div>' +
+          '<div class="row au-gap-8">' + actions + '</div>' +
+        '</div>'
+      );
+    })
     .join('');
 }

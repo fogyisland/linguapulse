@@ -1993,6 +1993,12 @@ async function authRequest(path, mode = authMode) {
     if (data.level) applyLevelView(data.level);
     // Guest sentences saved while signed out move into the cloud library now.
     await migrateGuestLessonsToCloud();
+    // Same idea for the dictation wordbook: push local, adopt the merged copy.
+    if (typeof syncWordbookWithCloud === 'function') {
+      syncWordbookWithCloud().catch((err) => {
+        console.warn('wordbook sync skipped:', err && err.message ? err.message : err);
+      });
+    }
     await Promise.all([loadLessons(), fetchLevelAndHistory()]);
     if (typeof renderOverviewBriefing === 'function') renderOverviewBriefing();
     if (typeof loadLeaderboard === 'function') loadLeaderboard();

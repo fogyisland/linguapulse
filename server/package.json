@@ -10,7 +10,7 @@
     "import-stories": "node scripts/import_stories_to_mysql.js",
     "content:info": "node scripts/content_manifest.js",
     "content:build": "node scripts/build_content_seed.js",
-    "test": "node --test test/cloud.test.js test/content_seed.test.js test/edge_tts.test.js test/features_unit.test.js test/hardening.test.js test/init.test.js test/init_environment.test.js",
+    "test": "node --test test/cloud.test.js test/content_seed.test.js test/edge_tts.test.js test/wordbook_unit.test.js test/features_unit.test.js test/hardening.test.js test/init.test.js test/init_environment.test.js",
     "test:mysql": "node --test test/mysql.test.js"
   },
   "engines": {

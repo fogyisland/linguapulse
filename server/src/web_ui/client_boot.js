@@ -63,5 +63,13 @@ function dismissBootScreen() {
   }, wait);
 }
 
-if (state.token) fetchLevelAndHistory();
+if (state.token) {
+  fetchLevelAndHistory();
+  // Returning signed-in visitor: converge the wordbook with the cloud copy.
+  if (typeof syncWordbookWithCloud === 'function') {
+    syncWordbookWithCloud().catch((err) => {
+      console.warn('wordbook sync skipped:', err && err.message ? err.message : err);
+    });
+  }
+}
 dismissBootScreen();

@@ -80,6 +80,7 @@ test('mysql: fresh schema init creates all tables and stays idempotent', { skip:
       'story_sentences',
       'user_progress',
       'user_settings',
+      'user_wordbooks',
       'users',
     ]);
     const [statusColumns] = await store.pool.query("SHOW COLUMNS FROM users LIKE 'status'");
@@ -1289,7 +1290,7 @@ test('mysql: accounts, auth, sync, settings, progress, lessons, admin cascade', 
     assert.equal(pendingSystem.body.schema.upToDate, false);
     assert.deepEqual(
       pendingSystem.body.schema.pending.map((migration) => migration.version),
-      [4, 5, 6, 7, 8, 9],
+      [4, 5, 6, 7, 8, 9, 10],
     );
 
     // Non-admin callers cannot trigger an architecture upgrade.
@@ -1309,7 +1310,7 @@ test('mysql: accounts, auth, sync, settings, progress, lessons, admin cascade', 
     assert.equal(upgrade.body.toVersion, SCHEMA_VERSION);
     assert.deepEqual(
       upgrade.body.applied.map((migration) => migration.version),
-      [4, 5, 6, 7, 8, 9],
+      [4, 5, 6, 7, 8, 9, 10],
     );
     assert.equal(upgrade.body.schema.currentVersion, SCHEMA_VERSION);
     assert.equal(upgrade.body.schema.upToDate, true);
@@ -1350,6 +1351,13 @@ test('mysql: accounts, auth, sync, settings, progress, lessons, admin cascade', 
     assert.ok(schemaAudit.body.total >= 3);
     assert.ok(schemaAudit.body.items.some((log) => log.detail.includes('v4')));
 
+    // The victim owns a wordbook row so the cascade check below is real.
+    // This must happen BEFORE the DELETE — the FK rejects rows for users
+    // that no longer exist.
+    await store.saveWordbook(target.id, [
+      { word: 'cascade-check', mistakes: 1, lastAt: new Date().toISOString() },
+    ]);
+
     const removed = await fetch(`${base}/api/admin/users/${target.id}`, {
       method: 'DELETE',
       headers: adminHeaders,
@@ -1362,7 +1370,7 @@ test('mysql: accounts, auth, sync, settings, progress, lessons, admin cascade', 
     assert.equal(auditAfterDelete.body.total, 1);
     assert.equal(auditAfterDelete.body.items[0].targetId, target.id);
 
-    for (const table of ['users', 'attempts', 'user_progress', 'user_settings', 'custom_lessons', 'learning_events']) {
+    for (const table of ['users', 'attempts', 'user_progress', 'user_settings', 'user_wordbooks', 'custom_lessons', 'learning_events']) {
       const column = table === 'users' ? 'id' : 'user_id';
       const [[row]] = await store.pool.query(
         `SELECT COUNT(*) AS c FROM \`${table}\` WHERE \`${column}\` = ?`,
@@ -1492,6 +1500,70 @@ test('mysql: JSON -> MySQL migration is complete and idempotent', { skip: skipRe
     }
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });
+    await temp.drop();
+  }
+});
+
+test('mysql: wordbook store merges per word, caps payloads and cascades on user delete', { skip: skipReason }, async () => {
+  const temp = await createTempDatabase();
+  const store = new MysqlStore(temp.dbUrl);
+  try {
+    await store.init();
+    const user = await store.createUser({
+      username: 'wordbook-my',
+      password: 'pass1234',
+      role: 'user',
+      email: '',
+      displayName: 'Wordbook User',
+    });
+
+    // Empty copy before the first save.
+    assert.equal(await store.getWordbook(user.id), null);
+
+    // Malformed entries are dropped, good ones are normalized.
+    const first = await store.saveWordbook(user.id, [
+      { word: '  Apple  ', mistakes: 2, lastAt: '2026-03-01T00:00:00.000Z' },
+      { word: '!!!', mistakes: 1, lastAt: '2026-03-01T00:00:00.000Z' },
+    ]);
+    assert.deepEqual(first.words.map((entry) => entry.word), ['apple']);
+
+    // Second save merges per word instead of replacing.
+    const second = await store.saveWordbook(user.id, [
+      { word: 'apple', mistakes: 7, lastAt: '2026-03-05T00:00:00.000Z', mastered: true, masteredAt: '2026-03-05T08:00:00.000Z' },
+      { word: 'fig', mistakes: 1, lastAt: '2026-03-06T00:00:00.000Z' },
+    ]);
+    const byWord = Object.fromEntries(second.words.map((entry) => [entry.word, entry]));
+    assert.equal(Object.keys(byWord).length, 2);
+    assert.equal(byWord.apple.mistakes, 7);
+    assert.equal(byWord.apple.mastered, true);
+    assert.ok(byWord.fig);
+
+    // Idempotent replay changes nothing.
+    const replay = await store.saveWordbook(user.id, [
+      { word: 'apple', mistakes: 7, lastAt: '2026-03-05T00:00:00.000Z', mastered: true, masteredAt: '2026-03-05T08:00:00.000Z' },
+      { word: 'fig', mistakes: 1, lastAt: '2026-03-06T00:00:00.000Z' },
+    ]);
+    assert.deepEqual(replay.words, second.words);
+
+    // The row persists across store reloads (same database).
+    const reloaded = new MysqlStore(temp.dbUrl);
+    try {
+      await reloaded.init();
+      const doc = await reloaded.getWordbook(user.id);
+      assert.deepEqual(doc.words, second.words);
+    } finally {
+      await reloaded.close().catch(() => {});
+    }
+
+    // Deleting the user cascades the wordbook row away.
+    await store.deleteUser(user.id);
+    const [[remaining]] = await store.pool.query(
+      'SELECT COUNT(*) AS c FROM user_wordbooks WHERE user_id = ?',
+      [user.id],
+    );
+    assert.equal(Number(remaining.c), 0);
+  } finally {
+    await store.close().catch(() => {});
     await temp.drop();
   }
 });

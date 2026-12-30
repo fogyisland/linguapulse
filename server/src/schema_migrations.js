@@ -72,6 +72,13 @@ export const SCHEMA_MIGRATIONS = Object.freeze([
     description:
       '创建 donations 表，记录门户捐赠申请（金额、昵称、留言）与管理员确认状态，支撑捐赠目标进度与爱心榜单。',
   }),
+  Object.freeze({
+    version: 10,
+    id: 'user_wordbooks',
+    title: '生词本云同步',
+    description:
+      '创建 user_wordbooks 表，按用户存储门户听写生词本的云端副本（JSON 载荷），登录设备间按词合并：错误次数取大、最近时间取新、已掌握状态取任一端。',
+  }),
 ]);
 
 /** Latest architecture version understood by this server release. */

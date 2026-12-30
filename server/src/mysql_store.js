@@ -34,6 +34,7 @@ import {
   SCHEMA_VERSION,
 } from './schema_migrations.js';
 import { normalizeLearningEventBatch } from './tracking_helpers.js';
+import { mergeWordbookEntries } from './wordbook.js';
 
 const STORY_PATCH_COLUMNS = {
   title: 'title',
@@ -356,6 +357,9 @@ export class MysqlStore {
       case 9:
         await this.ensureDonationsTable(executor);
         return;
+      case 10:
+        await this.ensureUserWordbooksTable(executor);
+        return;
       default:
         throw new Error(`未知的架构迁移版本：v${version}`);
     }
@@ -505,6 +509,18 @@ export class MysqlStore {
         confirmed_at  VARCHAR(32)   NULL,
         INDEX idx_donations_status (status, confirmed_at),
         INDEX idx_donations_created (created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    );
+  }
+
+  /** Creates the per-user mistake wordbook table (v10). */
+  async ensureUserWordbooksTable(executor = this.pool) {
+    await executor.query(
+      `CREATE TABLE IF NOT EXISTS user_wordbooks (
+        user_id     VARCHAR(64) PRIMARY KEY,
+        payload     JSON        NOT NULL,
+        updated_at  VARCHAR(32) NOT NULL,
+        CONSTRAINT fk_wordbooks_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     );
   }
@@ -2134,6 +2150,32 @@ export class MysqlStore {
       [userId],
     );
     return rows[0] ? parseJson(rows[0].payload, null) : null;
+  }
+
+  /* ---------- Mistake wordbook (per-user merged cloud copy) ---------- */
+
+  async getWordbook(userId) {
+    const [rows] = await this.pool.query(
+      'SELECT payload FROM user_wordbooks WHERE user_id = ? LIMIT 1',
+      [userId],
+    );
+    return rows[0] ? parseJson(rows[0].payload, null) : null;
+  }
+
+  /**
+   * Merges the incoming portal wordbook into the stored copy (see wordbook.js)
+   * and persists the merged document. Mirrors store.js saveWordbook.
+   */
+  async saveWordbook(userId, incomingWords) {
+    const existing = await this.getWordbook(userId);
+    const words = mergeWordbookEntries(existing ? existing.words : [], incomingWords);
+    const doc = { words, updatedAt: new Date().toISOString() };
+    await this.pool.query(
+      `INSERT INTO user_wordbooks (user_id, payload, updated_at) VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE payload = VALUES(payload), updated_at = VALUES(updated_at)`,
+      [userId, JSON.stringify(doc), doc.updatedAt],
+    );
+    return doc;
   }
 
   async saveSiteSettings(patch) {

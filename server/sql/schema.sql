@@ -75,6 +75,15 @@ CREATE TABLE IF NOT EXISTS user_settings (
   CONSTRAINT fk_settings_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Mistake wordbook cloud copy (portal dictation). One row per user; the
+-- payload holds the merged word list maintained by `src/wordbook.js`.
+CREATE TABLE IF NOT EXISTS user_wordbooks (
+  user_id     VARCHAR(64) PRIMARY KEY,
+  payload     JSON        NOT NULL,
+  updated_at  VARCHAR(32) NOT NULL,
+  CONSTRAINT fk_wordbooks_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS custom_lessons (
   id          VARCHAR(64)  NOT NULL,
   user_id     VARCHAR(64)  NOT NULL,

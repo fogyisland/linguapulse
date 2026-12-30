@@ -2648,7 +2648,7 @@ test('learning records, event tracking, admin analytics & MCP endpoint', async (
     return { status: res.status, body, headers: res.headers };
   };
   try {
-    assert.equal(SCHEMA_VERSION, 9);
+    assert.equal(SCHEMA_VERSION, 10);
     const adminReg = await reqJson('POST', '/api/auth/register', {
       username: 'trackadmin',
       password: 'AdminPass123',
@@ -5940,6 +5940,123 @@ test('scene AI deep-response endpoint: auth, gating, upstream call and fallbacks
     assert.equal(upstreamCalls, 2);
   } finally {
     globalThis.fetch = originalFetch;
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('user wordbook: auth gate, server-side merge, idempotent PUT and view shape', async () => {
+  const { store, dir } = createTempStore();
+  const server = await startServer({ store, port: 0, host: '127.0.0.1' });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    // Anonymous callers are rejected on both verbs.
+    assert.equal((await fetch(`${baseUrl}/api/users/me/wordbook`)).status, 401);
+    assert.equal(
+      (
+        await fetch(`${baseUrl}/api/users/me/wordbook`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ words: [] }),
+        })
+      ).status,
+      401,
+    );
+
+    const reg = await (
+      await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'wordbooker', password: 'pass1234' }),
+      })
+    ).json();
+    const authHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${reg.token}` };
+
+    // Empty cloud copy before the first push.
+    const empty = await (await fetch(`${baseUrl}/api/users/me/wordbook`, { headers: authHeaders })).json();
+    assert.deepEqual(empty.wordbook, { words: [], updatedAt: null });
+
+    // Non-array payloads are rejected with 400.
+    const badBody = await fetch(`${baseUrl}/api/users/me/wordbook`, {
+      method: 'PUT',
+      headers: authHeaders,
+      body: JSON.stringify({ words: 'nope' }),
+    });
+    assert.equal(badBody.status, 400);
+
+    // First push: one malformed entry is dropped, the good ones are stored.
+    const first = await (
+      await fetch(`${baseUrl}/api/users/me/wordbook`, {
+        method: 'PUT',
+        headers: authHeaders,
+        body: JSON.stringify({
+          words: [
+            { word: '  Apple  ', mistakes: 2, lastAt: '2026-03-01T00:00:00.000Z' },
+            { word: 'pear', mistakes: 1, lastAt: '2026-03-02T00:00:00.000Z' },
+            { word: '!!!', mistakes: 1, lastAt: '2026-03-02T00:00:00.000Z' },
+          ],
+        }),
+      })
+    ).json();
+    assert.equal(first.wordbook.words.length, 2);
+    assert.equal(first.wordbook.words[0].word, 'pear');
+    assert.equal(first.wordbook.words[1].word, 'apple');
+    assert.ok(first.wordbook.updatedAt);
+
+    // Second push from another device: merge semantics per word + mastery.
+    const second = await (
+      await fetch(`${baseUrl}/api/users/me/wordbook`, {
+        method: 'PUT',
+        headers: authHeaders,
+        body: JSON.stringify({
+          words: [
+            { word: 'apple', mistakes: 5, lastAt: '2026-03-05T00:00:00.000Z', mastered: true, masteredAt: '2026-03-05T08:00:00.000Z' },
+            { word: 'fig', mistakes: 1, lastAt: '2026-03-06T00:00:00.000Z' },
+          ],
+        }),
+      })
+    ).json();
+    const byWord = Object.fromEntries(second.wordbook.words.map((entry) => [entry.word, entry]));
+    assert.equal(Object.keys(byWord).length, 3, 'stored-only pear survives the merge');
+    assert.equal(byWord.apple.mistakes, 5);
+    assert.equal(byWord.apple.mastered, true);
+    assert.equal(byWord.apple.lastAt, '2026-03-05T00:00:00.000Z');
+    assert.equal(byWord.fig.mastered, false);
+
+    // Replaying the identical PUT is idempotent.
+    const replay = await (
+      await fetch(`${baseUrl}/api/users/me/wordbook`, {
+        method: 'PUT',
+        headers: authHeaders,
+        body: JSON.stringify({
+          words: [
+            { word: 'apple', mistakes: 5, lastAt: '2026-03-05T00:00:00.000Z', mastered: true, masteredAt: '2026-03-05T08:00:00.000Z' },
+            { word: 'fig', mistakes: 1, lastAt: '2026-03-06T00:00:00.000Z' },
+          ],
+        }),
+      })
+    ).json();
+    assert.deepEqual(replay.wordbook.words, second.wordbook.words);
+
+    // GET returns the same merged view.
+    const readBack = await (await fetch(`${baseUrl}/api/users/me/wordbook`, { headers: authHeaders })).json();
+    assert.deepEqual(readBack.wordbook.words, second.wordbook.words);
+
+    // Mastery is absorbing: an older un-mastering push from another device
+    // never reverts it.
+    const older = await (
+      await fetch(`${baseUrl}/api/users/me/wordbook`, {
+        method: 'PUT',
+        headers: authHeaders,
+        body: JSON.stringify({
+          words: [{ word: 'apple', mistakes: 6, lastAt: '2026-03-04T00:00:00.000Z', mastered: false }],
+        }),
+      })
+    ).json();
+    const apple = older.wordbook.words.find((entry) => entry.word === 'apple');
+    assert.equal(apple.mastered, true);
+    assert.equal(apple.mistakes, 6);
+  } finally {
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });
   }
