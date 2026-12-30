@@ -80,3 +80,6 @@ server/assets/models/tts/kokoro-int8-multi-lang-v1_1/
 .flutter-plugins-dependencies
 *.bak
 *.tmp
+
+# Test runner artifacts
+TestResults/
