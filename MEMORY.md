@@ -893,3 +893,26 @@
   3. 可选：client_help.js 场景章节补 AI 深度应答说明（入口条件：B2/C1 + 管理员启用 + 选非 best 台词）。
 - **E2E 辅助**（D:\Temp\opencode\scenes_e2e\）：smoke_scenes.py（经典 10 步）、smoke_scenes_ai.py（AI 5 步）、validate_batch4.mjs（数据校验）、check_batch4.mjs（进度）；debug_ai_*.py 可删。服务器：`node D:\Temp\opencode\voice_e2e\seed_and_start.mjs`（8792，admin e2eadmin/E2eAdmin123，JSON store db.json）；跑完记得杀 8792 listener。
 - **测试用户**：E2E store 里已存在 sceneai / scenedbg / scenedbg2（密码 ScenePass123），AI 冒烟脚本 409 时自动改走登录。
+
+
+## 6.39 第五批 20 场景落地（总数 100，每级 25）+ 帮助文档 AI 说明
+
+**交付内容**（commit 见 git log）：
+- 场景数据：scene_data_a2/b1/b2/c1.js 各追加 5 个场景（String.raw 模板 + lastIndexOf('];') 锚点，A2/B1/B2/C1 尾锚分别为 ];\n、];\n\n、];\n、];\n）。
+  - A2：a2-bakery-order 面包房买早餐 / a2-plumber-visit 预约水管维修 / a2-cinema-tickets 电影院买票 / a2-pet-shop 宠物店买猫粮 / a2-fastfood-order 快餐店点套餐
+  - B1：b1-online-return 网购退货客服 / b1-currency-exchange 银行兑换外币 / b1-swim-class 游泳班报名 / b1-used-bookshelf 二手书架交易 / b1-driving-school 驾校报名
+  - B2：b2-delay-apology 项目延期致歉 / b2-recruiter-call 猎头初聊 / b2-office-move 办公室搬迁协调 / b2-intern-review 实习生转正 / b2-tradeshow-client 展会接待客户
+  - C1：c1-ipo-roadshow IPO 路演问答（CFO）/ c1-antitrust-hearing 反垄断听证 / c1-union-talks 工厂关闭工会谈判 / c1-ip-settlement 知识产权和解 / c1-ciso-drill 红队复盘会（CISO）
+- 帮助文档（web_ui/client_help.js）：scenes 功能条目 badge「100 情景演练」（category practice、tab scenes、route /scenes）+ FAQ 一条（AI 按钮出现条件）+ 「新注入能力」区一块（场景 AI 深度应答）。badge 随本批兑现。
+- 断言更新：cloud.test.js catalog.total 80→100、byLevel 20→25（约 5565 行）；smoke_scenes.py cards 80→100、B1 20→25。
+
+**校验与测试**（全绿）：
+- validate_batch4.mjs 扩展后通过：总数 100、byLevel 25/级、batch4+batch5 各 20 id 在册、id 前缀与 level 匹配、titleZh 全局去重（防主题撞车）、minutes 3–15、每场景 6 turns/3 choices（best/ok/weak 排序）、speechTip 无 Ø、占位符/混排扫描。turns 总数 604 = 96×6 + 4×7（7-turn 的 4 个全部来自第一批原始设计，非问题）。
+- npm test 87/87（含 4 个 scene AI 测试）；MySQL 5/5。
+- E2E（seed_and_start.mjs，8792）：API total=100、每级 25、batch5 抽样 5 个 id 全部在册且 turns=6。
+- 经典冒烟 smoke_scenes.py 10/10（catalog 100 cards）；AI 冒烟 smoke_scenes_ai.py 5/5（pill 文本 ['是否地道','可以接受','差强人意'] 随机序下仍稳定断言）。
+- 打包门禁通过：Up/server 3869 文件，server.rar 4215 entries / 443,703,497 bytes，SHA-256 b098908019268f55d1f8bf9e61be894b7d5bfebebbd5cae38cd8a9413c150960（上批 17544d0d…，bundle hash 因 client_help.js 前端改动而变）。
+
+**工程要点**：
+- 追加脚本 append_b5_{a2,b1,b2,c1}.mjs 放 D:\Temp\opencode\scenes_e2e\，String.raw 保留英文撇号 \' 转义；写回后 node --check 逐个验证。
+- 校验器 note：验撇号转义无需自写扫描器，node --check 已覆盖（未转义撇号必然语法错误）。

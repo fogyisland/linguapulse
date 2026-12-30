@@ -3441,5 +3441,976 @@ export const B1_SCENES = [
       zh: '座位锁定、折扣到手、App 装好、入口选对——周六属于你和你爸。',
     },
   },
+
+  {
+    id: 'b1-online-return',
+    level: 'B1',
+    category: '服务',
+    minutes: 7,
+    title: 'Returning Faulty Headphones',
+    titleZh: '网购退货耳机',
+    intro: {
+      en: 'The wireless headphones you bought online last month stopped charging after three weeks. You open a chat with customer support, refund policy in hand.',
+      zh: '上个月网购的无线耳机用了三周就充不进电。你打开客服聊天窗口，退货政策就摆在手边。',
+    },
+    roles: {
+      system: { name: 'Support Agent', nameZh: '在线客服' },
+      user: { name: 'Customer', nameZh: '顾客' },
+    },
+    tips: [
+      '订单号+故障现象+购买时间，开场三件套',
+      '退款、换新、维修三种诉求先想清楚',
+      '客服提出方案时，追问时间表和责任方',
+    ],
+    keyPhrases: [
+      { en: 'The order number is 88-4127, purchased on the 3rd.', zh: '订单号 88-4127，3 号买的。' },
+      { en: 'It stopped charging after three weeks of normal use.', zh: '正常使用三周后就充不进电了。' },
+      { en: 'I\'d prefer a refund rather than a replacement.', zh: '比起换新，我更想要退款。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Hello, thanks for contacting TechLine support. How can I help you today?',
+          zh: '您好，感谢联系 TechLine 客服。请问有什么可以帮您？',
+        },
+        choices: [
+          {
+            en: 'Hi. The order number is 88-4127, purchased on the 3rd — the headphones stopped charging after three weeks of normal use.',
+            zh: '您好。订单号 88-4127，3 号买的——耳机正常使用三周后就充不进电了。',
+            quality: 'best',
+            feedback: '订单号+购买时间+故障现象一次给全，客服直接进入查单流程。',
+          },
+          {
+            en: 'My headphones from you are broken and I want to return them.',
+            zh: '我在你们这买的耳机坏了，我想退货。',
+            quality: 'ok',
+            feedback: '诉求明确，但没给订单号，客服还得先花一轮去查。',
+          },
+          {
+            en: 'Your product is bad quality, this is a scandal!',
+            zh: '你们产品质量太差了，真是离谱！',
+            quality: 'weak',
+            feedback: '情绪开场只会触发安抚话术，问题解决流程反而更慢。',
+          },
+        ],
+        speechTip: 'order number 连读 /ˈɔː-də-ˈnʌm-bə/；purchased 读 /ˈpɜː-tʃɪst/。',
+      },
+      {
+        system: {
+          en: 'Thank you, I can see the order. Let me check the item\'s warranty status. One moment, please.',
+          zh: '感谢，订单查到了。我查一下商品的保修状态，请稍等。',
+        },
+        choices: [
+          {
+            en: 'Sure. While you check — it\'s still within the 30-day return window, correct? I want to confirm before we go further.',
+            zh: '好的。您查的时候我确认一下——还在 30 天退货期内，对吧？提前确认省得后面绕弯。',
+            quality: 'best',
+            feedback: '等待时间利用起来核对关键政策，方向不跑偏。',
+          },
+          {
+            en: 'OK, no problem.',
+            zh: '好的，没问题。',
+            quality: 'ok',
+            feedback: '礼貌配合，只是把主导权完全交给了对方。',
+          },
+          {
+            en: 'Hurry up please, I am busy.',
+            zh: '快点，我很忙。',
+            quality: 'weak',
+            feedback: '催促不缩短查询时间，反而让客服更倾向走标准流程。',
+          },
+        ],
+        speechTip: 'warranty 读 /ˈwɒ-rən-ti/；window 这里指"期限"，读 /ˈwɪn-dəʊ/。',
+      },
+      {
+        system: {
+          en: 'Good news — you\'re within the window. Our policy offers a replacement first; refunds only when no stock remains. Would a replacement suit you?',
+          zh: '好消息——您还在退货期内。按政策优先换新，缺货时才退款。换一个可以吗？',
+        },
+        choices: [
+          {
+            en: 'I\'d prefer a refund rather than a replacement — the fault appeared within weeks, so I don\'t trust the batch. If the policy allows, what do you need from me?',
+            zh: '比起换新我更想要退款——几周内就出故障，我对这批次不放心。如果政策允许，需要我提供什么？',
+            quality: 'best',
+            feedback: '诉求+理由+主动问流程，客服有据可依去申请特例。',
+          },
+          {
+            en: 'OK, a replacement is fine.',
+            zh: '好，换一个也行。',
+            quality: 'ok',
+            feedback: '接受方案没错，只是没为第一批的隐患争取退款选项。',
+          },
+          {
+            en: 'No, refund! Your policy says refund!',
+            zh: '不行，退款！你们政策写了退款！',
+            quality: 'weak',
+            feedback: '断言式引用政策不如问清适用条件，争执只会升级。',
+          },
+        ],
+        speechTip: 'replacement 读 /rɪ-ˈpleɪs-mənt/；batch 读 /bætʃ/。',
+      },
+      {
+        system: {
+          en: 'I understand your concern. I can submit a refund request with a quality note. You\'ll need to post the item back — our label covers the cost.',
+          zh: '理解您的顾虑。我可以带质量备注提交退款申请。商品需要寄回——运费由我们的面单承担。',
+        },
+        choices: [
+          {
+            en: 'That works. When will the label arrive, and how many days do I have to post it?',
+            zh: '可以。面单什么时候到？寄回期限是几天？',
+            quality: 'best',
+            feedback: '两个关键问题一次问清，退货流程的时间边界立刻清楚。',
+          },
+          {
+            en: 'OK, I\'ll post it back.',
+            zh: '好，我会寄回。',
+            quality: 'ok',
+            feedback: '接受安排，期限没问清，超期风险留给自己。',
+          },
+          {
+            en: 'Why should I pay for posting?',
+            zh: '凭什么寄回运费要我出？',
+            quality: 'weak',
+            feedback: '对方已说运费他们承担，没听完就反驳显得没诚意。',
+          },
+        ],
+        speechTip: 'submit 读 /səb-ˈmɪt/；label 读 /ˈleɪ-bl/。',
+      },
+      {
+        system: {
+          en: 'The label is emailed instantly, and you have 14 days to post. Refunds land 3–5 working days after we receive the item.',
+          zh: '面单即时发出，14 天内寄回即可。我们收到商品后 3–5 个工作日退款到账。',
+        },
+        choices: [
+          {
+            en: 'Clear. So by the 18th it\'s posted, and if nothing arrives by the 28th I\'ll come back to this chat with the tracking number.',
+            zh: '清楚了。那我 18 号前寄出，如果 28 号还没到账，我就带着快递单号回到这个对话。',
+            quality: 'best',
+            feedback: '把口头承诺换算成日历上的检查点，后续追责有凭有据。',
+          },
+          {
+            en: 'OK, I\'ll wait for the money.',
+            zh: '好，我等钱到账。',
+            quality: 'ok',
+            feedback: '流程接受，但没给自己留核查的时间点。',
+          },
+          {
+            en: 'Five days is too slow!',
+            zh: '五天太慢了！',
+            quality: 'weak',
+            feedback: '到账时效由财务流程决定，抱怨改变不了，记下日期更实际。',
+          },
+        ],
+        speechTip: 'working days 读 /ˈwɜː-kɪŋ-deɪz/；tracking number 连读 /ˈtræ-kɪŋ-ˈnʌm-bə/。',
+      },
+      {
+        system: {
+          en: 'Perfect. I\'ve emailed the label and logged a refund reference number R-90312. Anything else today?',
+          zh: '完美。面单已发送，退款参考号 R-90312 已登记。今天还有其他事吗？',
+        },
+        choices: [
+          {
+            en: 'That\'s all — and could you send me this chat transcript? It has the dates I may need later.',
+            zh: '没了——能把这段聊天记录发给我吗？里面的日期以后可能用得上。',
+            quality: 'best',
+            feedback: '主动留存书面记录，后续任何争议都有一手凭证。',
+          },
+          {
+            en: 'No, thank you. Bye!',
+            zh: '没有了，谢谢，拜拜！',
+            quality: 'ok',
+            feedback: '干脆收尾，凭证留在邮箱里也可查。',
+          },
+          {
+            en: 'Wait, what was the number again?',
+            zh: '等等，刚才的号码是多少？',
+            quality: 'weak',
+            feedback: '关键号码当场没记，回头还得重新排队找客服。',
+          },
+        ],
+        speechTip: 'transcript 读 /ˈtræn-skrɪpt/；reference number 连读 /ˈre-fər-əns-ˈnʌm-bə/。',
+      },
+    ],
+    completion: {
+      en: 'Order cited, policy confirmed, refund logged with dates and a transcript saved — the faulty batch never stood a chance.',
+      zh: '订单报清、政策确认、退款登记、日期与聊天记录留档——这批问题耳机没能讨到便宜。',
+    },
+  },
+  {
+    id: 'b1-currency-exchange',
+    level: 'B1',
+    category: '生活',
+    minutes: 6,
+    title: 'Exchanging Currency Before the Trip',
+    titleZh: '银行兑换外币',
+    intro: {
+      en: 'Your trip to Japan starts on Saturday. Today you visit the bank counter to exchange pounds for yen — and the rate board is not on your side.',
+      zh: '周六出发去日本。今天你到银行柜台把英镑换成日元——汇率牌可不太友好。',
+    },
+    roles: {
+      system: { name: 'Bank Teller', nameZh: '银行柜员' },
+      user: { name: 'Customer', nameZh: '客户' },
+    },
+    tips: [
+      '问清"现钞价"还是"现汇价"，差价不小',
+      '换汇前先问手续费怎么算',
+      '大额兑换提前预约，当场多半办不了',
+    ],
+    keyPhrases: [
+      { en: 'What\'s today\'s rate for pounds to yen?', zh: '今天英镑兑日元的汇率是多少？' },
+      { en: 'Is there a commission on top?', zh: '手续费是另收的吗？' },
+      { en: 'I\'d like to exchange 500 pounds.', zh: '我想换 500 英镑。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Good morning. How can I help at the counter today?',
+          zh: '上午好。今天柜台有什么可以帮您？',
+        },
+        choices: [
+          {
+            en: 'I\'d like to exchange 500 pounds into Japanese yen. What\'s today\'s rate?',
+            zh: '我想把 500 英镑换成日元。今天的汇率是多少？',
+            quality: 'best',
+            feedback: '金额+币种+汇率问题一次说完，柜员直接进入报价流程。',
+          },
+          {
+            en: 'I need some Japanese money, please.',
+            zh: '我需要一些日元，谢谢。',
+            quality: 'ok',
+            feedback: '意图清楚，但金额没说，柜员还得反问一轮。',
+          },
+          {
+            en: 'Money? Change money here?',
+            zh: '钱？这里能换钱吗？',
+            quality: 'weak',
+            feedback: '银行柜台本来就有兑换业务，问句白白浪费一轮对话。',
+          },
+        ],
+        speechTip: 'yen 读 /jen/；exchange rate 连读 /ɪks-ˈtʃeɪndʒ-reɪt/。',
+      },
+      {
+        system: {
+          en: 'Today\'s board rate is 186 yen to the pound. That\'s the cash rate — the online app shows 188.4. Shall I proceed with 500?',
+          zh: '今天的牌价是 1 英镑兑 186 日元，这是现钞价——手机银行显示 188.4。按 500 英镑办理吗？',
+        },
+        choices: [
+          {
+            en: 'Before we proceed — is there a commission on top of that rate? Last time it shaved a fair bit off.',
+            zh: '办理之前——这个汇率之外还有手续费吗？上次被扣掉了不少。',
+            quality: 'best',
+            feedback: '先把费用口径问清再确认金额，避免到手的数字缩水。',
+          },
+          {
+            en: 'OK, 500 pounds, please.',
+            zh: '好，就换 500 英镑。',
+            quality: 'ok',
+            feedback: '直接办理没错，费用没问清，到账数可能比预期少。',
+          },
+          {
+            en: '188? That is not fair!',
+            zh: '188？这不公平！',
+            quality: 'weak',
+            feedback: '汇率由市场决定，柜员不定价，抱怨改变不了任何数字。',
+          },
+        ],
+        speechTip: 'commission 读 /kə-ˈmɪ-ʃən/；board rate 连读 /bɔːd-reɪt/。',
+      },
+      {
+        system: {
+          en: 'Good question — there\'s a flat 2.5 pound fee per transaction, no percentage. For 500 pounds that works out better than a percentage fee.',
+          zh: '问得好——每笔固定收 2.5 英镑手续费，不按比例。对 500 英镑来说，比按比例收划算。',
+        },
+        choices: [
+          {
+            en: 'So net I\'d get about ninety-two thousand yen. And if I change my mind on the amount, is the fee still 2.5?',
+            zh: '那净到手大概九万二千日元。如果我想调整金额，手续费还是 2.5 吗？',
+            quality: 'best',
+            feedback: '当场心算净额+确认费用与金额脱钩，柜台前的算账能力满分。',
+          },
+          {
+            en: 'OK, that sounds fine.',
+            zh: '好，听起来没问题。',
+            quality: 'ok',
+            feedback: '接受条款，但净到手金额没算，心里没数。',
+          },
+          {
+            en: 'Fee? I don\'t want any fee.',
+            zh: '手续费？我不想交手续费。',
+            quality: 'weak',
+            feedback: '手续费是服务成本，拒绝它不构成谈判，只会拖慢办理。',
+          },
+        ],
+        speechTip: 'flat fee 读 /flæt-fiː/；net amount 连读 /net-ˈæ-maʊnt/。',
+      },
+      {
+        system: {
+          en: 'Correct, it\'s per transaction. Do you want the yen in cash, or partly on a travel card?',
+          zh: '对，按笔收。日元要全给现金，还是部分放旅行卡里？',
+        },
+        choices: [
+          {
+            en: 'Three hundred in cash for the first days, and two hundred on the travel card — safer for the rest of the trip.',
+            zh: '三百英镑换现金应付头几天，两百放旅行卡——剩下的行程更安全。',
+            quality: 'best',
+            feedback: '现金+卡分仓，现金丢了有卡兜底，旅行理财意识到位。',
+          },
+          {
+            en: 'All in cash, please.',
+            zh: '全部现金，谢谢。',
+            quality: 'ok',
+            feedback: '可以，但大额现金丢了就全丢了，旅行卡更稳。',
+          },
+          {
+            en: 'What is a travel card?',
+            zh: '什么是旅行卡？',
+            quality: 'weak',
+            feedback: '不了解就问细节没错，但建议办之前先做功课，柜面时间有限。',
+          },
+        ],
+        speechTip: 'travel card 连读 /ˈtræ-vl-kɑːd/；in cash 读 /ɪn-kæʃ/。',
+      },
+      {
+        system: {
+          en: 'Sensible split. I\'ll prepare 300 cash and load 200 onto the card. Your passport, please.',
+          zh: '分配很合理。我准备 300 英镑的现金，再往卡里充 200。请出示护照。',
+        },
+        choices: [
+          {
+            en: 'Here you are. Does the card\'s exchange rate match today\'s board rate, or its own?',
+            zh: '给您。卡里的兑换汇率是跟今天的牌价一致，还是它自己的一套？',
+            quality: 'best',
+            feedback: '追问卡汇率口径，充进去的钱才花得明白。',
+          },
+          {
+            en: 'Sure, here\'s my passport.',
+            zh: '好的，这是我的护照。',
+            quality: 'ok',
+            feedback: '配合高效，汇率口径可以等卡到手再看说明。',
+          },
+          {
+            en: 'Why do you need my passport?',
+            zh: '为什么要我的护照？',
+            quality: 'weak',
+            feedback: '大额兑换需要身份核验是监管要求，质疑只会拖慢流程。',
+          },
+        ],
+        speechTip: 'passport 读 /ˈpɑː-spɔːt/；load onto 读 /ləʊd-ˈɒn-tuː/。',
+      },
+      {
+        system: {
+          en: 'Same board rate at the moment of loading. Here\'s your receipt — 92,010 yen to the card, 55,800 in cash after the fee. Anything else?',
+          zh: '充值时点按同一牌价。这是您的回单——卡里 92,010 日元，扣完手续费现金 55,800。还有其他事吗？',
+        },
+        choices: [
+          {
+            en: 'Numbers match my calculation — thank you. Have a good day!',
+            zh: '数字和我算的对上了——谢谢。祝您愉快！',
+            quality: 'best',
+            feedback: '当场核对回单与自己心算一致，这笔兑换办得滴水不漏。',
+          },
+          {
+            en: 'Thank you very much.',
+            zh: '非常感谢。',
+            quality: 'ok',
+            feedback: '礼貌收尾，回单留好备查。',
+          },
+          {
+            en: 'Wait, which number is which?',
+            zh: '等等，哪个数字是哪个？',
+            quality: 'weak',
+            feedback: '回单当场没看懂就走，回头对账会很痛苦，请柜员指一遍更稳。',
+          },
+        ],
+        speechTip: 'receipt 读 /rɪ-ˈsiːt/；match my calculation 读 /mætʃ-maɪ-ˌkæl-kju-ˈleɪ-ʃən/。',
+      },
+    ],
+    completion: {
+      en: 'Rate checked, fee decoded, cash and card split wisely — Saturday\'s flight now has money that works as hard as you do.',
+      zh: '汇率问清、费用拆明、现金与卡分仓——周六的航班带上了跟你一样精打细算的钱。',
+    },
+  },
+  {
+    id: 'b1-swim-class',
+    level: 'B1',
+    category: '休闲',
+    minutes: 6,
+    title: 'Signing Up for Swim Classes',
+    titleZh: '游泳班报名',
+    intro: {
+      en: 'The community pool runs adult beginner classes on weekday evenings. You\'re at the front desk to sign up — and to find out whether it\'s the right level.',
+      zh: '社区游泳馆在工作日晚上开成人初级班。你到前台报名——顺便搞清楚这是不是适合你的级别。',
+    },
+    roles: {
+      system: { name: 'Front Desk Staff', nameZh: '前台工作人员' },
+      user: { name: 'New Member', nameZh: '新学员' },
+    },
+    tips: [
+      '报名先说基础水平，方便分班',
+      '问清装备与更衣流程，第一天不慌',
+      '缺课补课政策问在前头',
+    ],
+    keyPhrases: [
+      { en: 'I can float, but I can\'t do proper strokes.', zh: '我能漂浮，但不会标准泳姿。' },
+      { en: 'Which class fits my level?', zh: '哪个班适合我的水平？' },
+      { en: 'What if I miss a lesson?', zh: '缺课了怎么办？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Welcome to Riverside Pool! Thinking about our adult swim classes?',
+          zh: '欢迎来到河畔游泳馆！在考虑成人游泳班吗？',
+        },
+        choices: [
+          {
+            en: 'Yes. I can float but can\'t do proper strokes — which class fits my level?',
+            zh: '是的。我能漂浮但不会标准泳姿——哪个班适合我的水平？',
+            quality: 'best',
+            feedback: '自评水平+分班问题一起给，前台直接锁定班级。',
+          },
+          {
+            en: 'Yes, I want to learn swimming.',
+            zh: '是的，我想学游泳。',
+            quality: 'ok',
+            feedback: '意图清楚，但水平没说，前台只能从零基础班开始问。',
+          },
+          {
+            en: 'Swim? How much? Cheap?',
+            zh: '游泳？多少钱？便宜吗？',
+            quality: 'weak',
+            feedback: '上来只砍价，水平信息缺失，很可能分进不合适的班。',
+          },
+        ],
+        speechTip: 'float 读 /fləʊt/；strokes 读 /strəʊks/。',
+      },
+      {
+        system: {
+          en: 'That describes our Improver class — Tuesdays and Thursdays, seven to eight, max eight swimmers. Full course is ten weeks, 130 pounds.',
+          zh: '这就是我们的提高班——周二、周四晚七点到八点，每班最多八人。整期十周，130 英镑。',
+        },
+        choices: [
+          {
+            en: 'Ten weeks sounds right. Can I watch or try one session before paying the full course?',
+            zh: '十周听起来合适。付全款之前能先观摩或试上一节吗？',
+            quality: 'best',
+            feedback: '试课再报名，师生节奏合不合拍一试便知。',
+          },
+          {
+            en: 'OK, I\'ll take the course.',
+            zh: '好，我报整期。',
+            quality: 'ok',
+            feedback: '果断报名，但对课程合不合适没有验证过。',
+          },
+          {
+            en: '130? That is expensive!',
+            zh: '130？太贵了！',
+            quality: 'weak',
+            feedback: '嫌贵可以问有没有分期或早鸟价，光喊贵没有产出。',
+          },
+        ],
+        speechTip: 'improver 读 /ɪm-ˈpruː-və/；session 读 /ˈse-ʃən/。',
+      },
+      {
+        system: {
+          en: 'We offer a paid trial lesson at 12 pounds, deducted from the course fee if you join. Tuesdays work?',
+          zh: '我们提供 12 英镑的付费试课，报整期时抵扣。周二可以吗？',
+        },
+        choices: [
+          {
+            en: 'Tuesday works. What should I bring — goggles, cap, and anything else?',
+            zh: '周二可以。要带什么——泳镜、泳帽，还有别的吗？',
+            quality: 'best',
+            feedback: '确认时间+装备清单一次问全，第一天不会手忙脚乱。',
+          },
+          {
+            en: 'Tuesday is OK for me.',
+            zh: '周二我可以。',
+            quality: 'ok',
+            feedback: '时间确认了，装备没问，第一天可能现买现抓瞎。',
+          },
+          {
+            en: 'Can the trial be free?',
+            zh: '试课能免费吗？',
+            quality: 'weak',
+            feedback: '12 英镑的试课还讨价，给前台的印象分全是负数。',
+          },
+        ],
+        speechTip: 'trial lesson 连读 /ˈtraɪ-əl-ˈle-sən/；goggles 读 /ˈɡɒ-glz/。',
+      },
+      {
+        system: {
+          en: 'Just those two plus a towel — we sell caps at the desk for 3 pounds. The coach is Mara, she\'s great with nervous adults.',
+          zh: '就这两样加条毛巾——泳帽前台有售，3 英镑。教练是玛拉，带紧张的成年人特别有经验。',
+        },
+        choices: [
+          {
+            en: 'Good to know. Honestly I\'m a bit nervous in deep water — is that common in this class?',
+            zh: '了解了。说实话我在深水区有点紧张——这个班里这种情况常见吗？',
+            quality: 'best',
+            feedback: '把恐惧摆到台面上，教练能提前准备教学策略。',
+          },
+          {
+            en: 'OK, thank you.',
+            zh: '好的，谢谢。',
+            quality: 'ok',
+            feedback: '轻松收下信息，紧张的事没说，教练只能上课时才发现。',
+          },
+          {
+            en: 'I am not nervous, I am strong.',
+            zh: '我不紧张，我很强。',
+            quality: 'weak',
+            feedback: '嘴硬对教练没帮助，隐藏短板只会拖慢自己的进度。',
+          },
+        ],
+        speechTip: 'deep water 连读 /diːp-ˈwɔː-tə/；nervous 读 /ˈnɜː-vəs/。',
+      },
+      {
+        system: {
+          en: 'Very common — half the class starts that way, and the pool\'s shallow end is 1.2 metres for exactly that reason. One more thing: what if you miss a lesson?',
+          zh: '非常常见——一半学员都是这么开始的，泳池浅端 1.2 米正是为此设计。还有一点：缺课怎么办？',
+        },
+        choices: [
+          {
+            en: 'That\'s my question too — do missed lessons roll over to the next course, or are they lost?',
+            zh: '正想问这个——缺的课能顺延到下期吗，还是就作废了？',
+            quality: 'best',
+            feedback: '接住对方的问题当场问清政策，十周课的价值有了保障。',
+          },
+          {
+            en: 'I will try not to miss any.',
+            zh: '我会尽量不缺课。',
+            quality: 'ok',
+            feedback: '有决心是好事，但计划赶不上变化，政策还是该问。',
+          },
+          {
+            en: 'I never miss things.',
+            zh: '我从不缺东西。',
+            quality: 'weak',
+            feedback: 'flag 立得太满，感冒一场你就回来找政策了。',
+          },
+        ],
+        speechTip: 'roll over 读 /rəʊl-ˈəʊ-və/；shallow end 连读 /ˈʃæ-ləʊ-end/。',
+      },
+      {
+        system: {
+          en: 'One free catch-up per course, bookable online. Shall I reserve your Tuesday trial now?',
+          zh: '每期可免费补课一次，线上预约。现在帮您预约周二的试课吗？',
+        },
+        choices: [
+          {
+            en: 'Yes, please — Tuesday at seven, trial lesson with the 12-pound deduction noted. See you then!',
+            zh: '好的——周二七点试课，12 英镑抵扣政策也记上。到时见！',
+            quality: 'best',
+            feedback: '预约+复述关键条款，报名流程一步到位。',
+          },
+          {
+            en: 'Yes, book it, please.',
+            zh: '好的，请预约。',
+            quality: 'ok',
+            feedback: '预约成功，抵扣细节留意收据即可。',
+          },
+          {
+            en: 'Maybe. I will think.',
+            zh: '也许吧。我想想。',
+            quality: 'weak',
+            feedback: '犹豫到离开前台，试课名额很可能被别人订走。',
+          },
+        ],
+        speechTip: 'catch-up 读 /ˈkætʃ-ʌp/；reserve 读 /rɪ-ˈzɜːv/。',
+      },
+    ],
+    completion: {
+      en: 'Level matched, trial booked, gear listed, nerves declared — Tuesday at seven, the shallow end is yours.',
+      zh: '级别匹配、试课订好、装备清单齐、紧张也坦白了——周二晚七点，浅水区等你。',
+    },
+  },
+  {
+    id: 'b1-used-bookshelf',
+    level: 'B1',
+    category: '购物',
+    minutes: 6,
+    title: 'Buying a Second-Hand Bookshelf',
+    titleZh: '二手书架当面交易',
+    intro: {
+      en: 'A solid oak bookshelf listed for 45 pounds, collection only. You\'ve arranged to view it at the seller\'s flat this evening.',
+      zh: '一张标价 45 英镑的实木橡木书架，仅限自提。你约好今晚到卖家家里验货。',
+    },
+    roles: {
+      system: { name: 'Seller', nameZh: '卖家' },
+      user: { name: 'Buyer', nameZh: '买家' },
+    },
+    tips: [
+      '验货按"结构-外观-尺寸"三步走',
+      '议价要给出理由，别空口砍价',
+      '付定金不如当面全款自提',
+    ],
+    keyPhrases: [
+      { en: 'Mind if I check it over first?', zh: '我先检查一下可以吗？' },
+      { en: 'There\'s a wobble in the left leg.', zh: '左腿有点晃。' },
+      { en: 'Would you take 38, given the scratch?', zh: '有这道划痕，38 英镑能出手吗？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Hi, come in — it\'s the oak one in the corner. Still in good shape, as the photos showed.',
+          zh: '你好，请进——角落那张橡木的。状态良好，和照片上一样。',
+        },
+        choices: [
+          {
+            en: 'Thanks for having me. Mind if I check it over first — joints, shelves, the back panel?',
+            zh: '谢谢让我来。我先检查一下可以吗——接缝、层板、背板？',
+            quality: 'best',
+            feedback: '礼貌+专业验货路径，卖家立刻知道你是认真的买家。',
+          },
+          {
+            en: 'Wow, it looks nice. Is it strong?',
+            zh: '哇，看着不错。结实吗？',
+            quality: 'ok',
+            feedback: '问了关键问题，但自己不动手查，答案全靠卖家说。',
+          },
+          {
+            en: 'OK, 45, here is the money.',
+            zh: '行，45 英镑，钱给你。',
+            quality: 'weak',
+            feedback: '一分钱没验就付款，回家发现晃腿就只能自认。',
+          },
+        ],
+        speechTip: 'oak 读 /əʊk/；joints 读 /dʒɔɪnts/；panel 读 /ˈpæ-nl/。',
+      },
+      {
+        system: {
+          en: 'Go ahead, take your time.',
+          zh: '随便看，慢慢来。',
+        },
+        choices: [
+          {
+            en: 'It\'s solid, nice grain... but there\'s a wobble in the left leg, and this scratch on the side is deeper than in the photos.',
+            zh: '结构挺实，纹理也不错……不过左腿有点晃，侧面这道划痕比照片上深。',
+            quality: 'best',
+            feedback: '先肯定优点再点出两处硬伤，事实摆在桌面上，议价的地基就有了。',
+          },
+          {
+            en: 'It looks fine to me.',
+            zh: '我看挺好的。',
+            quality: 'ok',
+            feedback: '没发现也没细看，45 的原价就没得谈了。',
+          },
+          {
+            en: 'This is broken! Very bad quality!',
+            zh: '这是坏的！质量太差了！',
+            quality: 'weak',
+            feedback: '一点晃就叫"broken"，卖家只会觉得你不懂行情。',
+          },
+        ],
+        speechTip: 'grain 这里指木纹，读 /ɡreɪn/；wobble 读 /ˈwɒ-bl/。',
+      },
+      {
+        system: {
+          en: 'Fair points — the scratch happened moving it, and the leg just needs a shim. What did you have in mind?',
+          zh: '有道理——划痕是搬家弄的，桌腿垫个垫片就行。你心里价位是多少？',
+        },
+        choices: [
+          {
+            en: 'Would you take 38, given the scratch and the shim job? I\'m collecting today with my own car, no hassle for you.',
+            zh: '算上划痕和垫片的活，38 英镑能出手吗？我今天自己开车来拉，不麻烦你。',
+            quality: 'best',
+            feedback: '折价理由+卖家收益（即拉即走）打包出价，38 就很有机会成交。',
+          },
+          {
+            en: 'Can you do 40?',
+            zh: '40 能卖吗？',
+            quality: 'ok',
+            feedback: '报价合理，但没给理由，卖家砍还价时你没什么可交换的。',
+          },
+          {
+            en: '20. Take it or leave it.',
+            zh: '20。爱卖不卖。',
+            quality: 'weak',
+            feedback: '五五开直砍还带最后通牒，谈崩概率极高。',
+          },
+        ],
+        speechTip: 'shim 读 /ʃɪm/；given the scratch 连读 /ˈɡɪ-vn-ðə-skrætʃ/。',
+      },
+      {
+        system: {
+          en: '38 is a bit sharp... tell you what, 42 and it\'s yours, I\'ll even help you carry it down.',
+          zh: '38 稍狠了点……这样，42 拿走，我还帮你搬到楼下。',
+        },
+        choices: [
+          {
+            en: '40, and we shake on it now — I\'ll skip the help, my car boot opens wide enough.',
+            zh: '40，现在成交——搬运就不麻烦你了，我后备箱够宽敞。',
+            quality: 'best',
+            feedback: '折中到 40 并放弃对方成本项（搬抬），两边都有台阶，成交利落。',
+          },
+          {
+            en: 'OK, 42 is fine.',
+            zh: '好，42 就 42。',
+            quality: 'ok',
+            feedback: '接受了对方第一轮还价，通常还能再挤出两三镑。',
+          },
+          {
+            en: 'No. I said 38.',
+            zh: '不行。我说了 38。',
+            quality: 'weak',
+            feedback: '首轮报价咬死不动，谈判没有弹性就只剩拉黑。',
+          },
+        ],
+        speechTip: 'shake on it 读 /ʃeɪk-ɒn-ɪt/；boot 这里指后备箱，读 /buːt/。',
+      },
+      {
+        system: {
+          en: 'Deal — 40. Cash or transfer?',
+          zh: '成交——40。现金还是转账？',
+        },
+        choices: [
+          {
+            en: 'Cash, 4 tens counted out in front of you. Could you jot a quick receipt — "oak bookshelf, 40, sold as viewed"?',
+            zh: '现金，四张十镑当面点清。能草写个收据吗——"橡木书架，40 英镑，验视后出售"？',
+            quality: 'best',
+            feedback: '当面点钞+要收据+"sold as viewed"条款，二手交易的自我保护三件套。',
+          },
+          {
+            en: 'Transfer is easier for me.',
+            zh: '转账对我来说方便些。',
+            quality: 'ok',
+            feedback: '转账留有记录，也不错，只是出装运前等一下到账提示。',
+          },
+          {
+            en: 'Money is money, whatever.',
+            zh: '钱都一样，随便。',
+            quality: 'weak',
+            feedback: '支付方式无所谓，出门口角就说不清了。',
+          },
+        ],
+        speechTip: 'sold as viewed 读 /səʊld-əz-vjuːd/；jot 读 /dʒɒt/。',
+      },
+      {
+        system: {
+          en: 'Here\'s a pen. It\'s heavy — mind the door frame on the way out.',
+          zh: '给你笔。挺沉的——出门小心门框。',
+        },
+        choices: [
+          {
+            en: 'Will do. Thanks for the easy deal — enjoy the extra floor space!',
+            zh: '会的。谢谢你爽快成交——恭喜腾出空间！',
+            quality: 'best',
+            feedback: '提醒收下+祝福收尾，这次交易给双方都留了好口碑。',
+          },
+          {
+            en: 'Thanks, bye!',
+            zh: '谢谢，拜拜！',
+            quality: 'ok',
+            feedback: '简短收尾，没毛病。',
+          },
+          {
+            en: 'OK, where is the lift?',
+            zh: '好，电梯在哪？',
+            quality: 'weak',
+            feedback: '交易刚成就只顾自己，一句道谢会让卖家下次还愿意卖你好东西。',
+          },
+        ],
+        speechTip: 'door frame 连读 /dɔː-freɪm/；deal 读 /diːl/。',
+      },
+    ],
+    completion: {
+      en: 'Inspected top to bottom, wobble priced in, receipt in pocket — forty pounds of solid oak is riding home with you.',
+      zh: '从上到下验完、晃腿折进价、收据揣兜里——四十英镑的橡木书架正随你回家。',
+    },
+  },
+  {
+    id: 'b1-driving-school',
+    level: 'B1',
+    category: '服务',
+    minutes: 6,
+    title: 'Enquiring at the Driving School',
+    titleZh: '驾校报名咨询',
+    intro: {
+      en: 'You want a licence before summer. At the driving school\'s desk, the instructor walks you through lessons, tests and realistic timelines.',
+      zh: '你想在夏天前拿到驾照。在驾校前台，教练带你过一遍课程、考试和现实的时间表。',
+    },
+    roles: {
+      system: { name: 'Instructor', nameZh: '驾校教练' },
+      user: { name: 'Enquirer', nameZh: '咨询者' },
+    },
+    tips: [
+      '先说自己可练的时间段，排课才现实',
+      '问清学费含不含考试费与补考费',
+      '教练可否更换，报名前问明',
+    ],
+    keyPhrases: [
+      { en: 'I can practise on weekday evenings.', zh: '我工作日晚上能来练。' },
+      { en: 'Does the fee include the test day?', zh: '学费含考试当天的费用吗？' },
+      { en: 'Can I switch instructors if it doesn\'t click?', zh: '如果不合适，能换教练吗？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Hi, welcome to Apex Driving. First licence?',
+          zh: '你好，欢迎来到 Apex 驾校。第一次考驾照？',
+        },
+        choices: [
+          {
+            en: 'Yes, first licence. I can practise on weekday evenings after six — how should we plan around that?',
+            zh: '对，第一次考。我工作日六点后能练——课程怎么围绕这个安排？',
+            quality: 'best',
+            feedback: '基础信息+可用时段一起给，排课方案当场就能落地。',
+          },
+          {
+            en: 'Yes, I want to learn driving.',
+            zh: '对，我想学开车。',
+            quality: 'ok',
+            feedback: '意图明确，但时间没给，排课只能先猜。',
+          },
+          {
+            en: 'How fast can I get licence?',
+            zh: '多快能拿证？',
+            quality: 'weak',
+            feedback: '只关心速度不关心过程，教练没法评估你的真实节奏。',
+          },
+        ],
+        speechTip: 'licence 读 /ˈlaɪ-səns/；weekday evenings 连读 /ˈwiːk-deɪ-ˈiːv-nɪŋz/。',
+      },
+      {
+        system: {
+          en: 'Evenings work fine — most learners need around 40 hours. We do 2-hour lessons, so twenty sessions. Budget-wise, that\'s 1,100 pounds including the practical test fee.',
+          zh: '晚间没问题——大多数学员需要约 40 小时。我们按两小时一节课，共二十节。费用 1100 英镑，含路考费。',
+        },
+        choices: [
+          {
+            en: 'Does the 1,100 also cover a retake if I fail, or is that separate?',
+            zh: '1100 也包含补考吗，还是另算？',
+            quality: 'best',
+            feedback: '直接问补考口径，预算边界一次划清。',
+          },
+          {
+            en: 'OK, 1,100 is acceptable.',
+            zh: '好，1100 可以接受。',
+            quality: 'ok',
+            feedback: '接受了总价，补考等隐性费用还没问。',
+          },
+          {
+            en: '40 hours? I am a fast learner, maybe 10?',
+            zh: '40 小时？我学得快，10 小时行吗？',
+            quality: 'weak',
+            feedback: '自估时长通常偏乐观，听教练按数据说话更靠谱。',
+          },
+        ],
+        speechTip: 'retake 读 /ˈriː-teɪk/；practical test 连读 /ˈpræk-tɪ-kl-test/。',
+      },
+      {
+        system: {
+          en: 'Good question — one retake fee is included, second one onwards is 62 each. Lessons continue until your instructor signs you off for test.',
+          zh: '问得好——含一次补考费，第二次起每次 62。课程会一直延续到教练签字认定你可以考试。',
+        },
+        choices: [
+          {
+            en: 'Fair enough. And what if my instructor and I don\'t click — can I switch mid-course?',
+            zh: '合理。那如果我和教练不合拍，课程中途能换吗？',
+            quality: 'best',
+            feedback: '换教练权提前锁定，40 小时的相处容错就有了保障。',
+          },
+          {
+            en: 'OK, I understand.',
+            zh: '好，我明白。',
+            quality: 'ok',
+            feedback: '条款清楚，换教练的事还没想过，遇到不合拍会被动。',
+          },
+          {
+            en: 'I will pass first time, no retake.',
+            zh: '我一次就过，不用补考。',
+            quality: 'weak',
+            feedback: '自信没错，但预算规划要按最坏情况留余地。',
+          },
+        ],
+        speechTip: 'sign off 读 /saɪn-ɒf/；mid-course 连读 /mɪd-ˈkɔːs/。',
+      },
+      {
+        system: {
+          en: 'Of course, one switch is free, just tell the office. Now, the theory test — you can book it while the lessons run. Have you started practising the hazard clips?',
+          zh: '当然可以，免费换一次，跟办公室说一声就行。再说理论考试——上课期间就可以预约。危险感知题开始练了吗？',
+        },
+        choices: [
+          {
+            en: 'Not yet — I didn\'t realise the theory runs in parallel. I\'ll get the app tonight and do twenty clips a day.',
+            zh: '还没有——我原以为理论和实车是先后的。今晚就装 App，每天刷二十道视频题。',
+            quality: 'best',
+            feedback: '承认认知盲区+立刻给出可执行的计划，教练对你的执行力有数了。',
+          },
+          {
+            en: 'No, I thought that comes later.',
+            zh: '没练，我以为那是后面的事。',
+            quality: 'ok',
+            feedback: '常见误解，知道了就补上即可。',
+          },
+          {
+            en: 'Theory? Why theory? I just want to drive.',
+            zh: '理论？为什么要理论？我只想开车。',
+            quality: 'weak',
+            feedback: '理论考试是法定环节，抵触情绪改变不了流程。',
+          },
+        ],
+        speechTip: 'hazard clips 读 /ˈhæ-zəd-klɪps/；in parallel 读 /ɪn-ˈpæ-rə-lel/。',
+      },
+      {
+        system: {
+          en: 'That daily habit is exactly what passes theory tests. Realistically, with two evenings a week, you\'re test-ready in four to five months — so early summer.',
+          zh: '这种每日练习正是理论考试的通关之道。按每周两个晚上算，四到五个月可以考——也就是初夏。',
+        },
+        choices: [
+          {
+            en: 'Four to five months works — my target was summer anyway. Let\'s book two evenings a week and adjust after ten sessions.',
+            zh: '四到五个月没问题——我的目标本来就是夏天。先按每周两个晚上排，十节课后再调。',
+            quality: 'best',
+            feedback: '接受现实时间线+内置复盘节点，计划既有弹性又有抓手。',
+          },
+          {
+            en: 'OK, book me in, please.',
+            zh: '好，帮我排课。',
+            quality: 'ok',
+            feedback: '直接报名，节奏调整可以之后再说。',
+          },
+          {
+            en: 'Five months? Too slow! Other schools promise two!',
+            zh: '五个月？太慢！别的驾校承诺两个月！',
+            quality: 'weak',
+            feedback: '承诺两个月的多是按你天天有空算的，拿它压价没有意义。',
+          },
+        ],
+        speechTip: 'test-ready 读 /test-ˈre-di/；adjust 读 /ə-ˈdʒʌst/。',
+      },
+      {
+        system: {
+          en: 'Sensible plan. I\'ll put you with Colin on Tuesday and Thursday evenings — first lesson next Tuesday. Bring your provisional licence.',
+          zh: '合理的计划。安排你和科林周二、周四晚上课——首课下周二。带好临时驾照。',
+        },
+        choices: [
+          {
+            en: 'Tuesday with Colin, provisional licence in hand — done. Thanks for the straight answers!',
+            zh: '周二和科林，临时驾照带上——就这么定。感谢你交底式的解答！',
+            quality: 'best',
+            feedback: '复述关键信息+致谢，报名收尾干净利落。',
+          },
+          {
+            en: 'Great, see you Tuesday!',
+            zh: '好，周二见！',
+            quality: 'ok',
+            feedback: '愉快收尾，证件清单再自查一遍即可。',
+          },
+          {
+            en: 'Colin? Is he good?',
+            zh: '科林？他教得好吗？',
+            quality: 'weak',
+            feedback: '刚说过可以换教练，人选的疑虑可以在首课后验证。',
+          },
+        ],
+        speechTip: 'provisional licence 读 /prə-ˈvɪ-ʒə-nl-ˈlaɪ-səns/。',
+      },
+    ],
+    completion: {
+      en: 'Budget mapped, retake covered, instructor switch secured, theory plan daily — summer licence, here you come.',
+      zh: '预算框定、补考覆盖、换教练权锁定、理论每日打卡——夏天拿证，势在必得。',
+    },
+  },
 ];
 

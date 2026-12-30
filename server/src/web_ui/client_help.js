@@ -156,6 +156,17 @@ const HELP_FEATURES = [
     keywords: '绘本 阅读 故事 双语 影子跟读 stories',
   },
   {
+    id: 'scenes',
+    tab: 'scenes',
+    route: '/scenes',
+    category: 'practice',
+    title: '场景式对话',
+    badge: '100 情景演练',
+    summary: 'A2–C1 四级 100 个生活与职场情景对话：系统角色演绎对方，你从三个台词中作答并跟读评分；B2/C1 场景在管理员启用 AI 服务后，可让角色即兴回应你的非最佳台词。',
+    highlights: ['四级 100 场景', '三选一 + 跟读评分', 'AI 即兴回应（B2/C1）'],
+    keywords: '场景 对话 情景 角色扮演 演练 跟读 ai 即兴回应 scenes',
+  },
+  {
     id: 'profile',
     tab: 'profile',
     route: '/profile',
@@ -248,6 +259,10 @@ const HELP_FAQS = [
   {
     q: '如何把我的学习记录接入 AI 工具（MCP）？',
     a: '登录后前往「个人中心」（/account），在 MCP 接入卡片中即可复制带当前 Bearer Token 的 /mcp 配置 JSON。',
+  },
+  {
+    q: '为什么我的场景对话里没有「让 AI 角色即兴回应」按钮？',
+    a: 'AI 深度应答仅面向 B2/C1 场景，且需要管理员在后台「AI 服务设置」中启用 OpenAI 兼容端点；A2/B1 场景与未启用站点只提供剧本三选一。另外，选到地道（best）台词时也不会出现该按钮——它只在回答欠佳时提供针对性练习。',
   },
 ];
 
@@ -439,6 +454,7 @@ function renderHelpPage() {
         '<article class="help-tech-item"><h4>短文自动切句导入</h4><p>在「课程路径」粘贴英文短文即可按句切分并批量导入个人句库（参考 DictaLearn）。</p></article>' +
         '<article class="help-tech-item"><h4>拼句词块 + 错词生词本</h4><p>在「精听听写」提供词块排序过渡模式，并将错词自动沉淀至生词本（参考 Earthworm / Qwerty-Learner）。</p></article>' +
         '<article class="help-tech-item"><h4>词级 DP 口语对齐</h4><p>端云口语评分均采用 Needleman-Wunsch 词级对齐，漏词或加词不再导致后续整句误判。</p></article>' +
+        '<article class="help-tech-item"><h4>场景 AI 深度应答</h4><p>B2/C1 场景选择非最佳台词后，可让系统角色通过管理后台配置的 AI 端点即兴生成角色内回应与中文点评；学员输入仅为剧本选项，模型解析失败自动回退剧本对话。</p></article>' +
         '<article class="help-tech-item"><h4>后续规划（FSRS / 双波形）</h4><p>计划升级 FSRS 记忆调度、原声与录音双波形对比、理解力测验与端侧 G2P 音素诊断。</p></article>' +
       '</div>' +
     '</section>' +

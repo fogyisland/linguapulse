@@ -3444,4 +3444,975 @@ export const A2_SCENES = [
       zh: '动机真诚、任务对路、手套备好——社区花园多了一位周末之友。',
     },
   },
+
+  {
+    id: 'a2-bakery-order',
+    level: 'A2',
+    category: '生活',
+    minutes: 5,
+    title: 'Saturday Bakery Run',
+    titleZh: '面包房买早餐',
+    intro: {
+      en: 'Saturday morning at a small bakery. Fresh bread is out of the oven, and the baker behind the counter is ready for your order.',
+      zh: '周六早晨的小面包房。新出炉的面包刚上架，柜台后的店员正准备为你点单。',
+    },
+    roles: {
+      system: { name: 'Baker', nameZh: '面包房店员' },
+      user: { name: 'Customer', nameZh: '顾客' },
+    },
+    tips: [
+      '点单先报品类与数量，补充项放在最后说',
+      '拿不准口味时大方要一小块试吃',
+      '付款前复述一遍金额，数字当面核对',
+    ],
+    keyPhrases: [
+      { en: 'One croissant and two baguettes, please.', zh: '请给我一个牛角包和两条法棍。' },
+      { en: 'Is it still warm from the oven?', zh: '这个还是刚出炉的热乎的吗？' },
+      { en: 'I\'ll eat here, please.', zh: '请在店里吃。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Good morning! Fresh out of the oven — the croissants are still warm. What can I get you?',
+          zh: '早上好！刚出炉的——牛角包还热乎着。来点什么？',
+        },
+        choices: [
+          {
+            en: 'One croissant and two baguettes, please. And a slice of that banana bread too.',
+            zh: '一个牛角包和两条法棍，再要一块那个香蕉面包。',
+            quality: 'best',
+            feedback: '数量+品类一次报清，还顺手补了第三样，点单效率拉满。',
+          },
+          {
+            en: 'I want bread. Two, please.',
+            zh: '我要面包。请来两个。',
+            quality: 'ok',
+            feedback: '"bread"太笼统，店员还得追问要哪种，队伍跟着慢半拍。',
+          },
+          {
+            en: 'Bread... bread is good?',
+            zh: '面包……面包好吗？',
+            quality: 'weak',
+            feedback: '疑问句式像在打听信息而不是下单，店员只能干等。',
+          },
+        ],
+        speechTip: 'croissant 读 /krwɑː-ˈsɒn/，尾音轻收；baguette 读 /bæ-ˈɡet/。',
+      },
+      {
+        system: {
+          en: 'Of course. This baguette just came out — careful, it\'s hot. Anything to drink?',
+          zh: '好的。这条法棍刚出炉——小心烫。要喝的吗？',
+        },
+        choices: [
+          {
+            en: 'A small latte, please. And could I try a little piece of the almond croissant first?',
+            zh: '请给我一杯小杯拿铁。另外，能先尝一小口杏仁牛角包吗？',
+            quality: 'best',
+            feedback: '先试吃再决定，不买错口味不浪费，聪明。',
+          },
+          {
+            en: 'Coffee, please.',
+            zh: '请来杯咖啡。',
+            quality: 'ok',
+            feedback: '简洁但少了杯型和奶种，店员只能给默认款。',
+          },
+          {
+            en: 'Hot! Why hot?',
+            zh: '好烫！为什么是烫的？',
+            quality: 'weak',
+            feedback: '现烤面包本来就是热的，这句听着像挑刺。',
+          },
+        ],
+        speechTip: 'latte 读 /ˈlɑː-teɪ/；almond 的 l 不发音，读 /ˈɑː-mənd/。',
+      },
+      {
+        system: {
+          en: 'The latte is on the machine now. Will you eat here or take it away?',
+          zh: '拿铁正在做。在店里吃还是带走？',
+        },
+        choices: [
+          {
+            en: 'I\'ll eat here, please. Could you cut the baguettes in half? They\'re long.',
+            zh: '在店里吃，谢谢。法棍能帮我切成两半吗？太长了。',
+            quality: 'best',
+            feedback: '顺手提分切需求，好带也好吃。',
+          },
+          {
+            en: 'Take away, please.',
+            zh: '带走，谢谢。',
+            quality: 'ok',
+            feedback: '干脆明确，店员马上装袋。',
+          },
+          {
+            en: 'Maybe here... or not here.',
+            zh: '可能在这……也可能不在。',
+            quality: 'weak',
+            feedback: '摇摆不定，店员和排队的顾客都跟着等。',
+          },
+        ],
+        speechTip: 'eat here 连读 /iːt-hɪə/；take away 重音在 take。',
+      },
+      {
+        system: {
+          en: 'Eating in it is. That table by the window is free. Do you want the receipt?',
+          zh: '那就是在店里吃。窗边那张桌子空着。要收据吗？',
+        },
+        choices: [
+          {
+            en: 'Yes, please. I\'m collecting them — it helps me remember what I spend.',
+            zh: '要的。我在收集小票——帮我记下花了多少钱。',
+            quality: 'best',
+            feedback: '要小票还说明用途，金额有据可查。',
+          },
+          {
+            en: 'No, thank you.',
+            zh: '不用了，谢谢。',
+            quality: 'ok',
+            feedback: '礼貌明确，只是面包有问题时没凭证。',
+          },
+          {
+            en: 'Paper? What paper?',
+            zh: '纸？什么纸？',
+            quality: 'weak',
+            feedback: 'receipt 是收据，点单高频词，回头补一课。',
+          },
+        ],
+        speechTip: 'receipt 读 /rɪ-ˈsiːt/，p 不发音。',
+      },
+      {
+        system: {
+          en: 'Here you are — one croissant, two baguettes, banana bread, and a latte. That\'s twelve pounds sixty.',
+          zh: '给您——一个牛角包、两条法棍、香蕉面包和一杯拿铁。一共十二英镑六十便士。',
+        },
+        choices: [
+          {
+            en: 'Twelve sixty — here you are. Thank you so much!',
+            zh: '十二六十——给你。非常感谢！',
+            quality: 'best',
+            feedback: '复述金额再付款，当面核对不找错钱。',
+          },
+          {
+            en: 'OK, thank you.',
+            zh: '好，谢谢。',
+            quality: 'ok',
+            feedback: '没问题，但复述金额是防差错的好习惯。',
+          },
+          {
+            en: 'Sixty? No, twelve?',
+            zh: '六十？不对，十二？',
+            quality: 'weak',
+            feedback: '口语里 twelve sixty 指 12.60 英镑，不是 60 或 120。',
+          },
+        ],
+        speechTip: 'twelve sixty 读 /twelv ˈsɪk-sti/，指 12.60。',
+      },
+      {
+        system: {
+          en: 'Enjoy! And the almond croissant is lovely with coffee — next time, maybe?',
+          zh: '慢用！杏仁牛角包配咖啡特别搭——下次试试？',
+        },
+        choices: [
+          {
+            en: 'Sounds like a plan. See you next Saturday!',
+            zh: '就这么定了。下周六见！',
+            quality: 'best',
+            feedback: '自然接住好意还给了回访承诺，熟客就是这么养成的。',
+          },
+          {
+            en: 'OK, maybe next time.',
+            zh: '好，也许下次吧。',
+            quality: 'ok',
+            feedback: '简短礼貌，加一句"听起来不错"会更暖。',
+          },
+          {
+            en: 'Next time is next time.',
+            zh: '下次就是下次。',
+            quality: 'weak',
+            feedback: '字面重复没有回应对方的好意，对话就断了。',
+          },
+        ],
+        speechTip: 'sounds like a plan 连读 /saʊndz-laɪk-ə-plæn/。',
+      },
+    ],
+    completion: {
+      en: 'Order placed in one breath, almond croissant tasted, amount read back — the baker already knows your Saturday face.',
+      zh: '一口气报完单、试吃了杏仁牛角包、金额当面核对——店员已经记住你这个周六常客了。',
+    },
+  },
+  {
+    id: 'a2-plumber-visit',
+    level: 'A2',
+    category: '生活',
+    minutes: 6,
+    title: 'Booking the Plumber',
+    titleZh: '预约水管维修上门',
+    intro: {
+      en: 'Water is dripping from the kitchen ceiling. You call the building\'s repair line to book a plumber before things get worse.',
+      zh: '厨房天花板在滴水。趁情况没恶化，你拨打楼里报修热线预约水管工。',
+    },
+    roles: {
+      system: { name: 'Repair Desk', nameZh: '报修接线员' },
+      user: { name: 'Tenant', nameZh: '租客' },
+    },
+    tips: [
+      '报修先说位置和现象，再说时间要求',
+      '把能等的时间窗说清楚，别只说"尽快"',
+      '记下工单号，追问进度全靠它',
+    ],
+    keyPhrases: [
+      { en: 'The kitchen ceiling is leaking.', zh: '厨房天花板在漏水。' },
+      { en: 'Can someone come tomorrow morning?', zh: '明天上午能来人吗？' },
+      { en: 'Could I have the job number?', zh: '能给我工单号吗？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Building repairs, good afternoon. What seems to be the problem?',
+          zh: '楼内报修，下午好。什么问题？',
+        },
+        choices: [
+          {
+            en: 'Hello. Water is dripping from my kitchen ceiling — it started about an hour ago.',
+            zh: '你好。厨房天花板在滴水，一小时前开始的。',
+            quality: 'best',
+            feedback: '位置+现象+起点时间三要素齐全，接线员能直接分级派单。',
+          },
+          {
+            en: 'My kitchen has water, I think.',
+            zh: '我的厨房好像有水。',
+            quality: 'ok',
+            feedback: '"好像"会引来反问，直接说漏在哪更快。',
+          },
+          {
+            en: 'Hello? Hello? My house is broken.',
+            zh: '喂？喂？我家坏了。',
+            quality: 'weak',
+            feedback: '"broken"太泛，房子哪坏了说清楚才能派工。',
+          },
+        ],
+        speechTip: 'dripping 读 /ˈdrɪ-pɪŋ/；ceiling 读 /ˈsiː-lɪŋ/。',
+      },
+      {
+        system: {
+          en: 'A ceiling leak — got it. Is the water clean, or is it coming through a bathroom above?',
+          zh: '天花板漏水——明白。是清水，还是从楼上卫生间渗下来的？',
+        },
+        choices: [
+          {
+            en: 'It\'s clean water, I think. The bathroom above is dry, and there\'s a pipe box in my kitchen ceiling.',
+            zh: '应该是清水。楼上卫生间是干的，我厨房天花板上有管道盒。',
+            quality: 'best',
+            feedback: '上报观察细节帮接线员排除楼上渗水，直接锁定厨房管道。',
+          },
+          {
+            en: 'I don\'t know. Just water.',
+            zh: '我不知道。就是有水。',
+            quality: 'ok',
+            feedback: '没观察就答不上来，先看一眼再打电话更高效。',
+          },
+          {
+            en: 'Water is water.',
+            zh: '水就是水。',
+            quality: 'weak',
+            feedback: '帮不上任何判断，接线员只能按最保守方案排人。',
+          },
+        ],
+        speechTip: 'leak 读 /liːk/；pipe 读 /paɪp/。',
+      },
+      {
+        system: {
+          en: 'Understood. We have a slot tomorrow between nine and noon, or Thursday all day. Which works?',
+          zh: '了解了。明天上午九点到十二点有空档，或者周四全天。哪个合适？',
+        },
+        choices: [
+          {
+            en: 'Tomorrow morning, please. I work from home on Mondays and Tuesdays, so I can let them in.',
+            zh: '明天上午吧。我周一周二在家办公，可以开门。',
+            quality: 'best',
+            feedback: '给出可用时间窗+说明能开门，派单条件全齐。',
+          },
+          {
+            en: 'Tomorrow is OK, maybe.',
+            zh: '明天也许可以。',
+            quality: 'ok',
+            feedback: '排单系统里"也许"等于"不行"，请给确定答复。',
+          },
+          {
+            en: 'Today! Come today!',
+            zh: '今天！今天就来了！',
+            quality: 'weak',
+            feedback: '语气再急也按排班派单；问一句"今天有取消的空位吗"更有效。',
+          },
+        ],
+        speechTip: 'slot 读 /slɒt/；noon 读 /nuːn/。',
+      },
+      {
+        system: {
+          en: 'I\'ll book tomorrow, nine to twelve. While you wait, please put a bucket under the drip and turn off the kitchen tap.',
+          zh: '就订明天九点到十二点。等待期间，请在滴水处放个水桶，关掉厨房水龙头。',
+        },
+        choices: [
+          {
+            en: 'Bucket is ready. Should I also turn off the water valve under the sink?',
+            zh: '水桶放好了。要不要把水槽下的总阀也关掉？',
+            quality: 'best',
+            feedback: '主动问总阀位置，把损失止在最小。',
+          },
+          {
+            en: 'OK, I\'ll put a bucket.',
+            zh: '好，我放个桶。',
+            quality: 'ok',
+            feedback: '照做了，但主动多问一步能更快止损。',
+          },
+          {
+            en: 'Why? The water is small.',
+            zh: '为什么？水很小。',
+            quality: 'weak',
+            feedback: '滴水几小时就能泡坏吊顶，"小"不等于"没事"。',
+          },
+        ],
+        speechTip: 'valve 读 /vælv/；bucket 读 /ˈbʌ-kɪt/。',
+      },
+      {
+        system: {
+          en: 'Good idea — it\'s the round knob. You\'ll get a text with the job number tonight.',
+          zh: '好主意——总阀是那个圆形旋钮。今晚你会收到带工单号的短信。',
+        },
+        choices: [
+          {
+            en: 'Thank you. Could you read the job number to me now as well?',
+            zh: '谢谢。现在也能把工单号念给我一遍吗？',
+            quality: 'best',
+            feedback: '短信之外电话再确认一次，双保险。',
+          },
+          {
+            en: 'OK, I\'ll wait for the text.',
+            zh: '好，我等短信。',
+            quality: 'ok',
+            feedback: '可以，当场记下号码，明早追问更顺。',
+          },
+          {
+            en: 'Text? My phone is old.',
+            zh: '短信？我手机很旧。',
+            quality: 'weak',
+            feedback: '提前说清联系方式问题，接线员可以改成电话通知。',
+          },
+        ],
+        speechTip: 'knob 读 /nɒb/，k 不发音；job number 连读 /dʒɒb-ˈnʌm-bə/。',
+      },
+      {
+        system: {
+          en: 'No problem, I\'ll note it. If the drip gets worse before nine, call this line again and quote the address.',
+          zh: '没问题，我记下了。如果九点前滴水变严重，再打这条热线并报地址。',
+        },
+        choices: [
+          {
+            en: 'Got it. If it gets worse, I\'ll call back and give my flat number. Thanks a lot!',
+            zh: '明白。如果变严重，我就回电报门牌号。非常感谢！',
+            quality: 'best',
+            feedback: '复述应急预案，报修电话到此闭环。',
+          },
+          {
+            en: 'OK, thank you.',
+            zh: '好，谢谢。',
+            quality: 'ok',
+            feedback: '礼貌收尾，漏了"变严重就回电"的关键确认。',
+          },
+          {
+            en: 'Bye.',
+            zh: '拜拜。',
+            quality: 'weak',
+            feedback: '什么都不确认就挂电话，明早来人还得重新说明一遍。',
+          },
+        ],
+        speechTip: 'quote the address 读 /kwəʊt ði ə-ˈdres/。',
+      },
+    ],
+    completion: {
+      en: 'Leak located, morning slot booked, valve closed, job number saved — the drip never stood a chance.',
+      zh: '漏水点定位、上午时段订好、总阀关闭、工单号存好——这场滴水没能成气候。',
+    },
+  },
+  {
+    id: 'a2-cinema-tickets',
+    level: 'A2',
+    category: '休闲',
+    minutes: 5,
+    title: 'Friday Night at the Movies',
+    titleZh: '电影院买票选座',
+    intro: {
+      en: 'Friday evening at the cinema box office. A new family film starts at eight, and the cashier is ready for your order.',
+      zh: '周五晚上的电影院售票处。一部新的家庭片八点开场，票务员正等着为你服务。',
+    },
+    roles: {
+      system: { name: 'Cashier', nameZh: '票务员' },
+      user: { name: 'Customer', nameZh: '顾客' },
+    },
+    tips: [
+      '片名+场次+张数一句话说全',
+      '选座用"中间靠后"这类区域描述更准',
+      '学生卡/会员卡主动出示',
+    ],
+    keyPhrases: [
+      { en: 'Two tickets for the eight o\'clock show, please.', zh: '两张八点场的票，谢谢。' },
+      { en: 'Somewhere in the middle, not too close to the screen.', zh: '中间靠后一点，别太贴银幕。' },
+      { en: 'Here is my student card.', zh: '这是我的学生卡。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Good evening! What can I get you tonight?',
+          zh: '晚上好！今晚看什么？',
+        },
+        choices: [
+          {
+            en: 'Two tickets for the eight o\'clock family film, please.',
+            zh: '两张八点场的家庭片，谢谢。',
+            quality: 'best',
+            feedback: '片名+场次+张数一句话说全，直接出票。',
+          },
+          {
+            en: 'Two tickets, please.',
+            zh: '两张票，谢谢。',
+            quality: 'ok',
+            feedback: '没说场次，票务员得反问你看哪场。',
+          },
+          {
+            en: 'Film! Eight!',
+            zh: '电影！八点！',
+            quality: 'weak',
+            feedback: '崩词式表达碰运气，嘈杂环境极易理解错。',
+          },
+        ],
+        speechTip: 'eight o\'clock show 连读 /eɪt-ə-ˈklɒk-ʃəʊ/。',
+      },
+      {
+        system: {
+          en: 'The eight o\'clock show still has seats. Where would you like to sit?',
+          zh: '八点场还有座。想坐哪个位置？',
+        },
+        choices: [
+          {
+            en: 'Somewhere in the middle rows, please — not too close to the screen.',
+            zh: '中间几排就好——别太贴银幕。',
+            quality: 'best',
+            feedback: '区域描述选座，票务员好安排，观影体验也有保障。',
+          },
+          {
+            en: 'Near the back?',
+            zh: '靠后一点？',
+            quality: 'ok',
+            feedback: '可以，只是后墙边视野常偏斜，说"中间靠后"更好。',
+          },
+          {
+            en: 'Good seats.',
+            zh: '好座位。',
+            quality: 'weak',
+            feedback: '"好"没有标准，票务员只能猜你的偏好。',
+          },
+        ],
+        speechTip: 'screen 读 /skriːn/；middle rows 连读 /ˈmɪ-dl-rəʊz/。',
+      },
+      {
+        system: {
+          en: 'Row F, seats 12 and 13 — middle of the screen, nice height. Do you have a student or member card?',
+          zh: 'F 排 12、13 座——正对银幕中间，高度合适。有学生卡或会员卡吗？',
+        },
+        choices: [
+          {
+            en: 'Yes, here\'s my student card. And my friend is a member — does that help the price?',
+            zh: '有，这是我的学生卡。我朋友还是会员——能叠加优惠吗？',
+            quality: 'best',
+            feedback: '主动出示证件还追问叠加规则，票价算到最省。',
+          },
+          {
+            en: 'I have a student card, here.',
+            zh: '我有学生卡，给。',
+            quality: 'ok',
+            feedback: '该给的给了，没追问会员优惠，小亏但没毛病。',
+          },
+          {
+            en: 'Card? No card.',
+            zh: '卡？没卡。',
+            quality: 'weak',
+            feedback: '没有就说"全价两张"，原地"没卡"解决不了出票。',
+          },
+        ],
+        speechTip: 'Row F 读 /rəʊ ef/；member card 连读 /ˈmem-bə-kɑːd/。',
+      },
+      {
+        system: {
+          en: 'With the student rate that\'s eighteen pounds. Popcorn combo for a pound more?',
+          zh: '学生价一共十八英镑。再加一英镑配爆米花套餐吗？',
+        },
+        choices: [
+          {
+            en: 'Eighteen, OK. One small popcorn combo, please — but no drink, just the popcorn.',
+            zh: '十八可以。来一份小份爆米花套餐——不要饮料，只要爆米花。',
+            quality: 'best',
+            feedback: '先复述价格再按需改套餐，钱花在刀刃上。',
+          },
+          {
+            en: 'OK, and one popcorn, please.',
+            zh: '好，再来一份爆米花。',
+            quality: 'ok',
+            feedback: '简洁清楚，只是没确认是套餐还是单点。',
+          },
+          {
+            en: 'Popcorn? How big?',
+            zh: '爆米花？多大？',
+            quality: 'weak',
+            feedback: '问清大小没错，但记得回一句要不要，别让票务员干等。',
+          },
+        ],
+        speechTip: 'combo 读 /ˈkɒm-bəʊ/；popcorn 连读 /ˈpɒp-kɔːn/。',
+      },
+      {
+        system: {
+          en: 'Here are your tickets, row F, 12 and 13. Screen 3, up the stairs and to the left.',
+          zh: '您的票，F 排 12、13 座。3 号厅，上楼左转。',
+        },
+        choices: [
+          {
+            en: 'Row F, 12 and 13, screen 3 — got it. Thank you!',
+            zh: 'F 排 12、13 座，3 号厅——记下了。谢谢！',
+            quality: 'best',
+            feedback: '复述座位与影厅号，进场不迷路。',
+          },
+          {
+            en: 'OK, thank you.',
+            zh: '好，谢谢。',
+            quality: 'ok',
+            feedback: '没毛病，票面信息最好当场核一眼。',
+          },
+          {
+            en: 'Where? Left?',
+            zh: '哪里？左边？',
+            quality: 'weak',
+            feedback: '刚说过"上楼左转"，走神就再问一遍，别含糊带过。',
+          },
+        ],
+        speechTip: 'up the stairs 连读 /ʌp-ðə-steəz/；screen 3 读 /skriːn θriː/。',
+      },
+      {
+        system: {
+          en: 'Enjoy the film! Previews start in ten minutes, so you have time for snacks.',
+          zh: '观影愉快！十分钟后放预告片，还有时间买点零食。',
+        },
+        choices: [
+          {
+            en: 'Perfect timing, thanks! Have a good evening!',
+            zh: '时间刚好，谢谢！祝你今晚愉快！',
+            quality: 'best',
+            feedback: '接住提示还回一句祝福，购票体验以好印象收尾。',
+          },
+          {
+            en: 'Thanks, bye!',
+            zh: '谢谢，拜拜！',
+            quality: 'ok',
+            feedback: '简短礼貌，无功无过。',
+          },
+          {
+            en: 'Ten minutes? Fast!',
+            zh: '十分钟？这么快！',
+            quality: 'weak',
+            feedback: '十分钟是预告片启动时间，不是催你，答非所问了。',
+          },
+        ],
+        speechTip: 'previews 读 /ˈpre-vjuːz/；snacks 读 /snæks/。',
+      },
+    ],
+    completion: {
+      en: 'Show picked, seats chosen by zone, student rate applied, amount read back — screen 3 here you come.',
+      zh: '场次敲定、按区域选好座、学生价到位、金额复述完毕——3 号厅走起。',
+    },
+  },
+  {
+    id: 'a2-pet-shop',
+    level: 'A2',
+    category: '生活',
+    minutes: 5,
+    title: 'Choosing the Next Cat Food',
+    titleZh: '宠物店买猫粮',
+    intro: {
+      en: 'Your one-year-old cat has finished her old food. You visit the neighbourhood pet shop to pick the next bag.',
+      zh: '你一岁的猫吃完旧粮了。你到小区宠物店挑选下一袋。',
+    },
+    roles: {
+      system: { name: 'Shop Assistant', nameZh: '宠物店店员' },
+      user: { name: 'Cat Owner', nameZh: '猫主人' },
+    },
+    tips: [
+      '报猫龄+当前吃的粮，店员好推荐',
+      '换粮要问"七天过渡"的比例',
+      '小包装先试吃，猫认了再囤大袋',
+    ],
+    keyPhrases: [
+      { en: 'She is one year old.', zh: '它一岁。' },
+      { en: 'Do you have a small bag to try first?', zh: '有小包装先试试吗？' },
+      { en: 'How do I switch the food slowly?', zh: '怎么慢慢换粮？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Welcome! Looking for cat food today?',
+          zh: '欢迎！今天来买猫粮？',
+        },
+        choices: [
+          {
+            en: 'Yes, please. My cat is one year old, and her old bag just finished.',
+            zh: '是的。我的猫一岁，旧的那袋刚吃完。',
+            quality: 'best',
+            feedback: '猫龄+换粮背景一句话交代，店员直接圈定成猫粮区。',
+          },
+          {
+            en: 'Yes, cat food.',
+            zh: '是，猫粮。',
+            quality: 'ok',
+            feedback: '正确但信息太少，店员还要补问猫的年龄。',
+          },
+          {
+            en: 'Cat... eat.',
+            zh: '猫……吃。',
+            quality: 'weak',
+            feedback: '崩词传达不了猫龄，可能被推荐幼猫或老年猫粮。',
+          },
+        ],
+        speechTip: 'one year old 连读 /wʌn-jɪə-əʊld/。',
+      },
+      {
+        system: {
+          en: 'At one year she\'s an adult now — adult formulas are on this shelf. Any favourites so far?',
+          zh: '一岁就是成猫了——成猫粮在这排货架。目前它爱吃哪种口味？',
+        },
+        choices: [
+          {
+            en: 'She likes fish flavour. Is there a salmon one with small pieces?',
+            zh: '它喜欢鱼味。有三文鱼味、颗粒小一点的吗？',
+            quality: 'best',
+            feedback: '口味+颗粒大小说清楚，推荐立刻聚焦到两三款。',
+          },
+          {
+            en: 'Fish, I think.',
+            zh: '鱼，我猜。',
+            quality: 'ok',
+            feedback: '"我猜"不太确定，回家翻旧粮袋的口味名更稳。',
+          },
+          {
+            en: 'All food is OK.',
+            zh: '什么粮都行。',
+            quality: 'weak',
+            feedback: '猫对口味很挑，"都行"常常换来绝食抗议。',
+          },
+        ],
+        speechTip: 'salmon 读 /ˈsæ-mən/，l 不发音；kibble 读 /ˈkɪ-bl/。',
+      },
+      {
+        system: {
+          en: 'This salmon one is our best seller, small kibble. Do you want a big bag or to try first?',
+          zh: '这款三文鱼是销冠，小颗粒。要大袋还是先试小袋？',
+        },
+        choices: [
+          {
+            en: 'A small bag to try first, please. If she eats it well, I\'ll come back for the big one.',
+            zh: '先拿小袋试试。它爱吃的话，我再来买大袋。',
+            quality: 'best',
+            feedback: '小试后回购，猫不挑食也不浪费，这单下得精明。',
+          },
+          {
+            en: 'A big bag, please. It\'s cheaper.',
+            zh: '大袋吧。划算。',
+            quality: 'ok',
+            feedback: '单价便宜没错，但猫不爱吃就全砸手里了。',
+          },
+          {
+            en: 'Big. Big is good.',
+            zh: '大袋。大袋好。',
+            quality: 'weak',
+            feedback: '没理由的下结论，店员想帮你省钱都插不上话。',
+          },
+        ],
+        speechTip: 'best seller 连读 /best-ˈse-lə/。',
+      },
+      {
+        system: {
+          en: 'Smart choice. When you switch foods, mix the new one in over a week — day one is mostly old food.',
+          zh: '聪明的做法。换粮要在一周内混着过渡——第一天以旧粮为主。',
+        },
+        choices: [
+          {
+            en: 'Mix over a week — got it. So day one is old food with a little new?',
+            zh: '一周混着换——记住了。第一天是旧粮为主加一点新粮？',
+            quality: 'best',
+            feedback: '复述+细化到第一天比例，换粮软便的坑提前避开。',
+          },
+          {
+            en: 'OK, mix them.',
+            zh: '好，混着来。',
+            quality: 'ok',
+            feedback: '方向对，"怎么混"不问清楚，操作容易跑偏。',
+          },
+          {
+            en: 'Mix? Why mix?',
+            zh: '混？为什么要混？',
+            quality: 'weak',
+            feedback: '猫的肠胃需要适应新粮，直接换容易呕吐软便。',
+          },
+        ],
+        speechTip: 'switch foods 连读 /swɪtʃ-fuːdz/；mix in 读 /mɪks-ɪn/。',
+      },
+      {
+        system: {
+          en: 'Exactly. Here\'s the small bag — six pounds. Do you also need treats or toys today?',
+          zh: '正是。小袋在这里——六英镑。今天还要零食或玩具吗？',
+        },
+        choices: [
+          {
+            en: 'Just the food today, thank you. Her toy box is already full!',
+            zh: '今天就买粮，谢谢。它的玩具箱已经满了！',
+            quality: 'best',
+            feedback: '温和而明确地拒绝连带销售，预算守得漂亮。',
+          },
+          {
+            en: 'No, thank you. Maybe next time.',
+            zh: '不用了，谢谢。也许下次。',
+            quality: 'ok',
+            feedback: '礼貌拒绝，还留了个回头的由头。',
+          },
+          {
+            en: 'Treats? Toys? OK... maybe.',
+            zh: '零食？玩具？好吧……也许。',
+            quality: 'weak',
+            feedback: '"也许"就是会买，结账金额马上失控。',
+          },
+        ],
+        speechTip: 'treats 读 /triːts/；toy box 连读 /tɔɪ-bɒks/。',
+      },
+      {
+        system: {
+          en: 'See you soon — hope she loves the salmon!',
+          zh: '回头见——希望它爱死这款三文鱼！',
+        },
+        choices: [
+          {
+            en: 'Me too! If she cleans the bowl, I\'ll be back for the big bag. Thanks!',
+            zh: '希望如此！要是它把碗舔干净，我就回来买大袋。谢谢！',
+            quality: 'best',
+            feedback: '用"舔碗"定下回购标准，可爱又把下次消费说得明明白白。',
+          },
+          {
+            en: 'Thank you, bye!',
+            zh: '谢谢，拜拜！',
+            quality: 'ok',
+            feedback: '干净利落的收尾。',
+          },
+          {
+            en: 'Fish is fish.',
+            zh: '鱼就是鱼。',
+            quality: 'weak',
+            feedback: '没头没尾的一句，店员的祝语都接不住。',
+          },
+        ],
+        speechTip: 'cleans the bowl 连读 /kliːnz-ðə-bəʊl/。',
+      },
+    ],
+    completion: {
+      en: 'Adult formula found, small bag first, seven-day switch understood — the bowl verdict arrives this week.',
+      zh: '成猫粮锁定、小袋先试、七天过渡记牢——本周就能看到猫碗的裁决。',
+    },
+  },
+  {
+    id: 'a2-fastfood-order',
+    level: 'A2',
+    category: '生活',
+    minutes: 5,
+    title: 'Lunch Rush Combo',
+    titleZh: '快餐店点套餐',
+    intro: {
+      en: 'Lunchtime at a busy burger counter. The queue behind you is long, so quick and clear ordering wins today.',
+      zh: '午市高峰的汉堡柜台。你身后排着长队，今天点得又快又清楚就是赢。',
+    },
+    roles: {
+      system: { name: 'Counter Staff', nameZh: '柜台店员' },
+      user: { name: 'Customer', nameZh: '顾客' },
+    },
+    tips: [
+      '套餐号+规格+堂食外带，三件事一口气说',
+      '去掉什么（no onion）比解释为什么快',
+      '取餐号在收据上，听叫号再看屏',
+    ],
+    keyPhrases: [
+      { en: 'Number three meal, please.', zh: '请给我 3 号套餐。' },
+      { en: 'No onions, please.', zh: '请不要放洋葱。' },
+      { en: 'For here, please.', zh: '堂食，谢谢。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Hi there! What\'ll it be today?',
+          zh: '你好！今天来点什么？',
+        },
+        choices: [
+          {
+            en: 'Number three meal, please — burger, fries and a cola.',
+            zh: '3 号套餐——汉堡、薯条加可乐。',
+            quality: 'best',
+            feedback: '套餐号+内容复述，高峰期又快又准。',
+          },
+          {
+            en: 'A burger and fries, please.',
+            zh: '一个汉堡一份薯条，谢谢。',
+            quality: 'ok',
+            feedback: '单点也行，就是比套餐慢一点、贵一点。',
+          },
+          {
+            en: 'Burger... cola... food.',
+            zh: '汉堡……可乐……食物。',
+            quality: 'weak',
+            feedback: '崩词点单在高峰期会被后面的人催，记住套餐号。',
+          },
+        ],
+        speechTip: 'what\'ll it be 读 /ˈwɒt-əl-ɪt-biː/；fries 读 /fraɪz/。',
+      },
+      {
+        system: {
+          en: 'Great choice. Any changes to the burger?',
+          zh: '好选择。汉堡要做改动吗？',
+        },
+        choices: [
+          {
+            en: 'No onions, please. And could the fries be fresh — well done?',
+            zh: '请不要洋葱。薯条能炸新一点吗——炸透些？',
+            quality: 'best',
+            feedback: '"no + 名词"报改动两个字搞定，还加了火候要求。',
+          },
+          {
+            en: 'No onions, please.',
+            zh: '请不要洋葱。',
+            quality: 'ok',
+            feedback: '干净利落，后厨一眼看懂。',
+          },
+          {
+            en: 'I don\'t like onions... and tomato... and...',
+            zh: '我不喜欢洋葱……还有番茄……还有……',
+            quality: 'weak',
+            feedback: '说"不喜欢"列表越拉越长，直接说"不要什么"更快。',
+          },
+        ],
+        speechTip: 'well done 在这里指炸透，读 /wel-dʌn/。',
+      },
+      {
+        system: {
+          en: 'Noted. For here or to go?',
+          zh: '记下了。堂食还是带走？',
+        },
+        choices: [
+          {
+            en: 'For here, please. Could I get extra napkins?',
+            zh: '堂食，谢谢。能多给几张纸巾吗？',
+            quality: 'best',
+            feedback: '顺手要纸巾，省得吃一半跑去柜台。',
+          },
+          {
+            en: 'For here.',
+            zh: '堂食。',
+            quality: 'ok',
+            feedback: '明确干脆。',
+          },
+          {
+            en: 'Here... no, go... here.',
+            zh: '这……不，带走……这。',
+            quality: 'weak',
+            feedback: '来回改口最耽误队伍，想好再答。',
+          },
+        ],
+        speechTip: 'for here 连读 /fə-hɪə/；napkins 读 /ˈnæp-kɪnz/。',
+      },
+      {
+        system: {
+          en: 'Coming up. That\'s nine pounds forty — card or cash?',
+          zh: '马上好。一共九英镑四十——刷卡还是现金？',
+        },
+        choices: [
+          {
+            en: 'Card, please. Nine forty, right?',
+            zh: '刷卡。九磅四十，对吧？',
+            quality: 'best',
+            feedback: '复述金额再付款，机器响错单也来得及纠正。',
+          },
+          {
+            en: 'Card, please.',
+            zh: '刷卡。',
+            quality: 'ok',
+            feedback: '没问题，金额留意小票就好。',
+          },
+          {
+            en: 'Money? How much... sorry?',
+            zh: '钱？多少……抱歉？',
+            quality: 'weak',
+            feedback: '没听清就请对方再说一遍价格，比猜着付强。',
+          },
+        ],
+        speechTip: 'nine forty 读 /naɪn ˈfɔː-ti/，指 9.40 英镑。',
+      },
+      {
+        system: {
+          en: 'All done — your number is 27. Pick up at the counter when the screen calls it.',
+          zh: '好了——您的号是 27。屏幕叫号后到柜台取餐。',
+        },
+        choices: [
+          {
+            en: 'Twenty-seven, counter pick-up. Thanks!',
+            zh: '27 号，柜台取餐。谢谢！',
+            quality: 'best',
+            feedback: '复述取餐号和地点，听到叫号不会错过。',
+          },
+          {
+            en: 'OK, thank you.',
+            zh: '好，谢谢。',
+            quality: 'ok',
+            feedback: '没毛病，看一眼收据上的号码更保险。',
+          },
+          {
+            en: 'Where? Screen? What screen?',
+            zh: '哪里？屏幕？什么屏幕？',
+            quality: 'weak',
+            feedback: '叫号屏就在柜台上方，别慌，指一下请店员再指一次位置也行。',
+          },
+        ],
+        speechTip: 'twenty-seven 重音在 twenty，读 /ˈtwen-ti-ˈse-vn/。',
+      },
+      {
+        system: {
+          en: 'Number 27! Your order is ready — enjoy!',
+          zh: '27 号！您的餐好了——慢用！',
+        },
+        choices: [
+          {
+            en: 'That\'s me, thank you! Have a good one!',
+            zh: '是我的，谢谢！祝你愉快！',
+            quality: 'best',
+            feedback: '听到号立刻应答取餐，礼貌收尾，全程无缝。',
+          },
+          {
+            en: 'Thanks!',
+            zh: '谢谢！',
+            quality: 'ok',
+            feedback: '简短有力。',
+          },
+          {
+            en: 'Twenty-seven... my food?',
+            zh: '27……我的餐？',
+            quality: 'weak',
+            feedback: '叫到号就上前确认，站原地犹豫会让店员重复叫号。',
+          },
+        ],
+        speechTip: 'that\'s me 读 /ðæts-miː/；have a good one 连读 /hæv-ə-gʊd-wʌn/。',
+      },
+    ],
+    completion: {
+      en: 'Combo ordered in one go, onions off, number twenty-seven in hand — the lunch queue never even noticed you.',
+      zh: '一口气点完套餐、洋葱去掉、27 号在手——整条队伍都没察觉你出现过。',
+    },
+  },
 ];

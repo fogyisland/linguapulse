@@ -3463,4 +3463,975 @@ export const C1_SCENES = [
       zh: '管辖双线设防、损失对冲到位、最坏的邮件已拆引信、退出已定价——距开庭八周，案子已经赢了一半。',
     },
   },
+
+  {
+    id: 'c1-ipo-roadshow',
+    level: 'C1',
+    category: '职场',
+    minutes: 10,
+    title: 'Pricing the Story',
+    titleZh: 'IPO 路演分析师问答',
+    intro: {
+      en: 'Two weeks before pricing, you face a closed-door analyst session. Every question is a price signal; every dodge is a discount.',
+      zh: '定价前两周，你面对一场闭门分析师问答。每个问题都是价格信号，每次闪躲都是折价。',
+    },
+    roles: {
+      system: { name: 'Sell-side Analyst', nameZh: '卖方分析师' },
+      user: { name: 'CFO', nameZh: '首席财务官' },
+    },
+    tips: [
+      '每答必挂锚：数字+期间+口径',
+      '不评论定价，把问题转回基本面',
+      '对假设性情景给出框架而非承诺',
+    ],
+    keyPhrases: [
+      { en: 'Let me frame the answer around the underlying fundamentals.', zh: '让我把答案落到基本面框架上。' },
+      { en: 'That\'s a scenario we\'ve stress-tested; here\'s the sensitivity.', zh: '这个情景我们做过压力测试，敏感性如下。' },
+      { en: 'Use of proceeds stays as filed: 60% capacity, 25% debt, 15% reserve.', zh: '募资用途与招股书一致：60% 产能、25% 还债、15% 备用。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Let\'s start where the model struggles — your revenue growth decelerates from 40% to 18% over the forecast window. What\'s the durable rate in your own view?',
+          zh: '从模型最难的地方开始——预测期内你们的营收增速从 40% 放缓到 18%。你们自己认为可持续的增速是多少？',
+        },
+        choices: [
+          {
+            en: 'We frame durability on contracted backlog, not trend lines: 78% of the \'27 revenue is under multi-year contracts, which puts the durable core near the low twenties with upside from renewals.',
+            zh: '我们以在手合同而非趋势线定义可持续性：27 年营收的 78% 来自多年期合同，可持续核心增速接近 20% 出头，续约带来上行。',
+            quality: 'best',
+            feedback: '用合同结构支撑增速论断，把"减速叙事"改写成"确定性叙事"。',
+          },
+          {
+            en: 'Growth will stabilize in the high teens to low twenties.',
+            zh: '增速会稳定在 18% 到 20% 出头。',
+            quality: 'ok',
+            feedback: '区间合理但没有结构性依据，分析师只能自行折价。',
+          },
+          {
+            en: 'We are confident growth will remain strong.',
+            zh: '我们有信心增长保持强劲。',
+            quality: 'weak',
+            feedback: '信心不是数据，这句话在路演里等于自动降一档。',
+          },
+        ],
+        speechTip: 'decelerate 读 /dɪ-ˈse-lə-reɪt/；backlog 读 /ˈbæk-lɒg/。',
+      },
+      {
+        system: {
+          en: 'On margins — you guide 24% operating at IPO, but every peer who scaled this fast diluted 600 basis points. Why are you different?',
+          zh: '利润率方面——你们上市指引营业利润率 24%，但每个扩张这么快的同行都稀释了 600 个基点。凭什么你们不同？',
+        },
+        choices: [
+          {
+            en: 'Two structural differences: we own our fulfillment stack, which peers rent, and 62% of new bookings land on existing infrastructure — so incremental gross margin is 71%, not the mid-50s you see in the peer set.',
+            zh: '两点结构性差异：履约体系自持而非租用，且 62% 的新增订单落在既有基础设施上——增量毛利率 71%，而不是同业中位 55% 左右。',
+            quality: 'best',
+            feedback: '拆出成本结构差异+增量口径，把"同业类比"直接拆桥。',
+          },
+          {
+            en: 'We have better cost discipline than the peers you mention.',
+            zh: '我们的成本纪律比您提到的同业更好。',
+            quality: 'ok',
+            feedback: '自评式回答没有口径，分析师会把同行曲线原样套在你身上。',
+          },
+          {
+            en: 'Peer comparisons are never fully fair.',
+            zh: '同业比较从来都不完全公平。',
+            quality: 'weak',
+            feedback: '否定比较框架却不给出自己的框架，等于让对手的模型说了算。',
+          },
+        ],
+        speechTip: 'dilute 读 /daɪ-ˈluːt/；basis points 读 /ˈbeɪ-sɪs-pɔɪnts/。',
+      },
+      {
+        system: {
+          en: 'Use of proceeds shows 15% "general corporate purposes" — the vaguest bucket. What sits inside it?',
+          zh: '募资用途里 15% 是"一般公司用途"——最模糊的一个桶。里面具体是什么？',
+        },
+        choices: [
+          {
+            en: 'Defined inside the bucket: regulatory capital buffers for two pending licenses and pre-funded land options for a third site. Both are in the drafters\' notes, and we\'ll attach a sub-schedule at pricing.',
+            zh: '这个桶里是明确项：两份待批牌照的监管资本缓冲，以及第三处选址的预付土地期权。招股书起草附注里都有，定价时会附明细表。',
+            quality: 'best',
+            feedback: '把"模糊桶"拆成两个有出处的用途，还给了披露升级的时间点。',
+          },
+          {
+            en: 'It covers general needs, like working capital.',
+            zh: '涵盖一般性需求，比如运营资金。',
+            quality: 'ok',
+            feedback: '"一般性"正是分析师要攻击的词，回答完 bucket 反而显得更模糊。',
+          },
+          {
+            en: 'We keep some flexibility, as every issuer does.',
+            zh: '我们保留一些灵活性，每个发行人都这样。',
+            quality: 'weak',
+            feedback: '用惯例当挡箭牌，路演里惯例=没有答案。',
+          },
+        ],
+        speechTip: 'proceeds 读 /ˈprəʊ-siːdz/；bucket 读 /ˈbʌ-kɪt/。',
+      },
+      {
+        system: {
+          en: 'Hypothetically — if the anchor pulls out during book-building, does pricing hold?',
+          zh: '假设一下——如果锚定投资人在簿记建档期间退出，定价还能守住吗？',
+        },
+        choices: [
+          {
+            en: 'Hypotheticals aren\'t ours to comment on, but the framework is public: the deal sizes to 1.3x free float demand before we touch the band. That discipline doesn\'t depend on any single anchor.',
+            zh: '假设情景不是我们评论的范围，但框架是公开的：需求达到自由流通盘 1.3 倍之前不动区间。这个纪律不依赖任何单一锚定投资人。',
+            quality: 'best',
+            feedback: '拒绝假设+转向公开框架，既守住合规线又给出机制答案。',
+          },
+          {
+            en: 'We are confident in the order book.',
+            zh: '我们对订单簿有信心。',
+            quality: 'ok',
+            feedback: '信心表态不能替代机制说明，追问他还会问。',
+          },
+          {
+            en: 'The anchor will not pull out, we spoke yesterday.',
+            zh: '锚定不会退出，我们昨天通过话。',
+            quality: 'weak',
+            feedback: '披露私下沟通在路演里是合规事故，分析师会当场记下来。',
+          },
+        ],
+        speechTip: 'book-building 读 /bʊk-ˈbɪl-dɪŋ/；anchor investor 读 /ˈæŋ-kə-ɪn-ˈves-tə/。',
+      },
+      {
+        system: {
+          en: 'Lock-up is 180 days. Day 181, early holders sit on 40% paper gains. What stops a wave?',
+          zh: '锁定期 180 天。第 181 天，早期股东账面浮盈 40%。靠什么防止抛售潮？',
+        },
+        choices: [
+          {
+            en: 'Three structural dampers: founders\' staged releases tied to milestones, a 12% employee pool vested quarterly, and we\'ve pre-registered a buyback mandate sized to cover two months of average volume.',
+            zh: '三重结构缓冲：创始人分阶段解禁挂钩里程碑，12% 员工池按季度归属，另外我们已预登记回购授权，规模可覆盖两个月均量。',
+            quality: 'best',
+            feedback: '把"解禁恐慌"提前拆成三个机制，每个都带数字，这是 CFO 该有的答法。',
+          },
+          {
+            en: 'Our fundamentals should support the price after lock-up.',
+            zh: '解禁后基本面会支撑股价。',
+            quality: 'ok',
+            feedback: '基本面论点没错，但没有机制回答，分析师的模型里仍是抛压缺口。',
+          },
+          {
+            en: 'Holders understand long-term value.',
+            zh: '股东都理解长期价值。',
+            quality: 'weak',
+            feedback: '用愿景回答流动性问题，等于承认没有准备。',
+          },
+        ],
+        speechTip: 'lock-up 读 /ˈlɒk-ʌp/；vested 读 /ˈves-tɪd/；mandate 读 /ˈmæn-deɪt/。',
+      },
+      {
+        system: {
+          en: 'Last one — at what price does this deal stop making sense to you?',
+          zh: '最后一个问题——价格到多少，这笔交易对你来说就不再值得做？',
+        },
+        choices: [
+          {
+            en: 'We don\'t price the deal, the book does. Our job is a clean story and clean numbers; if the book disagrees, we have the scale to wait a quarter. Quality of register matters more than the last basis point.',
+            zh: '定价是订单簿的事，不是我们的事。我们的职责是干净的故事和干净的数字；如果市场不认可，我们有体量等一个季度。股东名册的质量比最后一个基点重要。',
+            quality: 'best',
+            feedback: '拒绝接定价问题+给出"可以等"的底气，这是路演压轴最稳的收法。',
+          },
+          {
+            en: 'We have a fair range in mind, obviously.',
+            zh: '我们心里当然有一个合理区间。',
+            quality: 'ok',
+            feedback: '"当然有"三个字没有信息量，还显得防备。',
+          },
+          {
+            en: 'Any price above zero makes sense.',
+            zh: '只要高于零都合理。',
+            quality: 'weak',
+            feedback: '玩笑在定价问答里是折价信号，分析师会原句引用。',
+          },
+        ],
+        speechTip: 'register 读 /ˈre-dʒɪ-stə/；basis point 读 /ˈbeɪ-sɪs-pɔɪnt/。',
+      },
+    ],
+    completion: {
+      en: 'Backlog framed, margins de-risked, proceeds decoded, lock-up dampers on the table — the story prices itself, not you.',
+      zh: '合同支撑增速、利润率拆解风险、募资用途解码、解禁机制摆上台面——让市场为故事定价，而不是你。',
+    },
+  },
+  {
+    id: 'c1-antitrust-hearing',
+    level: 'C1',
+    category: '法律',
+    minutes: 10,
+    title: 'Twenty Minutes Before the Panel',
+    titleZh: '反垄断听证准备',
+    intro: {
+      en: 'The competition authority alleges your bundling forecloses rivals. In three weeks you testify publicly. The counsel across the table runs you through the worst twenty minutes you\'ll face.',
+      zh: '竞争监管指控你方搭售行为排挤竞争对手。三周后你将公开作证。对面的律师用你最难受的二十分钟做预演。',
+    },
+    roles: {
+      system: { name: 'Hearing Counsel', nameZh: '听证律师' },
+      user: { name: 'CEO', nameZh: '首席执行官' },
+    },
+    tips: [
+      '市场界定是战场：先定义再辩护',
+      '每个指控对应一个可引用的数据口径',
+      '救济方案主动给，别等听证会逼出来',
+    ],
+    keyPhrases: [
+      { en: 'The relevant market is narrower than alleged.', zh: '相关市场界定比指控的更窄。' },
+      { en: 'Bundling is standard practice across the industry at these price points.', zh: '在该价位段，搭售是全行业通行做法。' },
+      { en: 'We propose remedies that are verifiable, not promises.', zh: '我们提出的是可验证的救济，不是承诺。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'The allegation says you bundled the scheduler with the payment module and cut rivals off the API. Your opening line on the day?',
+          zh: '指控称你方把排班产品与支付模块捆绑，并切断对手的 API 访问。听证当天的开场立场是什么？',
+        },
+        choices: [
+          {
+            en: 'Market definition first: the authority bundles "scheduling software" with "vertical workflow suites" — but procurement records show buyers evaluate us against standalone schedulers. Get the market right and half the foreclosure math collapses.',
+            zh: '先打市场界定：监管把"排班软件"和"垂直工作流套件"归为一个市场——但采购记录显示买家是拿我们和独立排班产品对比的。市场界定对了，排挤计算就塌一半。',
+            quality: 'best',
+            feedback: '开场就抢市场界定主战场，用采购记录这种第三方证据说话。',
+          },
+          {
+            en: 'We will deny the bundling allegations.',
+            zh: '我们会否认搭售指控。',
+            quality: 'ok',
+            feedback: '否认是立场不是论点，听证席要的是可检验的框架。',
+          },
+          {
+            en: 'We are friends to all competitors.',
+            zh: '我们与所有竞争对手都是朋友。',
+            quality: 'weak',
+            feedback: '口号式开场在反垄断听证里是减分项，显得回避实质。',
+          },
+        ],
+        speechTip: 'foreclosure 读 /fɔː-ˈkləʊ-ʒə/；allegation 读 /ˌæ-lɪ-ˈgeɪ-ʃən/。',
+      },
+      {
+        system: {
+          en: 'Procurement records are your friend, but the API cutoff is documented — three rivals lost access in one quarter. Explain the coincidence.',
+          zh: '采购记录对你有利，但 API 断供有据可查——一个季度内三家对手失去访问权。解释一下这个"巧合"。',
+        },
+        choices: [
+          {
+            en: 'The quarter saw a security-architecture migration; access was suspended for every account failing the new OAuth audit, including two non-competing tenants. Rivals were reinstated within weeks — the timestamps are in our disclosure pack.',
+            zh: '那个季度我们在做安全架构迁移，所有未通过新 OAuth 审计的账户都被暂停访问，包括两个不构成竞争的客户。对手数周内即恢复——时间戳在披露材料包里。',
+            quality: 'best',
+            feedback: '中性原因+覆盖面证据+恢复时间戳，把"定向排挤"改写成"无差别合规"。',
+          },
+          {
+            en: 'There was a technical reason for the cutoffs.',
+            zh: '断开有技术原因。',
+            quality: 'ok',
+            feedback: '方向对但没有可比对证据，律师会用"恰好都是对手"反击。',
+          },
+          {
+            en: 'Rivals violated our terms.',
+            zh: '是对手违反了我们的条款。',
+            quality: 'weak',
+            feedback: '指责对方违约需要逐条证据，空口陈述在听证里撑不住三分钟。',
+          },
+        ],
+        speechTip: 'cutoff 读 /ˈkʌt-ɒf/；OAuth 读 /ˈəʊ-ɔːθ/；reinstated 读 /ˌriː-ɪn-ˈsteɪ-tɪd/。',
+      },
+      {
+        system: {
+          en: 'Bundling discounts — 20% off when the payment module is included. Economists call that exclusionary at your share.',
+          zh: '搭售折扣——含支付模块立减 20%。经济学家认为以你们的市场份额这构成排挤。',
+        },
+        choices: [
+          {
+            en: 'At our share of the narrowly-defined market, the same discount structure is standard across three listed peers — and our own bundles are priced above the standalone sum in two tiers, which cuts against foreclosure logic.',
+            zh: '在狭义界定的市场里，三家上市同行有同样的折扣结构——且我们有两档套餐定价高于单品之和，这本身就与排挤逻辑相悖。',
+            quality: 'best',
+            feedback: '行业对标+自家反例，把经济学专家的"排挤"模型变成需要修正的假设。',
+          },
+          {
+            en: 'Our discounts are reasonable and common.',
+            zh: '我们的折扣合理且常见。',
+            quality: 'ok',
+            feedback: '"常见"需要逐家列举，没有对标表就是一句话声明。',
+          },
+          {
+            en: 'We can price however we like.',
+            zh: '我们想怎么定价就怎么定价。',
+            quality: 'weak',
+            feedback: '定价自由在支配地位认定后是受约束的，这句会被引述成傲慢。',
+          },
+        ],
+        speechTip: 'exclusionary 读 /ɪk-ˈskluː-ʒə-nə-ri/；peers 读 /pɪəz/。',
+      },
+      {
+        system: {
+          en: 'The panel will ask for remedies. What do you put on the table before they dictate one?',
+          zh: '听证团会要求救济方案。在他们指定之前，你主动摆出什么？',
+        },
+        choices: [
+          {
+            en: 'A verifiable package: unbundled pricing published within 30 days, an API compatibility pledge with independent annual audit, and a complaints channel reporting to the authority quarterly.',
+            zh: '可验证的一揽子方案：30 天内公布拆分定价，API 兼容承诺加独立年度审计，投诉渠道按季度向监管报告。',
+            quality: 'best',
+            feedback: '主动给出可验证救济，把听证从"审判"变成"接受整改"，主动权换了手。',
+          },
+          {
+            en: 'We will cooperate with any remedy the authority designs.',
+            zh: '我们会配合监管设计的任何救济。',
+            quality: 'ok',
+            feedback: '全盘配合显得没有主张，救济细节不谈清楚落地时会被加码。',
+          },
+          {
+            en: 'Remedies are premature before findings.',
+            zh: '在认定结论前谈救济为时过早。',
+            quality: 'weak',
+            feedback: '拒谈救济会被解读为不认错，听证席的处罚倾向只会加重。',
+          },
+        ],
+        speechTip: 'remedy 读 /ˈre-mə-di/；pledge 读 /pledʒ/。',
+      },
+      {
+        system: {
+          en: 'Your CFO will testify on the discount economics. What\'s the single question he should hope nobody asks?',
+          zh: '你的 CFO 要就折扣经济学作证。他最希望没人问的问题是哪个？',
+        },
+        choices: [
+          {
+            en: '"Why did bundle attach rates jump 12 points the same quarter sales targets changed?" — we\'ve rebuilt that quarter\'s incentive scheme and will disclose the correction proactively on day one.',
+            zh: '「为什么销售指标调整的那个季度，套餐搭售率跳升了 12 个百分点？」——我们已经重构了该季度的激励方案，并在听证第一天主动披露修正。',
+            quality: 'best',
+            feedback: '自曝最痛问题+已完成的整改，把对方最好的武器变成你方诚意的展品。',
+          },
+          {
+            en: 'He is prepared for questions on discount data.',
+            zh: '他已准备好应对折扣数据的提问。',
+            quality: 'ok',
+            feedback: '泛泛的"准备好了"在预演里没有价值，要具体到最危险的题目。',
+          },
+          {
+            en: 'Nobody should ask about internal targets.',
+            zh: '没人应该问内部指标。',
+            quality: 'weak',
+            feedback: '"不该问"在听证会上是最常被问的问题，回避只会放大它。',
+          },
+        ],
+        speechTip: 'attach rate 读 /ə-ˈtætʃ-reɪt/；incentive scheme 连读 /ɪn-ˈsen-tɪv-skiːm/。',
+      },
+      {
+        system: {
+          en: 'Last pass: if the panel opens with the three rivals\' lost emails — the ones asking you to "keep them out" — what do you do in the first sixty seconds?',
+          zh: '最后一轮：如果听证团开场就亮出三家对手被拒的邮件——那些要求你"把他们挡在外面"的邮件——前六十秒你怎么应对？',
+        },
+        choices: [
+          {
+            en: 'Acknowledge the language, contextualize it: one manager\'s phrasing, overruled by the access policy we already showed. Then hand up the reinstatement timeline. Sixty seconds, no defensiveness, facts forward.',
+            zh: '承认措辞、给出语境：一位经理的表述，已被我们已出示的访问政策否决。随后递上恢复时间线。六十秒内，不辩护，事实先行。',
+            quality: 'best',
+            feedback: '坏邮件的处置范式：承认-语境-文件，六十秒节奏控制是听证作证的硬功夫。',
+          },
+          {
+            en: 'We would explain those emails were internal jokes.',
+            zh: '我们会解释那些邮件是内部玩笑。',
+            quality: 'ok',
+            feedback: '"玩笑"解释在监管面前几乎必然翻车，语境化要靠文件不靠形容词。',
+          },
+          {
+            en: 'We dispute the authenticity of those emails.',
+            zh: '我们质疑那些邮件的真实性。',
+            quality: 'weak',
+            feedback: '除非真有笔迹级证据，否认 authenticity 会把小事变成信誉危机。',
+          },
+        ],
+        speechTip: 'contextualize 读 /kən-ˈtek-stʃu-ə-laɪz/；overruled 读 /ˌəʊ-və-ˈruːld/。',
+      },
+    ],
+    completion: {
+      en: 'Market defined, cutoff explained, remedies volunteered, the worst emails defused in sixty seconds — the panel now hears a policy story, not a scandal.',
+      zh: '市场界定抢先、断供解释闭环、救济主动奉上、最坏的邮件六十秒拆弹——听证团听到的是治理故事，不是丑闻。',
+    },
+  },
+  {
+    id: 'c1-union-talks',
+    level: 'C1',
+    category: '职场',
+    minutes: 10,
+    title: 'Three Hundred and Forty Jobs',
+    titleZh: '工厂关闭工会谈判',
+    intro: {
+      en: 'The legacy plant closes in nine months; 340 jobs go. You face the union across the table with a severance package and a transfer plan — neither finished without their input.',
+      zh: '老厂九个月内关闭，340 个岗位消失。你带着遣散方案和转岗计划坐到工会对面——而这两样没有他们的参与都定不下来。',
+    },
+    roles: {
+      system: { name: 'Union Negotiator', nameZh: '工会谈判代表' },
+      user: { name: 'Plant Director', nameZh: '工厂总监' },
+    },
+    tips: [
+      '先谈程序共识，再谈数字',
+      '补偿方案的每个数字配一个可比案例',
+      '转岗承诺要具体到人、日期与地点',
+    ],
+    keyPhrases: [
+      { en: 'Process first: we agree on the timetable before the numbers.', zh: '程序先行：数字之前先就时间表达成一致。' },
+      { en: 'The package is 1.4 times the statutory floor, benchmarked against the Harbury closure.', zh: '方案是法定下限的 1.4 倍，对标 Harbury 关厂案例。' },
+      { en: 'Every displaced worker gets a named option, not a waiting list.', zh: '每位受影响员工拿到的是指名道姓的去向选项，不是排队名单。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'We\'ve read the announcement — nine months, 340 jobs. Before numbers: what process are you proposing, and who at board level answers for it?',
+          zh: '公告我们读了——九个月，340 个岗位。数字之前先问：你提议什么流程，董事会层面谁对此负责？',
+        },
+        choices: [
+          {
+            en: 'Three-stage process: consultation on criteria this month, individual mappings next, then severance talks — and I personally own the timeline, reporting to the COO fortnightly. You get the same calendar I give the board.',
+            zh: '三阶段流程：本月谈标准、下月谈个人匹配、然后谈遣散——时间线由我个人负责，每两周向 COO 汇报。你拿到的日程表和我给董事会的一样。',
+            quality: 'best',
+            feedback: '程序先行+责任到人+信息对等，谈判的信任底盘就此铺好。',
+          },
+          {
+            en: 'We will follow the standard consultation process.',
+            zh: '我们会走标准协商流程。',
+            quality: 'ok',
+            feedback: '标准流程没错，但没给责任人和对等的信息节奏，工会只能靠追问推进。',
+          },
+          {
+            en: 'The decision is made, we\'re here to inform you.',
+            zh: '决定已做出，我们来是通知你们的。',
+            quality: 'weak',
+            feedback: '关厂决定可以既定，但安置方案必须协商——"通知"姿态会让谈判当场破裂。',
+          },
+        ],
+        speechTip: 'severance 读 /ˈse-vər-əns/；fortnightly 读 /ˈfɔːt-naɪt-li/。',
+      },
+      {
+        system: {
+          en: 'Fine. First fight then: the selection criteria. You\'ve listed "skills matrix and attendance". Attendance punishes the sick — we\'ll contest it.',
+          zh: '好。第一个交锋点：遴选标准。你们列了"技能矩阵和出勤"。出勤惩罚的是病人——我们会反对到底。',
+        },
+        choices: [
+          {
+            en: 'Then let\'s split the matrix: skills and transferability stay weighted, attendance comes out, and in its place we add voluntary early-retirement priority — that answers fairness better than attendance ever did.',
+            zh: '那就拆矩阵：技能与可转岗性保留权重，考勤剔除，替换为自愿提前退休优先权——在公平性上这比考勤强得多。',
+            quality: 'best',
+            feedback: '当场让步一项+替换方案，谈判从攻防转向共建，矩阵也更容易过审。',
+          },
+          {
+            en: 'Attendance is only a small weight, we can discuss it.',
+            zh: '考勤只占很小的权重，可以商量。',
+            quality: 'ok',
+            feedback: '守住考勤就要为 5% 的权重消耗整个会期，置换成本更低。',
+          },
+          {
+            en: 'The matrix is final, take it or leave it.',
+            zh: '矩阵是定稿，要么接受要么拉倒。',
+            quality: 'weak',
+            feedback: '"接受或拉倒"在集体谈判里等于邀请罢工投票。',
+          },
+        ],
+        speechTip: 'transferability 读 /ˌtræns-fɜː-tə-ˈbɪ-lə-ti/；contest 读 /kən-ˈtest/。',
+      },
+      {
+        system: {
+          en: 'Severance: your draft is 1.1 times statutory. Meridian paid 1.6 when they closed. Why is ours cheaper?',
+          zh: '遣散费：你们的草案是法定下限的 1.1 倍。Meridian 关厂时给到 1.6。为什么我们的更便宜？',
+        },
+        choices: [
+          {
+            en: 'Meridian closed with a going-concern sale, so their number includes retention payments — apples to oranges. Our like-for-like benchmark is Harbury at 1.35, and I\'ll put us at 1.4 plus retraining budget outside the package.',
+            zh: 'Meridian 是带持续经营出售的关厂，他们的数字含留任补贴——不可比。同口径对标是 Harbury 的 1.35 倍，我方给 1.4 倍，培训预算另列在方案之外。',
+            quality: 'best',
+            feedback: '拆穿不可比案例+给出同口径对标+额外预算，数字战从对方的主场拉回你的主场。',
+          },
+          {
+            en: 'Our number is within the usual market range.',
+            zh: '我们的数字在市场常规区间内。',
+            quality: 'ok',
+            feedback: '"常规区间"挡不住对方举出的具体案例，不如自己先把案例摆出来。',
+          },
+          {
+            en: 'That\'s all the budget allows.',
+            zh: '预算只允许这么多。',
+            quality: 'weak',
+            feedback: '预算是内部约束不是谈判依据，工会只会把它读成"公司选择不给"。',
+          },
+        ],
+        speechTip: 'going-concern 读 /ˌgəʊ-ɪŋ-kən-ˈsɜːn/；benchmark 读 /ˈben(tʃ)-mɑːk/。',
+      },
+      {
+        system: {
+          en: 'And the 120 who don\'t take severance — your transfer plan promises options "where possible". That phrase is fog.',
+          zh: '那 120 个不领遣散费的人——你们的转岗方案承诺"尽可能"提供选项。这个词是烟雾弹。',
+        },
+        choices: [
+          {
+            en: 'Agreed, we\'ll make it a named list: every transferable employee gets a specific role, site and start date by week six — twelve at the Riverside plant, thirty-one at the logistics hub, and the remainder into the contractor pool with a hiring guarantee.',
+            zh: '同意，改成指名清单：每位可转岗员工在第六周前拿到具体岗位、地点和入职日期——12 人去 Riverside 厂、31 人去物流枢纽、其余进承包商池并有录用保证。',
+            quality: 'best',
+            feedback: '模糊承诺改成指名道姓的清单+分流量化，"where possible"的雾散了。',
+          },
+          {
+            en: 'We will try to place as many as possible.',
+            zh: '我们会尽量安置更多人。',
+            quality: 'ok',
+            feedback: '"尽量"是工会在关厂谈判里最警惕的词，这句等于没说。',
+          },
+          {
+            en: 'The new plant will need people eventually.',
+            zh: '新厂最终会需要人。',
+            quality: 'weak',
+            feedback: '"最终"无法安抚九月后失业的人，时间表必须落到周。',
+          },
+        ],
+        speechTip: 'displaced 读 /dɪs-ˈpleɪst/；contractor pool 连读 /kən-ˈtræk-tə-puːl/。',
+      },
+      {
+        system: {
+          en: 'Retraining budget — who chooses the courses, and what happens to the money if fewer people use it?',
+          zh: '培训预算——课程谁选？用不完的钱怎么处理？',
+        },
+        choices: [
+          {
+            en: 'Joint choice: you nominate providers, we fund the list, and unspent funds roll into a community fund for workers who skip retraining — every euro lands with this workforce either way.',
+            zh: '联合决定：工会提名培训机构、我方出资，未用完的额度转入社区基金，惠及不参加培训的员工——每个欧元最终都落在这批工人身上。',
+            quality: 'best',
+            feedback: '控制权共享+结余回流设计，把最容易扯皮的预算条款变成互信资产。',
+          },
+          {
+            en: 'We\'ll fund standard certification courses.',
+            zh: '我们出资标准的认证课程。',
+            quality: 'ok',
+            feedback: '标准课程未必对路，控制权不谈清楚，钱花了效果还挨骂。',
+          },
+          {
+            en: 'The budget is fixed, take the courses we offer.',
+            zh: '预算是固定的，课程我们说了算。',
+            quality: 'weak',
+            feedback: '单方决定的培训预算，工会会把它当成又一项不信任证据。',
+          },
+        ],
+        speechTip: 'nominate 读 /ˈnɒ-mɪ-neɪt/；unspent 读 /ʌn-ˈspent/。',
+      },
+      {
+        system: {
+          en: 'Last item: strike action if talks stall. Give me a reason to keep the members at the table.',
+          zh: '最后一项：如果谈判停滞，会有罢工行动。给我一个让会员留在谈判桌前的理由。',
+        },
+        choices: [
+          {
+            en: 'A standing Friday call between you and me, minutes published to both sides the same day — plus my commitment: no media line from this plant without telling you first. Stalls get resolved faster when neither side lights fires.',
+            zh: '你我每周五固定通话，纪要当天双向发布——再加一条承诺：本厂对媒体的任何表态都先知会你。任何一方不点火，僵局化解得都快。',
+            quality: 'best',
+            feedback: '常设沟通机制+媒体克制承诺，把罢工的火种提前收进制度里。',
+          },
+          {
+            en: 'We\'re committed to a fair process, so no strikes.',
+            zh: '我们承诺程序公平，所以不会有罢工。',
+            quality: 'ok',
+            feedback: '承诺没有机制支撑，工会执委会一样会提交罢工投票。',
+          },
+          {
+            en: 'Strikes would hurt your members most.',
+            zh: '罢工对你们的会员伤害最大。',
+            quality: 'weak',
+            feedback: '用威胁口吻谈罢工，等于把会议纪要写成停工通知。',
+          },
+        ],
+        speechTip: 'standing call 读 /ˈstæn-dɪŋ-kɔːl/；stall 读 /stɔːl/。',
+      },
+    ],
+    completion: {
+      en: 'Process agreed, attendance traded away, severance benchmarked at 1.4, transfers named to the week — 340 people now have dates, not rumours.',
+      zh: '流程达成、考勤换出、遣散对标 1.4 倍、转岗落到周——340 个人手里现在拿的是日期，不是传闻。',
+    },
+  },
+  {
+    id: 'c1-ip-settlement',
+    level: 'C1',
+    category: '法律',
+    minutes: 9,
+    title: 'Money or Madness',
+    titleZh: '知识产权和解谈判',
+    intro: {
+      en: 'Mid-litigation settlement conference. Your patent case is going well, but a verdict risks invalidating your flagship claim. Today\'s session decides money or madness.',
+      zh: '诉讼中期的和解会议。你的专利案子走势不错，但判决也可能让旗舰权利要求被无效。今天的会议决定拿钱还是冒险。',
+    },
+    roles: {
+      system: { name: 'Opposing Counsel', nameZh: '对方律师' },
+      user: { name: 'General Counsel', nameZh: '总法律顾问' },
+    },
+    tips: [
+      '报价挂在最贵的一次开庭日上',
+      '许可结构比一次买断更能落袋',
+      '保密条款与支付节奏打包谈',
+    ],
+    keyPhrases: [
+      { en: 'Litigation risk cuts both ways, and the trial date is expensive.', zh: '诉讼风险是双向的，开庭日很贵。' },
+      { en: 'A running royalty beats a lump sum for both sides.', zh: '对双方而言，运行许可费优于一次性买断。' },
+      { en: 'Confidentiality and payment schedule travel together.', zh: '保密条款与支付节奏打包走。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Before positions — my client wants this over before the Markman hearing. What\'s your client\'s posture today?',
+          zh: '谈立场之前——我的当事人想在 Markman 听证前了结此案。你的当事人今天是什么姿态？',
+        },
+        choices: [
+          {
+            en: 'Same direction, different math: we see claim strength clearly, you see verdict risk. Let\'s price both and see if the overlap funds a deal.',
+            zh: '方向一致、算法不同：我们看得清权利要求强度，你们看得清判决风险。两边各自定价，看重叠区能否养出一笔交易。',
+            quality: 'best',
+            feedback: '双向风险框架开局，把会议定调成对价计算而非立场攻防。',
+          },
+          {
+            en: 'We\'re open to settlement discussions.',
+            zh: '我们对和解持开放态度。',
+            quality: 'ok',
+            feedback: '开放没错，但没有框架的开放会让对方先出锚。',
+          },
+          {
+            en: 'We\'re winning; you should be worried.',
+            zh: '我们在赢，该担心的是你们。',
+            quality: 'weak',
+            feedback: '优势姿态用错了场合——和解会上示强只会让对方也示强。',
+          },
+        ],
+        speechTip: 'Markman hearing 读 /ˈmɑːk-mən-ˈhɪə-rɪŋ/；posture 读 /ˈpɒs-tʃə/。',
+      },
+      {
+        system: {
+          en: 'Your claim construction is solid, I\'ll grant it — but prior art against claim 7 is real. What\'s that worth to you?',
+          zh: '你的权利要求解释站得住，我承认——但针对第 7 项的现有技术是真实存在的。这对你方意味着什么？',
+        },
+        choices: [
+          {
+            en: 'Claim 7 is the backup, not the flagship; claims 1 and 3 stand on different prior art. If we value the case on the surviving claims, my client\'s number starts at twelve million plus a running royalty.',
+            zh: '第 7 项是备位不是旗舰；第 1、3 项靠的是另一路现有技术。按存续权利要求估值，我方起价一千二百万加运行许可费。',
+            quality: 'best',
+            feedback: '权利要求分层估值+首报价带结构，示强而不关死谈判门。',
+          },
+          {
+            en: 'We believe all claims will survive.',
+            zh: '我们相信全部权利要求都能存续。',
+            quality: 'ok',
+            feedback: '全胜叙事在和解会上没有谈判功能，等于拒绝定价。',
+          },
+          {
+            en: 'Claim 7 doesn\'t matter to us.',
+            zh: '第 7 项对我们无关紧要。',
+            quality: 'weak',
+            feedback: '亲手把对方唯一的筹码说成不值钱，只会让对方转而攻击你的旗舰项。',
+          },
+        ],
+        speechTip: 'prior art 读 /ˈpraɪ-ə-ˈɑːt/；flagship 读 /ˈflæɡ-ʃɪp/。',
+      },
+      {
+        system: {
+          en: 'Twelve million plus royalty is a headline, not an offer. My client caps exposure at eight, structured.',
+          zh: '一千二百万加许可费是标题，不是报价。我的当事人把敞口封顶在八百万，可以结构化。',
+        },
+        choices: [
+          {
+            en: 'Then structure it: eight upfront at signing, four at the appeal waiver, royalty capped at six million — total exposure lands near my number, total certainty lands near yours.',
+            zh: '那就结构化：签约付八百万、放弃上诉再付四百万，许可费封顶六百万——我方的总额在，你们的确定性也在。',
+            quality: 'best',
+            feedback: '拆期+封顶桥接报价差，数字没动、结构动了，这正是和解的技术。',
+          },
+          {
+            en: 'We could accept eight million.',
+            zh: '我们可以接受八百万。',
+            quality: 'ok',
+            feedback: '比首报少四百万还一次性，等于把中间地带全让出去。',
+          },
+          {
+            en: 'Eight is insulting, we\'ll see you at trial.',
+            zh: '八百万是侮辱，法庭上见。',
+            quality: 'weak',
+            feedback: '谈判桌上掀桌的成本极高，法官也会问你们为什么没谈成。',
+          },
+        ],
+        speechTip: 'upfront 读 /ˌʌp-ˈfrʌnt/；waiver 读 /ˈweɪ-və/。',
+      },
+      {
+        system: {
+          en: 'Structured works, but royalty needs an audit clause. My client won\'t fund open-ended compliance.',
+          zh: '结构化可以，但许可费需要审计条款。我的当事人不会为无边的合规买单。',
+        },
+        choices: [
+          {
+            en: 'One audit per year, at your cost, with a 2% error threshold — below it, we refund; above it, you recover audit costs. That\'s standard in every license my client signs.',
+            zh: '每年一次审计、费用你方承担、2% 误差阈值——低于阈值我们退款，高于阈值你方追回审计费。这是我方每份许可的标准条款。',
+            quality: 'best',
+            feedback: '把审计谈成有阈值的双向机制，双方都不背无限合规成本。',
+          },
+          {
+            en: 'We can agree to audits.',
+            zh: '我们可以接受审计。',
+            quality: 'ok',
+            feedback: '接受审计但没谈费用与阈值，条款落地时每一步都是摩擦。',
+          },
+          {
+            en: 'No audits, our numbers are sacred.',
+            zh: '不审计，我们的数字神圣不可侵犯。',
+            quality: 'weak',
+            feedback: '拒绝审计的许可方在市场上几乎签不出协议。',
+          },
+        ],
+        speechTip: 'audit clause 读 /ˈɔː-dɪt-klɔːz/；threshold 读 /ˈθreʃ-həʊld/。',
+      },
+      {
+        system: {
+          en: 'Confidentiality and payment schedule then. My client wants silence; yours wants to announce.',
+          zh: '那就谈保密与付款节奏。我的当事人要沉默；你们的要宣传。',
+        },
+        choices: [
+          {
+            en: 'Joint statement with agreed wording, then silence — your client keeps the market calm, mine keeps the investor story. Payment at 30-60-90 days against dismissal milestones.',
+            zh: '联合声明用约定措辞，此后静默——你们的客户保市场安稳，我们的客户保投资人叙事。付款按 30-60-90 天挂钩撤诉节点。',
+            quality: 'best',
+            feedback: '冲突诉求用同一份声明两头满足，付款节奏绑定诉讼节点，两难拆成双赢。',
+          },
+          {
+            en: 'We can discuss confidentiality terms.',
+            zh: '保密条款可以谈。',
+            quality: 'ok',
+            feedback: '可谈但没有机制设计，这类条款最容易在最后关头翻车。',
+          },
+          {
+            en: 'My client decides publicity alone.',
+            zh: '宣传事宜我方客户自行决定。',
+            quality: 'weak',
+            feedback: '单方 publicity 权会直接终结和解，这是互信条款不是交易筹码。',
+          },
+        ],
+        speechTip: 'dismissal 读 /dɪs-ˈmɪ-səl/；milestone 读 /ˈmaɪl-stəʊn/。',
+      },
+      {
+        system: {
+          en: 'We\'re close. Term sheet today, definitive in three weeks?',
+          zh: '快谈拢了。今天出条款书，三周内签正式协议？',
+        },
+        choices: [
+          {
+            en: 'Term sheet today with the three pillars — amount structure, audit mechanism, publicity protocol — each initialled. Definitive in three weeks, with dismissal filings the day funds clear.',
+            zh: '今天出条款书，三支柱——金额结构、审计机制、公开协议——逐项 initials。三周内签正式文本，款项到账当天提交撤诉文件。',
+            quality: 'best',
+            feedback: '三支柱+签署节奏+付款与撤诉联动，和解协议从意向落成机器。',
+          },
+          {
+            en: 'A term sheet today sounds fine.',
+            zh: '今天出条款书没问题。',
+            quality: 'ok',
+            feedback: '缺支柱清单的条款书，三周正式期会拖成三个月。',
+          },
+          {
+            en: 'Let\'s keep talking next month.',
+            zh: '下个月继续谈。',
+            quality: 'weak',
+            feedback: '节奏让渡给日历而不是里程碑，开庭日一近，筹码全换手。',
+          },
+        ],
+        speechTip: 'initials 在此作动词，读 /ɪ-ˈnɪ-ʃəlz/；definitive 读 /dɪ-ˈfɪ-nə-tɪv/。',
+      },
+    ],
+    completion: {
+      en: 'Risks priced from both sides, structure bridged the gap, audits bounded, publicity shared — the flagship claim settles richer than it might have won.',
+      zh: '双向定价风险、结构桥接分歧、审计划定边界、宣传共享——旗舰权利要求以比胜诉更稳的方式落袋。',
+    },
+  },
+  {
+    id: 'c1-ciso-drill',
+    level: 'C1',
+    category: '职场',
+    minutes: 9,
+    title: 'Nine Hours to Own',
+    titleZh: '网络安全红队复盘会',
+    intro: {
+      en: 'The red team just exfiltrated a synthetic customer dataset in nine hours. The board tech committee wants the debrief today — what failed, what changes, what it costs.',
+      zh: '红队九小时窃取了一份合成客户数据集。董事会技术委员会今天就要复盘——哪里失守、怎么改、花多少钱。',
+    },
+    roles: {
+      system: { name: 'Board Tech Committee Member', nameZh: '董事会技术委员会成员' },
+      user: { name: 'CISO', nameZh: '安全总监' },
+    },
+    tips: [
+      '复盘先给时间线，再给定性',
+      '每个失守点配一个已排期的修复动作',
+      '预算申请用风险敞口折算，不用形容词',
+    ],
+    keyPhrases: [
+      { en: 'Nine hours, three stages, two control failures.', zh: '九小时、三个阶段、两处控制失效。' },
+      { en: 'Every finding has an owner and a date.', zh: '每项发现都有责任人和日期。' },
+      { en: 'The spend buys down exposure, not headline risk.', zh: '这笔预算买的是敞口下降，不是头条风险。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'The headline says you lost in nine hours. Before narratives — walk me through the actual stages.',
+          zh: '新闻标题说你们九小时沦陷。先别讲故事——把实际阶段给我走一遍。',
+        },
+        choices: [
+          {
+            en: 'Three stages: spearphish to a service account at hour one, lateral movement via a stale service mesh token at hour three, and staged exfiltration through a sanctioned backup channel at hour eight. Dwell time matters less than the two control failures between them.',
+            zh: '三个阶段：第一小时对服务账号的鱼叉钓鱼，第三小时用过期的服务网格令牌横向移动，第八小时借合规备份通道分批外带。驻留时长不是重点，中间两处控制失效才是。',
+            quality: 'best',
+            feedback: '时间线+定性分离，把"九小时丢脸"改写成两个具体可修的控制点。',
+          },
+          {
+            en: 'They phished an account and moved quickly through systems.',
+            zh: '他们钓了一个账号，然后快速横向渗透。',
+            quality: 'ok',
+            feedback: '叙事有了但没有阶段切分，委员会无法定位该花钱的位置。',
+          },
+          {
+            en: 'It was a sophisticated attack, hard to stop.',
+            zh: '这是高级攻击，很难防。',
+            quality: 'weak',
+            feedback: '"高级持续威胁"是失守者最常用的遮羞布，委员会听一次扣一次分。',
+          },
+        ],
+        speechTip: 'spearphish 读 /ˈspɪə-fɪʃ/；exfiltration 读 /ˌek-sfɪ-ˈltreɪ-ʃən/。',
+      },
+      {
+        system: {
+          en: 'Two control failures — name them and their owners.',
+          zh: '两处控制失效——说出是哪两处，责任方是谁。',
+        },
+        choices: [
+          {
+            en: 'One: stale mesh tokens, owner platform engineering, fix is 24-hour token rotation already scheduled for the 14th. Two: backup channels lacked egress anomaly rules, owner infra security, rule deployment the 21st.',
+            zh: '其一：过期网格令牌，责任方平台工程，24 小时轮换已排定 14 日上线；其二：备份通道缺出站异常规则，责任方基础设施安全，21 日部署。',
+            quality: 'best',
+            feedback: '每个失守点带责任人+具体日期，复盘从追责变成可跟踪的整改清单。',
+          },
+          {
+            en: 'Both are security team problems, we own them.',
+            zh: '都是安全团队的问题，我们负责。',
+            quality: 'ok',
+            feedback: '把整改全揽在安全团队身上，修复反而会慢——令牌轮换得平台工程动手。',
+          },
+          {
+            en: 'Security is an evolving challenge, we do our best.',
+            zh: '安全是不断演进的挑战，我们尽力而为。',
+            quality: 'weak',
+            feedback: '"尽力而为"在董事会语境等于没有控制体系，评级直接下调。',
+          },
+        ],
+        speechTip: 'egress 读 /ˈiː-ɡres/；rotation 读 /rəʊ-ˈteɪ-ʃən/。',
+      },
+      {
+        system: {
+          en: 'The exfiltration used a sanctioned backup channel — that\'s embarrassing. Why wasn\'t it monitored?',
+          zh: '外带数据用的是合规备份通道——这很尴尬。为什么没被监控？',
+        },
+        choices: [
+          {
+            en: 'Because it was "sanctioned": we trusted the allowlist too much and logged volume, not content patterns. The fix is behavioral baselining on that channel — deployed the 21st — plus quarterly allowlist re-attestation.',
+            zh: '因为它"合规"：我们过度信任白名单，只记了流量没看行为模式。修复是该通道的行为基线——21 日上线——外加每季度白名单重认证。',
+            quality: 'best',
+            feedback: '直说机制盲区+行为基线修复，把尴尬转成一次具体的检测投资。',
+          },
+          {
+            en: 'We will improve monitoring on that channel.',
+            zh: '我们会加强该通道的监控。',
+            quality: 'ok',
+            feedback: '"加强"没有技术路径，委员会既无法评估也无法拨款。',
+          },
+          {
+            en: 'The channel is required by the backup vendor.',
+            zh: '那是备份厂商要求的通道。',
+            quality: 'weak',
+            feedback: '供应商要求不豁免监控责任，这句话在董事会里只会引出更多问题。',
+          },
+        ],
+        speechTip: 'allowlist 读 /ˈaʊ-laɪ-lɪst/；baselining 读 /ˈbeɪs-laɪ-nɪŋ/。',
+      },
+      {
+        system: {
+          en: 'What did the red team get, and what would it have cost if it were real?',
+          zh: '红队拿到了什么？如果数据是真的，损失会是多少？',
+        },
+        choices: [
+          {
+            en: 'A synthetic dataset of 50k records — no real customers touched, by design. If real, our actuarial exposure at that class of data is roughly 2.4 million including notification, credit monitoring and regulatory penalties.',
+            zh: '一份 5 万条记录的合成数据——设计上就不涉及真实客户。若为真实数据，该级别数据的精算敞口约 240 万，含通知、信用监控与监管罚款。',
+            quality: 'best',
+            feedback: '先声明无真实伤害，再用精算数字给风险定价，预算申请的地基就有了。',
+          },
+          {
+            en: 'Only synthetic data, so no real harm.',
+            zh: '只是合成数据，没有真实损失。',
+            quality: 'ok',
+            feedback: '只答前半句，委员会没法把这次演练换算成预算。',
+          },
+          {
+            en: 'The data was fake, so this is theoretical.',
+            zh: '数据是假的，所以这是理论问题。',
+            quality: 'weak',
+            feedback: '"理论"一词会把整场演练的价值说没了，攻击者不会管数据真假。',
+          },
+        ],
+        speechTip: 'synthetic 读 /sɪn-ˈθe-tɪk/；actuarial 读 /ˌæk-tʃu-ˈeə-ri-əl/。',
+      },
+      {
+        system: {
+          en: 'You\'ll ask for budget after this. What\'s the ask, in plain terms?',
+          zh: '接下来你就要申请预算了。直白说，你要多少？',
+        },
+        choices: [
+          {
+            en: '380 thousand: 120 for the token rotation project, 160 for egress behavioral analytics, 100 for the quarterly red-team cadence. That buys the exposure down from 2.4 to under 400 thousand annualized.',
+            zh: '38 万：12 万令牌轮换、16 万出站行为分析、10 万季度红队常态化。把年化敞口从 240 万压到 40 万以内。',
+            quality: 'best',
+            feedback: '三项预算各自对标一个失守点，并以敞口折算回报，委员会只需算一笔账。',
+          },
+          {
+            en: 'We need more budget for security tooling.',
+            zh: '我们需要更多安全工具预算。',
+            quality: 'ok',
+            feedback: '没有拆项和敞口折算的预算申请，委员会只会给出"研究研究"。',
+          },
+          {
+            en: 'Security spending is hard to quantify.',
+            zh: '安全支出难以量化。',
+            quality: 'weak',
+            feedback: '拒绝量化等于把定价权交给对方，下一次事件后的预算会以羞辱的方式到来。',
+          },
+        ],
+        speechTip: 'cadence 读 /ˈkeɪ-dəns/；annualized 读 /ˈæn-ju-ə-laɪzd/。',
+      },
+      {
+        system: {
+          en: 'Last question — when do we invite the red team back?',
+          zh: '最后一个问题——什么时候请红队再来？',
+        },
+        choices: [
+          {
+            en: 'Ninety days, scoped to the two fixes: token rotation under attack and backup channel detection. A re-test that proves the controls work is worth more to this committee than any report.',
+            zh: '九十天后复测，范围锁定两个修复点：轮换机制的抗攻击表现与备份通道检测。一次证明控制有效的复测，比任何报告都有说服力。',
+            quality: 'best',
+            feedback: '复测范围与修复点绑定，把演练从"考试"变成"验收"。',
+          },
+          {
+            en: 'We can schedule a follow-up test.',
+            zh: '我们可以安排一次复测。',
+            quality: 'ok',
+            feedback: '复测没错，但不锁定范围和时间，等于给整改留了逃跑通道。',
+          },
+          {
+            en: 'Once the fixes are done, maybe next year.',
+            zh: '修复完成后，也许明年吧。',
+            quality: 'weak',
+            feedback: '"明年"在安全治理里等于无限期，委员会对 CISO 的信任就是这么耗尽的。',
+          },
+        ],
+        speechTip: 'scoped 读 /skəʊpt/；re-test 读 /ˈriː-test/。',
+      },
+    ],
+    completion: {
+      en: 'Stages named, owners dated, exposure priced at 2.4, budget mapped to 380, re-test booked — the nine hours become a governance story.',
+      zh: '阶段点名、责任到日、敞口定价 240 万、预算对齐 38 万、复测已约——九小时的沦陷变成一次治理叙事。',
+    },
+  },
 ];
