@@ -129,9 +129,11 @@ export async function handleTtsSpeech(req, res, { store, url }) {
   // applied to every synthesis request (reading and dialogue alike), taking
   // precedence over the site-wide voice the client derived. Must happen before
   // the cache key is built so each user voice caches its own audio files.
+  // Voice-picker demo previews (payload.preview) skip the override so the
+  // caller hears exactly the voice they are auditioning.
   const preferredVoice =
     caller.kind === 'user' ? String(caller.user?.preferredVoice || '').trim() : '';
-  if (preferredVoice && preferredVoice !== payload.voice) {
+  if (!payload.preview && preferredVoice && preferredVoice !== payload.voice) {
     payload.voice = preferredVoice;
   }
 
@@ -402,6 +404,11 @@ function parseSpeechPayload(rawBody, searchParams) {
       ? rawModel.trim().slice(0, 64)
       : 'tts-1';
 
+  // Voice demo preview: voice-picker "试听" buttons pass preview=true so a
+  // signed-in caller can audition an arbitrary voice even when their saved
+  // personal preference would otherwise override it. Never forwarded upstream.
+  const preview = body.preview === true || searchParams.get('preview') === '1';
+
   return {
     payload: {
       model,
@@ -409,6 +416,7 @@ function parseSpeechPayload(rawBody, searchParams) {
       voice,
       response_format: rawFormat,
       speed,
+      preview,
     },
   };
 }
@@ -534,7 +542,13 @@ async function fetchUpstreamSpeech(payload) {
   const response = await fetch(upstreamUrl, {
     method: 'POST',
     headers,
-    body: JSON.stringify(payload),
+    body: JSON.stringify({
+      model: payload.model,
+      input: payload.input,
+      voice: payload.voice,
+      response_format: payload.response_format,
+      speed: payload.speed,
+    }),
     signal: AbortSignal.timeout(getTimeoutMs()),
   });
 

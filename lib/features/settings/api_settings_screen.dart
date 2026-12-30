@@ -237,6 +237,7 @@ class _SettingsConfigSectionsState extends State<_SettingsConfigSections> {
   bool _edgeTtsEnabled = false;
   String _edgeTtsVoice = 'en-US-AriaNeural';
   bool _testingEdgeTts = false;
+  bool _demoVoicePlaying = false;
   String? _edgeTtsStatus;
 
   @override
@@ -599,6 +600,41 @@ class _SettingsConfigSectionsState extends State<_SettingsConfigSections> {
               child: Text('en-AU-NatashaNeural (澳式女声)',
                   overflow: TextOverflow.ellipsis),
             ),
+            DropdownMenuItem(
+              value: 'zh-CN-XiaoxiaoNeural',
+              child: Text('zh-CN-XiaoxiaoNeural (中文普通话 · 女声温暖推荐)',
+                  overflow: TextOverflow.ellipsis),
+            ),
+            DropdownMenuItem(
+              value: 'zh-CN-XiaoyiNeural',
+              child: Text('zh-CN-XiaoyiNeural (中文普通话 · 女声活泼)',
+                  overflow: TextOverflow.ellipsis),
+            ),
+            DropdownMenuItem(
+              value: 'zh-CN-YunjianNeural',
+              child: Text('zh-CN-YunjianNeural (中文普通话 · 男声激昂)',
+                  overflow: TextOverflow.ellipsis),
+            ),
+            DropdownMenuItem(
+              value: 'zh-CN-YunxiNeural',
+              child: Text('zh-CN-YunxiNeural (中文普通话 · 男声阳光)',
+                  overflow: TextOverflow.ellipsis),
+            ),
+            DropdownMenuItem(
+              value: 'zh-CN-YunyangNeural',
+              child: Text('zh-CN-YunyangNeural (中文普通话 · 男声新闻)',
+                  overflow: TextOverflow.ellipsis),
+            ),
+            DropdownMenuItem(
+              value: 'en-US-AvaMultilingualNeural',
+              child: Text('en-US-AvaMultilingualNeural (多语言女声 · 中英皆可)',
+                  overflow: TextOverflow.ellipsis),
+            ),
+            DropdownMenuItem(
+              value: 'en-US-AndrewMultilingualNeural',
+              child: Text('en-US-AndrewMultilingualNeural (多语言男声 · 中英皆可)',
+                  overflow: TextOverflow.ellipsis),
+            ),
           ],
           onChanged: (v) {
             if (v != null) setState(() => _edgeTtsVoice = v);
@@ -671,6 +707,56 @@ class _SettingsConfigSectionsState extends State<_SettingsConfigSections> {
                     },
               icon: const Icon(Icons.graphic_eq),
               label: Text(_testingEdgeTts ? '测试中...' : '测试 Edge 代理'),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _demoVoicePlaying
+                    ? null
+                    : () async {
+                        setState(() {
+                          _demoVoicePlaying = true;
+                          _edgeTtsStatus = null;
+                        });
+                        // Demo preview: audition the selected voice with a
+                        // locale-matched sentence. enabled:true so the demo
+                        // works right here even before the global switch is
+                        // on; signed-in users authorize via account token.
+                        final cfg = EdgeTtsConfig(
+                          enabled: true,
+                          endpoint: EdgeTtsConfig.normalizeEndpoint(
+                            _edgeTtsEndpointController.text.trim(),
+                          ),
+                          voice: _edgeTtsVoice,
+                          apiKey: _edgeTtsKeyController.text.trim(),
+                        );
+                        await appState.updateEdgeTtsConfig(cfg);
+                        final audio = SpeechAudioService();
+                        final sample = _edgeTtsVoice.startsWith('zh-')
+                            ? '你好，我是中文朗读音色，负责朗读释义、翻译与中文提示。'
+                            : 'Hello! I am your LinguaPulse reading voice for lessons and dialogues.';
+                        String message;
+                        try {
+                          await audio.speakText(
+                            text: sample,
+                            edgeTtsConfig: cfg,
+                            authToken: appState.cloudSyncConfig.token,
+                          );
+                          message = '试听完成：$_edgeTtsVoice';
+                        } catch (e) {
+                          message = '试听播放失败: $e';
+                        } finally {
+                          await audio.dispose();
+                        }
+                        if (!mounted) return;
+                        setState(() {
+                          _demoVoicePlaying = false;
+                          _edgeTtsStatus = message;
+                        });
+                      },
+                icon: const Icon(Icons.play_arrow),
+                label: Text(_demoVoicePlaying ? '播放中...' : '试听音色'),
+              ),
             ),
           ],
         ),

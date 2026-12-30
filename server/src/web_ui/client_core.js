@@ -689,6 +689,108 @@ function findBrowserVoiceByName(voiceName) {
     String(v.name || '').toLowerCase().includes(short)) || null;
 }
 
+/* ---------- Voice demo preview (admin site voices + personal profile) ---------- */
+let voiceDemoAudio = null;
+
+/** Picks a demo sentence matching the voice's language. */
+function voiceDemoSampleText(voiceName) {
+  return /^zh-/i.test(String(voiceName || ''))
+    ? '你好，我是中文朗读音色，负责朗读释义、翻译与中文提示。'
+    : 'Hello! I am your LinguaPulse reading voice for lessons and dialogues.';
+}
+
+function stopVoiceDemo() {
+  if (voiceDemoAudio) {
+    try { voiceDemoAudio.pause(); } catch (err) {
+      console.warn('voice demo stop failed:', err && err.message ? err.message : err);
+    }
+    voiceDemoAudio = null;
+  }
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+}
+
+/**
+ * Plays a short sample with the given Edge TTS voice. Prefers the server
+ * Edge-TTS proxy (real neural voice; preview=true skips the personal voice
+ * override) and falls back to the browser Web Speech voices when the proxy
+ * is unavailable, so the demo works even offline or signed out.
+ */
+async function speakVoiceSample(voiceName) {
+  const voice = String(voiceName || '').trim();
+  if (!voice) {
+    toast('请先选择要试听的音色', 'warn');
+    return;
+  }
+  if (!/^[A-Za-z0-9._-]{1,80}$/.test(voice)) {
+    toast('音色名称格式无效', 'warn');
+    return;
+  }
+  stopVoiceDemo();
+  const text = voiceDemoSampleText(voice);
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (state.token) headers.Authorization = 'Bearer ' + state.token;
+    const res = await fetch('/v1/audio/speech', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model: 'tts-1',
+        input: text,
+        voice,
+        response_format: 'mp3',
+        preview: true,
+      }),
+    });
+    if (res.ok) {
+      const blob = await res.blob();
+      const audio = new Audio(URL.createObjectURL(blob));
+      voiceDemoAudio = audio;
+      await audio.play();
+      return;
+    }
+    console.warn('voice demo proxy unavailable, using browser speech:', res.status);
+  } catch (err) {
+    console.warn('voice demo proxy failed, using browser speech:', err && err.message ? err.message : err);
+  }
+  if (!('speechSynthesis' in window)) {
+    toast('当前环境无法播放试听音频', 'warn');
+    return;
+  }
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = /^zh-/i.test(voice) ? 'zh-CN' : 'en-US';
+  const local = /^en/i.test(utter.lang)
+    ? findBrowserVoiceByName(voice)
+    : (window.speechSynthesis.getVoices() || []).find((v) => /^zh/i.test(v.lang || '')) || null;
+  if (local) utter.voice = local;
+  window.speechSynthesis.speak(utter);
+}
+
+/** Demo handler for the admin site voice fields (three selects). */
+function speakAdminVoiceDemo(fieldId) {
+  const select = $id(fieldId + 'Select');
+  const input = $id(fieldId);
+  let voice = select ? String(select.value || '').trim() : '';
+  if (voice === ADMIN_VOICE_CUSTOM_VALUE) {
+    voice = input ? String(input.value || '').trim() : '';
+  }
+  speakVoiceSample(voice);
+}
+
+/** Demo handler for the personal profile voice picker. */
+function speakProfileVoiceDemo() {
+  const select = $id('profilePreferredVoice');
+  const custom = $id('profilePreferredVoiceCustom');
+  let voice = select ? String(select.value || '').trim() : '';
+  if (voice === '__custom__') {
+    voice = custom ? String(custom.value || '').trim() : '';
+  }
+  if (!voice) {
+    // "Follow site default": audition the site default voice instead.
+    voice = String(siteVoiceSettings.defaultVoice || '').trim();
+  }
+  speakVoiceSample(voice);
+}
+
 /**
  * Resolves whether a tab is reachable for the current visitor. The admin
  * workspace falls back to the overview for non-administrators.

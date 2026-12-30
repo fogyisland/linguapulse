@@ -62,6 +62,7 @@ node_modules/
 # Runtime state and local databases
 server/data/db.json
 server/data/init-state.json
+server/data/
 server/releases/
 
 # Regenerable ASR model binaries (fetch with

@@ -6061,3 +6061,122 @@ test('user wordbook: auth gate, server-side merge, idempotent PUT and view shape
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+
+test('Edge-TTS voice preview: preview=true bypasses the personal voice override', async () => {
+  const { dir, store } = createTempStore();
+  const upstreamRequests = [];
+  const upstream = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      let body = {};
+      try {
+        body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      } catch {
+        body = {};
+      }
+      upstreamRequests.push(body);
+      res.writeHead(200, { 'Content-Type': 'audio/mpeg' });
+      res.end(Buffer.from([0x49, 0x44, 0x33, 0x03, 0x00]));
+    });
+  });
+  await new Promise((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+
+  const envKeys = [
+    'EDGE_TTS_MODE',
+    'EDGE_TTS_UPSTREAM_URL',
+    'EDGE_TTS_UPSTREAM_API_KEY',
+    'EDGE_TTS_PROXY_API_KEY',
+    'EDGE_TTS_CACHE_DIR',
+    'EDGE_TTS_CACHE_MAX_MB',
+    'EDGE_TTS_RATE_LIMIT_PER_MIN',
+    'EDGE_TTS_TIMEOUT_MS',
+  ];
+  const previousEnv = {};
+  for (const key of envKeys) previousEnv[key] = process.env[key];
+  process.env.EDGE_TTS_MODE = 'upstream';
+  process.env.EDGE_TTS_UPSTREAM_URL = `http://127.0.0.1:${upstream.address().port}/v1/audio/speech`;
+  process.env.EDGE_TTS_UPSTREAM_API_KEY = 'upstream-secret';
+  process.env.EDGE_TTS_PROXY_API_KEY = '';
+  process.env.EDGE_TTS_CACHE_DIR = path.join(dir, 'tts-cache-preview');
+  process.env.EDGE_TTS_CACHE_MAX_MB = '10';
+  process.env.EDGE_TTS_RATE_LIMIT_PER_MIN = '1000';
+  process.env.EDGE_TTS_TIMEOUT_MS = '10000';
+
+  const server = await startServer({ store, port: 0, host: '127.0.0.1' });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    const reg = await (
+      await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'voicepreview', password: 'pass1234' }),
+      })
+    ).json();
+    const authHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${reg.token}`,
+    };
+
+    // The saved personal preference would hijack every synthesis request.
+    const profile = await fetch(`${baseUrl}/api/users/me/profile`, {
+      method: 'PUT',
+      headers: authHeaders,
+      body: JSON.stringify({
+        displayName: 'Voice Preview',
+        email: '',
+        preferredVoice: 'zh-CN-XiaoxiaoNeural',
+      }),
+    });
+    assert.equal(profile.status, 200);
+
+    const speak = (body) =>
+      fetch(`${baseUrl}/v1/audio/speech`, {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify(body),
+      });
+
+    // Without preview: the personal preference overrides the requested voice.
+    const hijacked = await speak({
+      input: 'Hello',
+      voice: 'en-US-GuyNeural',
+      response_format: 'mp3',
+    });
+    assert.equal(hijacked.status, 200);
+    assert.equal(upstreamRequests.at(-1).voice, 'zh-CN-XiaoxiaoNeural');
+
+    // With preview=true: the auditioned voice reaches upstream untouched.
+    const preview = await speak({
+      input: 'Hello',
+      voice: 'en-US-GuyNeural',
+      response_format: 'mp3',
+      preview: true,
+    });
+    assert.equal(preview.status, 200);
+    assert.equal(upstreamRequests.at(-1).voice, 'en-US-GuyNeural');
+
+    // The preview flag also works via the query string.
+    const qs = await fetch(`${baseUrl}/v1/audio/speech?preview=1`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        input: 'Hello',
+        voice: 'en-GB-RyanNeural',
+        response_format: 'mp3',
+      }),
+    });
+    assert.equal(qs.status, 200);
+    assert.equal(upstreamRequests.at(-1).voice, 'en-GB-RyanNeural');
+  } finally {
+    for (const key of envKeys) {
+      if (previousEnv[key] === undefined) delete process.env[key];
+      else process.env[key] = previousEnv[key];
+    }
+    server.close();
+    upstream.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
