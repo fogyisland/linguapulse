@@ -23,6 +23,11 @@ import {
   summarizeSceneProgress,
 } from './scenes.js';
 import {
+  generateSceneAiReply,
+  SCENE_AI_LEVELS,
+  validateAiReplyRequest,
+} from './scene_ai.js';
+import {
   assessSpeech,
   checkSpeechRateLimit,
   getSpeechCapabilities,
@@ -151,6 +156,15 @@ export function createApp(initialStore, options = {}) {
     new LoginRateLimiter({
       maxFailures: speakingIpMax,
       ipMaxFailures: speakingIpMax,
+      windowMs: 15 * 60 * 1000,
+    });
+  // AI deep-response calls cost upstream tokens: stricter budget than speech.
+  const sceneAiMax = Number(process.env.SCENE_AI_RATE_LIMIT_MAX || 20);
+  const sceneAiLimiter =
+    options.sceneAiLimiter ||
+    new LoginRateLimiter({
+      maxFailures: sceneAiMax,
+      ipMaxFailures: sceneAiMax,
       windowMs: 15 * 60 * 1000,
     });
   const donationSubmitMax = Number(process.env.DONATION_RATE_LIMIT_MAX || 5);
@@ -699,7 +713,14 @@ export function createApp(initialStore, options = {}) {
       // recorded through /api/assess/speaking with sentenceId "scene:<id>:<turn>".
       if (req.method === 'GET' && pathName === '/api/scenes') {
         const scenes = listSceneSummaries();
-        return sendJson(res, 200, { scenes, levels: SCENE_LEVELS, total: scenes.length });
+        let aiCoach = { enabled: false, levels: SCENE_AI_LEVELS };
+        try {
+          const ai = await readAiSettings(store);
+          aiCoach = { enabled: ai.enabled === true, levels: SCENE_AI_LEVELS };
+        } catch (error) {
+          console.error('[scenes] failed to read AI settings for catalog:', error?.message || error);
+        }
+        return sendJson(res, 200, { scenes, levels: SCENE_LEVELS, total: scenes.length, aiCoach });
       }
       if (req.method === 'GET' && pathName === '/api/scenes/progress') {
         const authUser = await authenticate(req, store);
@@ -716,6 +737,63 @@ export function createApp(initialStore, options = {}) {
           return sendJson(res, 404, { error: '场景不存在或尚未上线' });
         }
         return sendJson(res, 200, { scene });
+      }
+
+      // AI deep-response branch (B2/C1 only): the system role improvises an
+      // in-character reply to the learner's chosen line. Login required, both
+      // user- and IP-keyed rate limits, and every failure returns
+      // `fallback: true` so the client silently keeps the scripted dialogue.
+      if (req.method === 'POST' && /^\/api\/scenes\/[a-z0-9-]+\/ai-reply$/.test(pathName)) {
+        const authUser = await authenticate(req, store);
+        if (!authUser) {
+          return sendJson(res, 401, { error: '请先登录后再使用 AI 深度应答' });
+        }
+        const sceneAiLimitEntries = [
+          { key: `scene_ai_user:${authUser.id}`, max: sceneAiLimiter.maxFailures || sceneAiMax },
+          { key: `scene_ai_ip:${getClientIp(req)}`, max: sceneAiLimiter.ipMaxFailures || sceneAiMax },
+        ];
+        const sceneAiLimit = sceneAiLimiter.check(sceneAiLimitEntries);
+        if (!sceneAiLimit.allowed) {
+          res.setHeader('Retry-After', String(sceneAiLimit.retryAfterSeconds));
+          return sendJson(res, 429, {
+            error: `AI 深度应答请求过于频繁，请 ${sceneAiLimit.retryAfterSeconds} 秒后再试`,
+            retryAfterSeconds: sceneAiLimit.retryAfterSeconds,
+            fallback: true,
+          });
+        }
+        sceneAiLimiter.recordFailure(sceneAiLimitEntries);
+        const sceneAiBody = await readJsonBody(req);
+        const sceneAiId = pathName.slice('/api/scenes/'.length, -'/ai-reply'.length);
+        const verdict = validateAiReplyRequest({
+          sceneId: sceneAiId,
+          turnIndex: sceneAiBody?.turnIndex,
+          chosenSlot: sceneAiBody?.chosenSlot,
+        });
+        if (!verdict.ok) {
+          return sendJson(res, verdict.status, { error: verdict.error });
+        }
+        const aiSettings = await readAiSettings(store);
+        if (!aiSettings.enabled) {
+          return sendJson(res, 503, {
+            error: 'AI 深度应答未启用（管理员可在控制台开启 AI 服务）',
+            fallback: true,
+          });
+        }
+        try {
+          const reply = await generateSceneAiReply({
+            ai: aiSettings,
+            scene: verdict.scene,
+            turnIndex: verdict.turnIndex,
+            choice: verdict.choice,
+          });
+          return sendJson(res, 200, { ok: true, reply });
+        } catch (error) {
+          console.error('[scenes] AI deep reply failed:', error?.message || error);
+          return sendJson(res, 502, {
+            error: 'AI 深度应答失败：' + (error?.message || '未知错误'),
+            fallback: true,
+          });
+        }
       }
 
       if (req.method === 'POST' && pathName === '/api/assess/speaking') {
@@ -2884,6 +2962,7 @@ export function startServer({
   loginLimiter = null,
   registerLimiter = null,
   speakingLimiter = null,
+  sceneAiLimiter = null,
   speechFetch = null,
   // Off by default so unit/integration tests never hit the upstream voice
   // endpoint; server.js turns it on for real deployments.
@@ -2895,6 +2974,7 @@ export function startServer({
       loginLimiter,
       registerLimiter,
       speakingLimiter,
+      sceneAiLimiter,
       speechFetch,
     }),
   );

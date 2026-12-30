@@ -24,7 +24,8 @@ const scenesState = {
   filter: { level: '', category: '' },
   progress: {},
   progressLoaded: false,
-  playing: null, // active session: { scene, turn, phase, chosenSlot, displayOrder, report, spokenKey }
+  aiCoach: null, // { enabled, levels } from the catalog; null = unknown
+  playing: null, // active session: { scene, turn, phase, chosenSlot, displayOrder, report, spokenKey, aiReplies, aiBusy }
 };
 
 /* ---------- tiny deterministic PRNG so the best choice is not always first ---------- */
@@ -77,6 +78,7 @@ async function loadScenesSection(force = false) {
     scenesState.levels = Array.isArray(data.levels) && data.levels.length
       ? data.levels
       : SCENE_LEVEL_FILTERS.slice(1);
+    scenesState.aiCoach = data.aiCoach && typeof data.aiCoach === 'object' ? data.aiCoach : null;
     scenesState.loaded = true;
     if (progressResult && progressResult.status === 'fulfilled') {
       scenesState.progress = progressResult.value.progress || {};
@@ -236,6 +238,8 @@ function buildSceneSession(scene) {
     displayOrder: sceneShuffledOrder(scene.id, Math.min(turn, scene.turns.length - 1)),
     report: null,
     spokenKey: '',
+    aiReplies: {}, // turnIndex -> { replyEn, replyZh, coaching, model }
+    aiBusy: false,
   };
 }
 
@@ -258,6 +262,70 @@ function sceneBubble(roleName, en, zh, isSystem, turnIndex) {
     '<div class="scene-line-en">' + esc(en) + '</div>' +
     '<div class="scene-line-zh muted">' + esc(zh) + '</div>' +
   '</div>';
+}
+
+/* ---------- AI deep-response branch (B2/C1, admin-gated) ---------- */
+
+function sceneAiAvailable(scene) {
+  const coach = scenesState.aiCoach;
+  return Boolean(
+    coach && coach.enabled && Array.isArray(coach.levels) && coach.levels.includes(scene.level),
+  );
+}
+
+function renderSceneAiBubble(reply, roleName, turnIndex) {
+  if (!reply) return '';
+  return '<div class="scene-line scene-line-system scene-line-ai">' +
+    '<div class="scene-line-head">' +
+      '<span class="scene-avatar">' + esc(roleName) + '</span>' +
+      '<span class="small muted">' + lpIcon('bolt', 12) + ' AI 即兴回应' +
+        (reply.model ? ' <span class="muted">· ' + esc(reply.model) + '</span>' : '') + '</span>' +
+      '<button type="button" class="btn-ghost btn-sm" data-lp-click="replaySceneAiReply" data-lp-args="' +
+        lpJsonArgs([turnIndex]) + '" title="重听 AI 回应">' + lpIcon('speaker', 13) + '</button>' +
+    '</div>' +
+    '<div class="scene-line-en">' + esc(reply.replyEn) + '</div>' +
+    (reply.replyZh ? '<div class="scene-line-zh muted">' + esc(reply.replyZh) + '</div>' : '') +
+    (reply.coaching
+      ? '<div class="callout tip" style="margin-top:8px;">' + lpIcon('bulb', 14) + ' ' + esc(reply.coaching) + '</div>'
+      : '') +
+  '</div>';
+}
+
+function replaySceneAiReply(turnIndex) {
+  const session = scenesState.playing;
+  if (!session) return;
+  const index = Number.isInteger(Number(turnIndex)) ? Number(turnIndex) : session.turn;
+  const reply = session.aiReplies && session.aiReplies[index];
+  if (reply && reply.replyEn) speakScenePhrase(reply.replyEn);
+}
+
+async function requestSceneAiReply() {
+  const session = scenesState.playing;
+  const turn = currentSceneTurn();
+  if (!session || !turn || session.phase !== 'feedback' || session.chosenSlot == null) return;
+  if (session.aiBusy) return;
+  if (!sceneAiAvailable(session.scene)) {
+    toast('AI 深度应答仅面向 B2/C1 场景，且需管理员在后台启用 AI 服务', 'warn', 4500);
+    return;
+  }
+  session.aiBusy = true;
+  renderScenePlayer();
+  try {
+    const data = await api('/api/scenes/' + encodeURIComponent(session.scene.id) + '/ai-reply', {
+      method: 'POST',
+      body: { turnIndex: session.turn, chosenSlot: session.chosenSlot },
+      timeoutMs: 30000,
+    });
+    const reply = data.reply || {};
+    if (!reply.replyEn) throw new Error('AI 返回内容为空');
+    session.aiReplies[session.turn] = reply;
+    toast('AI 即兴回应已生成', 'ok');
+  } catch (err) {
+    toast('AI 深度应答暂不可用：' + (err?.message || '未知错误') + '，可继续使用剧本回应', 'warn', 5000);
+  } finally {
+    session.aiBusy = false;
+    renderScenePlayer();
+  }
 }
 
 function renderSceneProgressDots(session) {
@@ -288,6 +356,8 @@ function renderSceneChoicePanel(session, turn) {
   if (session.phase === 'feedback') {
     const chosen = turn.choices[session.chosenSlot ?? 0];
     const model = turn.choices[0];
+    const aiReady = sceneAiAvailable(session.scene);
+    const aiReply = session.aiReplies && session.aiReplies[session.turn];
     return '<div class="scene-feedback">' +
       '<div class="row" style="gap:10px; margin-bottom:6px;">' +
         '<span class="pill" style="color:' + SCENE_QUALITY_COLORS[chosen.quality] + '; border-color:' + SCENE_QUALITY_COLORS[chosen.quality] + ';">' +
@@ -296,6 +366,15 @@ function renderSceneChoicePanel(session, turn) {
       '</div>' +
       (chosen.quality !== 'best'
         ? '<div class="callout tip" style="margin-top:8px;"><strong>更地道的说法：</strong>' + esc(model.en) + '</div>'
+        : '') +
+      renderSceneAiBubble(aiReply, session.scene.roles.system.name, session.turn) +
+      (aiReady && chosen.quality !== 'best'
+        ? '<div class="row" style="margin-top:10px;">' +
+            '<button type="button" class="btn-outline btn-sm" data-lp-click="requestSceneAiReply"' +
+              (session.aiBusy ? ' disabled' : '') + '>' +
+              lpIcon('bolt', 14) + (aiReply ? ' 让 AI 再即兴一次' : ' 让 AI 角色即兴回应') +
+              (session.aiBusy ? '…' : '') + '</button>' +
+          '</div>'
         : '') +
       '<div class="row" style="margin-top:12px;">' +
         '<button type="button" class="btn-primary btn-sm" data-lp-click="startSceneShadow">' + lpIcon('mic', 14) + ' 进入跟读评测</button>' +
@@ -353,6 +432,10 @@ function renderScenePlayer() {
     if (score !== undefined) {
       // The learner shadowed the model line for this turn.
       historyHtml.push(sceneBubble(scene.roles.user.name, past.choices[0].en, past.choices[0].zh, false, index));
+    }
+    const pastReply = session.aiReplies && session.aiReplies[index];
+    if (pastReply) {
+      historyHtml.push(renderSceneAiBubble(pastReply, scene.roles.system.name, index));
     }
   }
 
@@ -652,6 +735,8 @@ function restartScene() {
   session.report = null;
   session.displayOrder = sceneShuffledOrder(session.scene.id, 0);
   session.spokenKey = '';
+  session.aiReplies = {};
+  session.aiBusy = false;
   renderScenePlayer();
 }
 

@@ -871,3 +871,14 @@
 - **部署包**：copy-to-up.py 全门禁通过（lint/tsc/npm test 83/83/MySQL 5/5）；`Up/server` 3868 文件 / 546,742,713 字节，`Up/server.rar` SHA-256 `c441fdd6dae9298c0020cfd43ce5a4d8f17ec9523c0ab5907fd310dabaa6aafb`（55 关键文件校验通过）。
 - **坑位记录**：①用 edit 工具追加大段场景时两次发生"newString 截断"（内容被截断/插入 `[...]`），改用 node 脚本（String.raw 模板字面量 + 锚点校验 + writeFileSync）追加后稳定——大段内容一律走脚本；②脚本模板字面量内 `\'` 会被转义成裸撇号导致生成文件语法错误，必须用 String.raw 保留反斜杠；③混合中英文文案要防"恰好misses了"这类夹生词，校验器加了 CJK-adjacent-latin 正则。
 - **下一步**：B2/C1 接入 ai_client 做 AI 深度应答分支；生产机 english.docsop.com 部署累积四批改动（无 schema 变更；部署后重建被覆盖的友链）；第五批 20 场景（80→100）可选。
+
+### 6.38 场景式英语 B2/C1 接入 AI 深度应答分支（2026-12-30）
+
+- **功能设计**：B2/C1 场景中，学员选择非 best 台词后可点击「让 AI 角色即兴回应」，系统角色通过管理后台配置的 OpenAI 兼容端点（ai_client.js）即兴生成角色内回应 + 中文大意 + 中文点评。三重安全边界：①学员输入永远是剧本选项（chosenSlot 索引校验），无自由文本进入模型，无注入面；②模型必须返回严格 JSON（replyEn/replyZh/coaching），解析失败自动降级为剧本对话（`fallback: true`），流程不断；③回复长度截断（EN 600 / ZH 300 / coaching 240 字符）。best 台词不提供 AI 按钮（避免稀释示范句）。
+- **服务端**：新增 `server/src/scene_ai.js`（isSceneAiEligible / validateAiReplyRequest / buildAiReplyMessages / extractAiReplyJson / generateSceneAiReply）；`app.js` 加 `POST /api/scenes/:id/ai-reply`（登录必需 + user/IP 双键限流 `SCENE_AI_RATE_LIMIT_MAX` 默认 20 次/15 分钟 + `fallback: true` 错误约定），目录 `GET /api/scenes` 新增 `aiCoach: { enabled, levels }` 标志（管理后台 AI 设置实时驱动）；`startServer` 支持注入 `sceneAiLimiter`。
+- **客户端**：`client_scenes.js` 加 AI 气泡（虚线边框 `.scene-line-ai` 标记非剧本对话）、feedback 面板 AI 按钮（aiBusy 防重入、30s 超时）、历史气泡回放 AI 回应、restart 重置；styles.css 加 `.scene-line-ai`。catalog 的 aiCoach 关闭时按钮完全不渲染。
+- **测试**：cloud.test.js 新增 4 个（83→**87/87**）——单元（级别门控/请求校验 404·400 矩阵/JSON 提取含 fence 容忍与长度截断/消息回放结构）、generateSceneAiReply 端到端（mock fetch 断言 URL/请求体/响应）、HTTP 集成（401/503·fallback/A2 400/越界 400 且零上游调用/目录 aiCoach/happy path/坏 payload 502·fallback）。
+- **E2E 冒烟**：新脚本 `D:\Temp\opencode\scenes_e2e\smoke_scenes_ai.py` **5/5 全绿零 console error**——admin API 启用 AI（上游故意指向死端点）→ 目录 aiCoach → B2 三个打乱 slot 的按钮跟随质量标签（地道隐藏/可用·欠佳显示）→ 死上游触发警告 toast 且剧本流程完好 → A2 级别门控无按钮。原有 smoke_scenes.py 10/10 回归无碍。
+- **坑位记录**：①集成测试 mock `globalThis.fetch` 会拦截测试自己发往服务器的请求——mock 必须按 URL（/chat/completions）分流，其余透传原始 fetch，否则断言拿到假 200；②UI 的 `.scene-choice` 顺序是按场景 id 打乱的（sceneShuffledOrder），DOM 第一个 ≠ best，断言只能依赖 feedback 的质量 pill 文本；③场景播放器停留时目录级过滤按钮不可见，Playwright 需先点「返回列表」再操作过滤器。
+- **部署包**：copy-to-up.py 全门禁通过（lint/tsc/npm test 87/87/MySQL 5/5）；`Up/server` 3869 文件 / 546,766,045 字节，`Up/server.rar` SHA-256 `17544d0d8a8c4bfa88e61bf9db09e32edbab75a812468a7e02a0a3435daa90da`（55 关键文件校验）。本批含前端改动（client_scenes.js/styles.css），bundle hash 会更新。
+- **下一步**：生产机 english.docsop.com 部署（累积四批场景 + AI 分支；部署后重建被覆盖的友链）；第五批 20 场景（80→100）可选；生产启用需管理员在控制台配置真实 AI 端点。

@@ -23,6 +23,13 @@ import {
   receiveReleaseUpload,
 } from '../src/client_releases.js';
 import { LoginRateLimiter } from '../src/auth_guard.js';
+import {
+  buildAiReplyMessages,
+  extractAiReplyJson,
+  generateSceneAiReply,
+  isSceneAiEligible,
+  validateAiReplyRequest,
+} from '../src/scene_ai.js';
 import { generateSecMsGec } from '../src/edge_tts_drm.js';
 import { buildSsml, formatVoiceName } from '../src/edge_tts.js';
 import { SCHEMA_VERSION } from '../src/schema_migrations.js';
@@ -5727,6 +5734,212 @@ test('admin AI service settings: masked read, save, validation and audit', async
     assert.ok(aiActions.includes('ai.settings_update'));
     assert.ok(aiActions.includes('ai.settings_test'));
   } finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('scene AI helpers: eligibility, request validation and reply extraction', () => {
+  // Eligibility is level-gated: B2/C1 only.
+  assert.equal(isSceneAiEligible({ level: 'B2' }), true);
+  assert.equal(isSceneAiEligible({ level: 'C1' }), true);
+  assert.equal(isSceneAiEligible({ level: 'A2' }), false);
+  assert.equal(isSceneAiEligible({ level: 'B1' }), false);
+  assert.equal(isSceneAiEligible(null), false);
+
+  // Unknown scenes 404; non-eligible levels and out-of-range indexes 400.
+  assert.equal(validateAiReplyRequest({ sceneId: 'no-such-scene', turnIndex: 0, chosenSlot: 0 }).status, 404);
+  assert.equal(validateAiReplyRequest({ sceneId: 'a2-coffee-shop', turnIndex: 0, chosenSlot: 0 }).status, 400);
+  assert.equal(validateAiReplyRequest({ sceneId: 'b2-hiring-interview', turnIndex: 99, chosenSlot: 0 }).status, 400);
+  assert.equal(validateAiReplyRequest({ sceneId: 'b2-hiring-interview', turnIndex: -1, chosenSlot: 0 }).status, 400);
+  assert.equal(validateAiReplyRequest({ sceneId: 'b2-hiring-interview', turnIndex: 0, chosenSlot: 3 }).status, 400);
+  const okVerdict = validateAiReplyRequest({ sceneId: 'b2-hiring-interview', turnIndex: 0, chosenSlot: 1 });
+  assert.equal(okVerdict.ok, true);
+  assert.equal(okVerdict.turnIndex, 0);
+  assert.equal(okVerdict.choice.quality, 'ok');
+  assert.equal(typeof okVerdict.choice.en, 'string');
+
+  // Reply extraction: plain JSON, fenced JSON, missing fields, length caps.
+  const plain = extractAiReplyJson('{"replyEn":"Interesting.","replyZh":"有意思。","coaching":"语调自然。"}');
+  assert.equal(plain.replyEn, 'Interesting.');
+  assert.equal(plain.replyZh, '有意思。');
+  assert.equal(plain.coaching, '语调自然。');
+  const fenced = extractAiReplyJson('```json\n{"replyEn":"Sure.","replyZh":"好的。"}\n```');
+  assert.equal(fenced.replyEn, 'Sure.');
+  assert.equal(fenced.coaching, '');
+  assert.throws(() => extractAiReplyJson('no json here'), /JSON/);
+  assert.throws(() => extractAiReplyJson('{"replyZh":"缺英文"}'), /replyEn/);
+  const capped = extractAiReplyJson(JSON.stringify({ replyEn: 'a'.repeat(900), replyZh: 'b'.repeat(900) }));
+  assert.equal(capped.replyEn.length, 600);
+  assert.equal(capped.replyZh.length, 300);
+});
+
+test('scene AI messages replay scripted history and label the chosen line', () => {
+  const verdict = validateAiReplyRequest({ sceneId: 'b2-hiring-interview', turnIndex: 2, chosenSlot: 2 });
+  assert.equal(verdict.ok, true);
+  const messages = buildAiReplyMessages({ scene: verdict.scene, turnIndex: 2, choice: verdict.choice });
+  assert.equal(messages[0].role, 'system');
+  assert.ok(messages[0].content.includes(verdict.scene.roles.system.name));
+  assert.ok(messages[0].content.includes(verdict.scene.intro.en));
+  // Two scripted past turns replay as assistant/user pairs.
+  assert.equal(messages.length, 1 + 2 * 2 + 1);
+  assert.equal(messages[1].role, 'assistant');
+  assert.equal(messages[1].content, verdict.scene.turns[0].system.en);
+  assert.equal(messages[2].role, 'user');
+  assert.equal(messages[2].content, verdict.scene.turns[0].choices[0].en);
+  // The current turn carries the learner's actual (weaker) choice, not the best line.
+  const last = messages[messages.length - 1];
+  assert.equal(last.role, 'user');
+  assert.ok(last.content.includes(verdict.choice.en));
+  assert.ok(last.content.includes('suboptimal'));
+  assert.ok(last.content.includes(verdict.scene.turns[2].choices[0].en));
+});
+
+test('scene AI generateSceneAiReply calls the configured endpoint and parses the reply', async () => {
+  const originalFetch = globalThis.fetch;
+  let capturedUrl = '';
+  let capturedBody = null;
+  globalThis.fetch = async (url, options) => {
+    capturedUrl = String(url);
+    capturedBody = JSON.parse(options.body);
+    return new Response(
+      JSON.stringify({
+        model: 'mock-model-x',
+        choices: [{ message: { content: '{"replyEn":"Fair enough — walk me through it.","replyZh":"好，讲讲看。","coaching":"语气可以更笃定。"}' } }],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  };
+  try {
+    const verdict = validateAiReplyRequest({ sceneId: 'c1-arbitration-prep', turnIndex: 1, chosenSlot: 1 });
+    assert.equal(verdict.ok, true);
+    const reply = await generateSceneAiReply({
+      ai: { enabled: true, baseUrl: 'https://mock.local/v1', model: 'mock-model', apiKey: 'sk-mock' },
+      scene: verdict.scene,
+      turnIndex: verdict.turnIndex,
+      choice: verdict.choice,
+    });
+    assert.equal(capturedUrl, 'https://mock.local/v1/chat/completions');
+    assert.equal(capturedBody.model, 'mock-model');
+    assert.ok(Array.isArray(capturedBody.messages) && capturedBody.messages.length > 1);
+    assert.equal(reply.replyEn, 'Fair enough — walk me through it.');
+    assert.equal(reply.replyZh, '好，讲讲看。');
+    assert.equal(reply.model, 'mock-model-x');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('scene AI deep-response endpoint: auth, gating, upstream call and fallbacks', async () => {
+  const { dir, store } = createTempStore();
+  const server = await startServer({ store, port: 0, host: '127.0.0.1' });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const originalFetch = globalThis.fetch;
+  try {
+    const reg = await (
+      await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'sceneaiuser', password: 'pass1234' }),
+      })
+    ).json();
+    const authHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${reg.token}` };
+    const call = (payload, headers = authHeaders) =>
+      fetch(`${baseUrl}/api/scenes/b2-hiring-interview/ai-reply`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+      });
+
+    // Anonymous callers are rejected before anything else.
+    const anon = await call({ turnIndex: 0, chosenSlot: 1 }, { 'Content-Type': 'application/json' });
+    assert.equal(anon.status, 401);
+
+    // AI disabled -> 503 with the fallback flag so the client keeps the script.
+    const disabled = await (await call({ turnIndex: 0, chosenSlot: 1 })).json();
+    assert.equal(disabled.fallback, true);
+
+    // Level gate: A2 scenes never reach the AI branch.
+    const a2Call = await fetch(`${baseUrl}/api/scenes/a2-coffee-shop/ai-reply`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ turnIndex: 0, chosenSlot: 1 }),
+    });
+    assert.equal(a2Call.status, 400);
+
+    // Out-of-range indexes are rejected before the upstream call.
+    // The mock only intercepts chat/completions calls and forwards everything
+    // else (the test's own HTTP requests) to the real fetch.
+    let upstreamCalls = 0;
+    const upstreamOk = () =>
+      new Response(
+        JSON.stringify({
+          model: 'mock-model-x',
+          choices: [{ message: { content: '{"replyEn":"Noted.","replyZh":"记下了。","coaching":"保持简洁。"}' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    globalThis.fetch = async (url, options) => {
+      if (String(url).includes('/chat/completions')) {
+        upstreamCalls += 1;
+        return upstreamOk();
+      }
+      return originalFetch(url, options);
+    };
+    const badTurn = await fetch(`${baseUrl}/api/scenes/b2-hiring-interview/ai-reply`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ turnIndex: 99, chosenSlot: 0 }),
+    });
+    assert.equal(badTurn.status, 400);
+    const badSlot = await fetch(`${baseUrl}/api/scenes/b2-hiring-interview/ai-reply`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ turnIndex: 0, chosenSlot: 7 }),
+    });
+    assert.equal(badSlot.status, 400);
+    assert.equal(upstreamCalls, 0);
+
+    // Enable AI via site settings; catalog now advertises aiCoach.
+    store.saveSiteSettings({
+      ai: {
+        enabled: true,
+        provider: 'openai-compatible',
+        baseUrl: 'https://mock.local/v1',
+        model: 'mock-model',
+        apiKey: 'sk-mock-key',
+        updatedAt: new Date().toISOString(),
+      },
+    });
+    const catalog = await (await fetch(`${baseUrl}/api/scenes`)).json();
+    assert.equal(catalog.aiCoach.enabled, true);
+    assert.deepEqual(catalog.aiCoach.levels, ['B2', 'C1']);
+
+    // Happy path: a non-best B2 choice yields the improvised reply.
+    const good = await (await call({ turnIndex: 0, chosenSlot: 1 })).json();
+    assert.equal(good.ok, true);
+    assert.equal(good.reply.replyEn, 'Noted.');
+    assert.equal(good.reply.replyZh, '记下了。');
+    assert.equal(good.reply.coaching, '保持简洁。');
+    assert.equal(good.reply.model, 'mock-model-x');
+    assert.equal(upstreamCalls, 1);
+
+    // A malformed upstream payload surfaces as 502 + fallback, not a crash.
+    globalThis.fetch = async (url, options) => {
+      if (String(url).includes('/chat/completions')) {
+        upstreamCalls += 1;
+        return new Response(
+          JSON.stringify({ model: 'mock-model-x', choices: [{ message: { content: 'garbage, no json' } }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return originalFetch(url, options);
+    };
+    const badUpstream = await (await call({ turnIndex: 0, chosenSlot: 1 })).json();
+    assert.equal(badUpstream.fallback, true);
+    assert.equal(upstreamCalls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });
   }

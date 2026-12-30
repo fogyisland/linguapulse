@@ -4200,6 +4200,12 @@ a.btn-primary, a.btn-outline, a.btn-ghost {
   border: 1px solid var(--accent, #3b82f6);
   border-top-right-radius: 4px;
 }
+/* AI improvised reply — dashed border marks it as non-scripted dialogue. */
+.scene-line-ai {
+  border-style: dashed;
+  border-color: var(--amber, #d97706);
+  background: var(--surface-2, rgba(127, 127, 127, 0.10));
+}
 .scene-line-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .scene-avatar {
   display: inline-flex;
