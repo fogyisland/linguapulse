@@ -940,3 +940,16 @@
 **验证**：npm test **93/93**（87 基线 + wordbook 5 + 端到端 1）；MySQL **6/6**；E2E 新增 `D:\Temp\opencode\scenes_e2e\smoke_wordbook.py` 5 步全过（游客听写收词→防抖上云→掌握 pill + 云端一致→刷新后掌握保留 + boot 同步）；打包门禁通过，Up/server 3871 文件，server.rar 4217 entries / 443,710,541 bytes，SHA-256 `51432d27372d922717ffe9dedb2638adee6482b0b1ef91182cf643be64d38e4c`（上批 b0989080…，bundle hash 因 4 个前端文件改动而变）。
 
 **边界与后续**：Flutter 端 mistake wordbook（reviewState 里的 FSRS 卡）本轮未接入该接口——需 Dart 侧改动 + App 重建，留待后续；两端真正的词表合流（门户 wordbook 条目 vs Flutter `wordbook:<word>` 卡）设计时再议。部署仍无手工迁移动作：新库首次 init 直接建 v10 全新表，旧库由启动迁移或 /api/admin/schema/upgrade 自动补 v10。
+
+
+## 6.41 三端客户端重建：补齐场景训练器 UI + analyze 门禁清零（2026-12-30）
+
+**背景**：核查部署包时发现三端客户端构建全部停留在 12-29 晚（捐赠版本，93c2176），早于 c360b40（12-30 09:55）——**App/APK 里没有场景训练器 Flutter UI**（lib/features/scenes 五件套 + 首页入口卡片）。当天两批提交（第五批场景、生词本同步）均为 server 侧改动，不触发重建，所以只有 c360b40 需要 App 重编译。场景内容本身走 /api/scenes API 下发，无需随包。
+
+**重建流程**（脚本 D:\Temp\opencode\rebuild_clients.ps1，按 MEMORY 既有打包命令）：flutter analyze → flutter test（**105/105**，config_repository_test 的 BadPaddingException 栈是预期失败注入的日志噪音）→ Windows（main_desktop_tablet.dart, 59.3s）→ 平板 APK（main_desktop_tablet.dart / desktopTablet, 152.1s）→ 手机 APK（main_android_mobile.dart / androidMobile）→ robocopy /MIR 同步 Up\windows。手机/平板仍需**两次独立构建**（同一 gradle 产物路径）。
+
+**插曲**：①手机 APK 首次构建撞 gradle 'fileHashes.lock'（平板构建 daemon 未释放，flutter 自带重试也撞锁）——单独重跑即成功（77.4s），锁自然释放；gradlew --stop 因子 shell 无 JAVA_HOME 不可用，不影响。②analyze 门禁拦下 2 处 prefer_initializing_formals info（hybrid_speech_router.dart / theme_controller.dart），改私有初始化形参（`{required this._edgeEngine}` / `{this._preferences}`）清零，调用点签名不变，提交 **3351db5**。上次流水线在手机 APK 步骤 fail 后，Up\windows 的 robocopy 被跳过，恢复脚本补做了同步。③教训复现：MEMORY 追加 .cjs 里模板字符串再遇转义坑（上次悬空反引号，这次内联反引号片段），**以后一律走「write 写纯 txt + 极简 appendFileSync」路线**。
+
+**产物**：手机 APK 145,254,524 字节 SHA256 `31B13FAA9B06558D097C88118B931D6FA38DDC52F7EAED6B4CFA2D1D577BDE6C`；平板 APK 145,254,524 字节 SHA256 `29F06121C587BB7FC7203ECFB9E78551CCFB49D0076E9C7D07D3FDB4C27DFAA9`（两次独立构建，字节数巧合相同、哈希不同，与 12-28/12-29 批次规律一致）；Windows 整目录 robocopy /MIR，lingua_pulse.exe 因 runner C++ 未变走增量构建 mtime 不动，**Dart AOT 产物在 data\app.so**，已核验 build 与 Up 哈希一致。
+
+**附带评估**（用户问 Windows 端换 Rust+egui 是否更省）：结论是不迁——UI 引擎税约 40–100MB 可省，但内存大头是 sherpa-onnx 模型（piper ~64MB / kokoro ~80MB+）换框架动不了；egui 移动端不成熟会打断 lib/ 一套代码出手机/平板/Windows/iOS 的共享；egui 默认 continuous 重绘不切 reactive mode 空闲 CPU 反而高。性价比路线：先 profile 模型占用做懒加载/卸载，真要 Rust 化先看 Tauri 2.x 而非 egui。
