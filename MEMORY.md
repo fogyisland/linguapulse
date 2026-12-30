@@ -1098,3 +1098,63 @@
 - WPF/Rust 产物仍未入 Up（Phase 2 后再打包）。
 - **下一步 Phase 2**：学习主环（home 全卡片族 / library / 词冲刺 / 生词本云同步 /
   场景训练器）→ 发音评估 → 绘本阅读器。
+
+### 6.44 Phase 2a 学习主环：WPF + Rust 双端完成（home 中枢 / 词冲刺 / 生词本云同步）
+
+#### 一、实现范围（提交 4dff3d0 + 68ea6ba，已推送，双端 v0.3.0）
+- **主页中枢**：CEFR 等级卡（GET /api/users/me/level → {user, level:{cefrLevel, calibratedScore,
+  totalAttempts}}）+ 服务端策划的今日练习包（GET /api/daily-practice?count=3 → items:
+  sentenceId/text/translation/ipa/difficulty/category/dictationScore/completed）+ 四入口
+  （听写/词库/词冲刺/生词本）。level 与 daily 双请求并行（Task.WhenAll / and_then 链）。
+- **词冲刺**（Flutter word_sprint_view 对齐）：GET /api/wordlists/all/entries?stage&q&page&pageSize
+  （merged 3911 词，junior/senior/cet4/cet6 四库按 stage 归并去重）→ 卡片式听音辨词
+  （TTS 发音/显示释义/短语/例句/课程语境 GET /api/wordlists/context）→ 三键自评
+  （记住了 100/模糊 60/没记住 0）→ **本地 FSRS-lite**：记住了间隔翻倍（1→30 天封顶）、
+  模糊保底 1 天、没记住归零；WPF 存 %APPDATA%\LinguaPulse\vocab_reviews.json，
+  Rust 存 temp/lingua_pulse_vocab_reviews.json。**决策：自评只进本地**（Flutter 同构，
+  云端不收 vocab 自造 attempt）。
+- **生词本云同步**：GET/PUT /api/users/me/wordbook（**响应双层嵌套 {wordbook:{words,updatedAt}}**，
+  条目含 word/mistakes/lastAt/mastered/masteredAt/dueDate）。服务端合并规则（wordbook.js）：
+  mistakes=max、lastAt 新者胜、mastered 吸收态永不可逆、WORDBOOK_MAX=500。听写提交后
+  wrong/missing 词自动 PUT 进生词本；词冲刺可手动「加入生词本」；标记掌握=乐观更新+PUT+失败回滚。
+- **attempt 上报闭环**：POST /api/sync/upload {attempts:[...]} → {accepted,totalAttempts,level,
+  progress,…}，云服务器从 attempt 日志重导出进度与 CEFR（E2E 实证 A2→B1 随 attempts 增长）。
+  AttemptRecord 字段对齐 Flutter LearningAttemptRecord（clientAttemptId "dic_<millis>"、
+  mode:"dictation"、overallScore=accuracyScore=准确率、completenessScore=100）。
+  **server 强制 mode 归一化：非 'dictation' 一律变 'pronunciation'**（store.js）——不要自造第三种 mode。
+
+#### 二、本轮新坑（下次直坑）
+- **wordbook 响应是双层嵌套**（{wordbook:{words:[…]}}）——第一版按一层建模，E2E 前读
+  wordbook.js wordbookView() 才发现；E2E 冒烟必须断言嵌套形状与三条合并规则。
+- **dotnet test 陷阱**：client-wpf 目录无 .sln，根目录 `dotnet test` 空跑还 EXIT=0（假绿）；
+  必须对 `LinguaPulse.Wpf.Tests` 项目跑；stdout 重定向经常吞掉 vstest 输出，
+  用 `--logger trx` 读结果文件（executed/passed/failed）才是铁证。
+- **WPF XAML StaticResource**：重写 XAML 时丢了 MutedBrush 资源定义会运行时炸
+  （XamlParseException）；Window.Resources 必须随 XAML 一起搬。Bool→Visibility 在
+  DataTemplate 绑定里 WPF 自动转换（row record 直接放 bool 即可）。
+- **WPF partial 类拆分**：六视图代码按 MainWindow.xaml.cs（shell+登录+主页）/
+  .Studio.cs（课程库+听写）/ .Sprint.cs（词冲刺+生词本）三个 partial，单文件 ≤300 行。
+- **Rust 无日期 crate 实现 ISO**：AttemptRecord::dictation 用 Howard Hinnant civil_from_days
+  算法 + format_unix_millis（api.rs pub）产严格 `yyyy-MM-ddTHH:mm:ss.fffZ`（服务端
+  ISO_PATTERN 校验格式，毫秒可省略但 Z 必须）；dueDate = format_unix_millis(now+days)[0..10]。
+- **ureq 2 PUT**：`agent.request("PUT", url)` 方法名是 &str（不是 http::Method）；
+  authed_send(method:&str) 统一 POST/PUT。
+- **Rust 视图拆模块**：main.rs shell（struct+事件+spawn+eframe::App）+ 六个 view 模块
+  （login/home/library/studio/sprint/wordbook_view.rs，各 impl PulseApp）。**crate root
+  的私有字段/私有 fn 对子模块直接可见**，无需 pub(crate)。
+- **egui 借用坑再现**：submit_answer 里 current_lesson() 返回借用后要赋值 check_result 并
+  spawn —— 用 `.cloned()` 取 owned Lesson 再操作；闭包内 mutate 前先 collect 行数据。
+- **clippy collapsible_if 全靠 let-chains**：`if let A && B` 合并嵌套（edition 2024），
+  本轮又修 9 处——写代码时就该直接用 let-chain。
+- **测试产物入库**：trx 被一并提交（Phase 1 就埋了雷）——.gitignore 加 TestResults/ +
+  git rm --cached 清理（68ea6ba）。
+- **cargo run --example 2>$null 会吞编译错误**：直接 build --example 先验证，再跑真链路。
+
+#### 三、收尾与产物
+- copy-to-up.py 门禁通过：Up/server 3874 files，server.rar SHA-256
+  `27d79d03405cf2fa417eaa3c67b2ea5d7650973f2adc5c097d4ea63807b04b28`。
+- E2E：WPF 20/20（D:\Temp\opencode\wpf_smoke）+ Rust 20/20（cargo run --example live_smoke）。
+- docs/client_port_checklist.md：Phase 2a 段落全勾 + 决策记录；2b（home 全卡片族/场景训练器）、
+  发音评估、绘本阅读器待做。
+- **下一步**：Phase 2b——home 全卡片族（成就/热图/周报/每日任务/记忆强度）+ 场景训练器；
+  之后发音评估（录音上传）与绘本阅读器；english.docsop.com 生产部署仍待用户操作。
