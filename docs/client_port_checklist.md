@@ -89,7 +89,24 @@ POST /api/assess/speech      （发音评估）
 
 ### Phase 2 — 学习主环
 
-- [ ] home 全卡片族 / library 课程库 / 词冲刺 / 生词本云同步 / 场景训练器
+#### 2a · home 中枢 + 词冲刺 + 生词本云同步 ✅ 本会话完成
+
+- [x] WPF（v0.3.0，六视图）：主页中枢（CEFR 等级卡 + 服务端策划的今日练习包 + 四入口）、
+      词冲刺（词库筛选/搜索/换一批 40 词、TTS 发音、释义/短语/例句/语境揭示、三键自评 →
+      本地 FSRS-lite 计划存 %APPDATA%\LinguaPulse\vocab_reviews.json）、生词本（浏览/标记掌握/
+      刷新云端）；听写提交 → POST /api/sync/upload 上报 attempt + 错词/漏词自动 PUT 进生词本
+      （代码拆 MainWindow.xaml.cs / .Studio.cs / .Sprint.cs 三个 partial，单文件 ≤300 行）
+- [x] Rust（v0.3.0，五视图 egui）：同 scope——main.rs shell（状态/事件/spawn）+
+      login/home/library/studio/sprint/wordbook 六个视图模块（每文件 ≤300 行）；
+      api.rs 新增 level/daily_practice/word_entries/word_context/wordbook/put_wordbook/
+      sync_upload + AttemptRecord::dictation（纯 std ISO 时间，Howard Hinnant civil 算法）
+- [x] E2E 真机冒烟（voice_e2e seed 8792）：WPF 20/20 + Rust 20/20 ——
+      wordbook 三条合并规则逐条验证（mistakes=max / lastAt=newer wins / mastered 吸收态）、
+      嵌套响应形状（{wordbook:{words}}）、sync→level 闭环重导出（CEFR 随 attempts 增长）
+- [x] 关键决策：词冲刺自评只进本地 FSRS-lite（Flutter 同构，云端只存生词本）；
+      attempt mode 仅 dictation/pronunciation 两种（server 强制归一化，vocab 类不自造模式）
+
+- [ ] 2b：home 全卡片族（成就/热图/周报/每日任务/记忆强度）、场景训练器
 - [ ] 发音评估（/api/assess/speech，录音上传）
 - [ ] 绘本阅读器
 

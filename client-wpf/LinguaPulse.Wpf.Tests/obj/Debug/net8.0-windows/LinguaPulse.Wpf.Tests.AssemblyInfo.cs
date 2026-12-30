@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("LinguaPulse.Wpf.Tests")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+e0e744a38b28fefa88abe3fc28a3b2b8977afb47")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+7495b69d8c14f722ff66ab17013d36e5efb36faf")]
 [assembly: System.Reflection.AssemblyProductAttribute("LinguaPulse.Wpf.Tests")]
 [assembly: System.Reflection.AssemblyTitleAttribute("LinguaPulse.Wpf.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

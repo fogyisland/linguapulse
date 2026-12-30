@@ -1,92 +1,178 @@
-//! LinguaPulse Rust desktop client — Phase 1 dictation loop.
+//! LinguaPulse Rust desktop client — Phase 2 learning loop.
 //!
-//! Login → lesson library → dictation studio: play the lesson sentence
-//! through the server Edge-TTS proxy (synthesized on a background thread),
-//! type what was heard and validate with the LCS-based diff port. Mirrors
-//! the WPF client (client-wpf) and the Flutter dictation screen.
+//! Login → home hub (CEFR level + server-curated daily pack) → lesson
+//! library / dictation studio / word sprint / wordbook. Dictation
+//! submissions upload attempts through /api/sync/upload and push wrong
+//! words into the cloud mistake wordbook; the sprint keeps its FSRS-lite
+//! schedule locally (Flutter parity — the cloud only stores the wordbook).
+//! TTS runs on background threads and reports back over an mpsc channel.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 
 use eframe::egui;
-use lingua_pulse::api::{ApiClient, Lesson, LoginResponse};
+use lingua_pulse::api::{
+    ApiClient, AttemptRecord, DailyPracticeItem, DailyPracticeResponse, Lesson, LevelResponse,
+    LoginResponse, SyncUploadResponse, WordContextResponse, WordSprintEntry, WordSprintPage,
+    WordbookEntry,
+};
 use lingua_pulse::audio::AudioEngine;
-use lingua_pulse::diff::{DiffWordStatus, DictationWordDiff, compare};
+use lingua_pulse::diff::{DictationCheckResult, DiffWordStatus, DictationWordDiff};
 use lingua_pulse::secure::{self, StoredSession};
+
+mod home_view;
+mod library_view;
+mod login_view;
+mod sprint_view;
+mod studio_view;
+mod wordbook_view;
 
 /// Edge voice used for dictation playback (matches the Flutter/WPF clients).
 const DICTATION_VOICE: &str = "en-US-AriaNeural";
 /// Playback speed factor (1.0 = normal).
 const PLAYBACK_SPEED: f64 = 1.0;
-
-const DIFFICULTY_OPTIONS: [&str; 5] = ["全部", "A2", "B1", "B2", "C1"];
+/// Word-sprint page size (Flutter word_sprint_view parity).
+const SPRINT_PAGE_SIZE: usize = 40;
+/// Hard ceiling of the cloud mistake wordbook (server WORDBOOK_MAX).
+const WORDBOOK_MAX: usize = 500;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum View {
+pub enum View {
     Login,
+    Home,
     Library,
     Studio,
+    Sprint,
+    Wordbook,
+}
+
+/// Which view a wordbook push should report its status to.
+#[derive(Clone, Copy)]
+pub enum WordbookTarget {
+    Studio,
+    Sprint,
 }
 
 /// Results delivered from background threads back to the UI loop.
-enum BackgroundEvent {
-    /// Login succeeded (with a fresh lesson list) or failed.
-    LoginComplete(Result<(LoginResponse, Vec<Lesson>), String>),
-    /// A lesson fetch finished (session restore flow).
+pub enum BackgroundEvent {
+    /// Login succeeded (fresh session) or failed.
+    LoginComplete(Result<LoginResponse, String>),
+    /// A lesson fetch finished (library entry / refresh).
     LessonsFetched {
         banner: String,
         result: Result<Vec<Lesson>, String>,
     },
     /// Connectivity probe finished (login-screen "仅测试连接").
     PingComplete(Result<usize, String>),
-    /// TTS synthesis for one lesson finished.
+    /// TTS synthesis for one cache id (lesson or word) finished.
     AudioFetched {
-        lesson_id: String,
+        cache_id: String,
         result: Result<PathBuf, String>,
     },
+    /// Home hub payload (level + daily pack) finished loading.
+    HomeLoaded {
+        banner: String,
+        result: Result<(LevelResponse, DailyPracticeResponse), String>,
+    },
+    /// One word-sprint page finished loading.
+    SprintPageLoaded {
+        page: usize,
+        result: Result<WordSprintPage, String>,
+    },
+    /// Context bundle for the sprint reveal finished loading.
+    ContextLoaded(Result<WordContextResponse, String>),
+    /// Wordbook fetch finished.
+    WordbookLoaded(Result<Vec<WordbookEntry>, String>),
+    /// Wordbook merge-PUT finished.
+    WordbookPushed {
+        target: WordbookTarget,
+        added: usize,
+        updated: usize,
+        result: Result<Vec<WordbookEntry>, String>,
+    },
+    /// Attempt upload finished.
+    AttemptSynced(Result<SyncUploadResponse, String>),
+    /// Wordbook mastery PUT finished (wordbook view).
+    WordbookMastered(Result<Vec<WordbookEntry>, String>),
 }
 
-struct PulseApp {
-    view: View,
-    events_tx: Sender<BackgroundEvent>,
-    events_rx: Receiver<BackgroundEvent>,
+/// One persisted local review schedule entry (FSRS-lite).
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct VocabReview {
+    pub accuracy: f64,
+    pub interval_days: i64,
+    pub due_date: String,
+}
+
+pub struct PulseApp {
+    pub view: View,
+    pub events_tx: Sender<BackgroundEvent>,
+    pub events_rx: Receiver<BackgroundEvent>,
 
     // Login form state.
-    server_url: String,
-    username: String,
-    password: String,
-    login_status: String,
-    is_busy: bool,
+    pub server_url: String,
+    pub username: String,
+    pub password: String,
+    pub login_status: String,
+    pub is_busy: bool,
 
     // Authenticated client state.
-    api_server: String,
-    api_token: Option<String>,
-    user_display: String,
+    pub api_server: String,
+    pub api_token: Option<String>,
+    pub user_display: String,
 
     // Library state.
-    lessons: Vec<Lesson>,
-    filtered: Vec<Lesson>,
-    difficulty_filter: String,
-    list_selected: Option<usize>,
-    library_status: String,
+    pub lessons: Vec<Lesson>,
+    pub filtered: Vec<Lesson>,
+    pub difficulty_filter: String,
+    pub list_selected: Option<usize>,
+    pub library_status: String,
 
     // Dictation studio state.
-    current_index: Option<usize>,
-    answer: String,
-    check_result: Option<lingua_pulse::diff::DictationCheckResult>,
-    revealed: bool,
-    studio_status: String,
-    play_status: String,
-    is_synthesizing: Option<String>,
+    pub studio_lessons: Vec<Lesson>,
+    pub current_index: Option<usize>,
+    pub answer: String,
+    pub check_result: Option<DictationCheckResult>,
+    pub revealed: bool,
+    pub studio_status: String,
+    pub play_status: String,
+    pub is_synthesizing: Option<String>,
 
     // Audio playback.
-    audio: Option<AudioEngine>,
-    audio_cache: HashMap<String, PathBuf>,
+    pub audio: Option<AudioEngine>,
+    pub audio_cache: HashMap<String, PathBuf>,
+
+    // Home hub state.
+    pub level: Option<LevelResponse>,
+    pub daily: Vec<DailyPracticeItem>,
+    pub daily_selected: Option<usize>,
+    pub home_status: String,
+    pub is_loading_home: bool,
+
+    // Word sprint state.
+    pub sprint_entries: Vec<WordSprintEntry>,
+    pub sprint_index: usize,
+    pub sprint_page: usize,
+    pub sprint_total: usize,
+    pub sprint_stage: String,
+    pub sprint_search: String,
+    pub sprint_meaning_shown: bool,
+    pub sprint_context: Option<WordContextResponse>,
+    pub sprint_status: String,
+    pub is_loading_sprint: bool,
+
+    // Wordbook state.
+    pub wordbook: Vec<WordbookEntry>,
+    pub wordbook_selected: Option<usize>,
+    pub wordbook_status: String,
+
+    // Local FSRS-lite review schedule (word → state).
+    pub vocab_reviews: HashMap<String, VocabReview>,
 }
 
 impl PulseApp {
-    fn new(cc: &eframe::CreationContext<'_>) -> Self {
+    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         install_cjk_fonts(&cc.egui_ctx);
         let (events_tx, events_rx) = mpsc::channel();
         let mut app = Self {
@@ -106,6 +192,7 @@ impl PulseApp {
             difficulty_filter: String::from("全部"),
             list_selected: None,
             library_status: String::new(),
+            studio_lessons: Vec::new(),
             current_index: None,
             answer: String::new(),
             check_result: None,
@@ -115,8 +202,27 @@ impl PulseApp {
             is_synthesizing: None,
             audio: None,
             audio_cache: HashMap::new(),
+            level: None,
+            daily: Vec::new(),
+            daily_selected: None,
+            home_status: String::new(),
+            is_loading_home: false,
+            sprint_entries: Vec::new(),
+            sprint_index: 0,
+            sprint_page: 1,
+            sprint_total: 0,
+            sprint_stage: String::from("all"),
+            sprint_search: String::new(),
+            sprint_meaning_shown: false,
+            sprint_context: None,
+            sprint_status: String::new(),
+            is_loading_sprint: false,
+            wordbook: Vec::new(),
+            wordbook_selected: None,
+            wordbook_status: String::new(),
+            vocab_reviews: load_vocab_reviews(),
         };
-        // Restore the previous session and silently fetch lessons.
+        // Restore the previous session and silently load the home hub.
         if let Some(session) = secure::load_session()
             && let Some(server) = ApiClient::normalize_server_url(&session.server_url)
             && !session.token.is_empty()
@@ -124,8 +230,7 @@ impl PulseApp {
             app.server_url = server.clone();
             app.api_server = server;
             app.api_token = Some(session.token);
-            app.login_status = String::from("已恢复上次登录会话，正在获取课程…");
-            app.spawn_lessons_fetch(String::from("已恢复上次登录会话"));
+            app.spawn_home(String::from("已恢复上次登录会话"));
         }
         app
     }
@@ -142,13 +247,7 @@ impl PulseApp {
             let client = build_client(&server, None);
             let outcome = client
                 .login(&username, &password)
-                .map_err(|error| error.message)
-                .and_then(|login| {
-                    let token = login.token.clone();
-                    let authed = build_client(&server, Some(&token));
-                    let lessons = authed.lessons().map_err(|error| error.message)?;
-                    Ok((login, lessons))
-                });
+                .map_err(|error| error.message);
             let _ = tx.send(BackgroundEvent::LoginComplete(outcome));
         });
     }
@@ -178,11 +277,11 @@ impl PulseApp {
         });
     }
 
-    fn spawn_audio_fetch(&mut self, lesson_id: String, text: String) {
+    fn spawn_audio_fetch(&mut self, cache_id: String, text: String) {
         let server = self.api_server.clone();
         let token = self.api_token.clone();
         let tx = self.events_tx.clone();
-        self.is_synthesizing = Some(lesson_id.clone());
+        self.is_synthesizing = Some(cache_id.clone());
         self.play_status = String::from("正在合成语音…");
         std::thread::spawn(move || {
             let client = build_client(&server, token.as_deref());
@@ -190,12 +289,152 @@ impl PulseApp {
                 .synthesize_speech(&text, DICTATION_VOICE, PLAYBACK_SPEED)
                 .map_err(|error| error.message)
                 .and_then(|bytes| {
-                    let path = audio_cache_path(&lesson_id);
+                    let path = audio_cache_path(&cache_id);
                     std::fs::write(&path, &bytes)
                         .map_err(|error| format!("音频文件写入失败：{error}"))?;
                     Ok(path)
                 });
-            let _ = tx.send(BackgroundEvent::AudioFetched { lesson_id, result });
+            let _ = tx.send(BackgroundEvent::AudioFetched { cache_id, result });
+        });
+    }
+
+    fn spawn_home(&mut self, banner: String) {
+        let server = self.api_server.clone();
+        let token = self.api_token.clone();
+        let tx = self.events_tx.clone();
+        self.is_loading_home = true;
+        self.home_status = format!("{banner}，正在加载主页…");
+        std::thread::spawn(move || {
+            let client = build_client(&server, token.as_deref());
+            let result = client
+                .level()
+                .map_err(|error| error.message)
+                .and_then(|level| {
+                    let daily = client.daily_practice(3).map_err(|error| error.message)?;
+                    Ok((level, daily))
+                });
+            let _ = tx.send(BackgroundEvent::HomeLoaded { banner, result });
+        });
+    }
+
+    fn spawn_sprint_page(&mut self, page: usize) {
+        let server = self.api_server.clone();
+        let token = self.api_token.clone();
+        let stage = self.sprint_stage.clone();
+        let search = self.sprint_search.trim().to_owned();
+        let tx = self.events_tx.clone();
+        self.is_loading_sprint = true;
+        self.sprint_status = String::from("正在加载词库…");
+        std::thread::spawn(move || {
+            let client = build_client(&server, token.as_deref());
+            let mut result = client
+                .word_entries(&stage, &search, page, SPRINT_PAGE_SIZE)
+                .map_err(|error| error.message);
+            if let Ok(body) = &result
+                && body.items.is_empty()
+                && page > 1
+            {
+                // Paged past the end: bounce back to the first batch.
+                result = client
+                    .word_entries(&stage, &search, 1, SPRINT_PAGE_SIZE)
+                    .map_err(|error| error.message);
+            }
+            let _ = tx.send(BackgroundEvent::SprintPageLoaded { page, result });
+        });
+    }
+
+    fn spawn_context(&mut self, word: String) {
+        let server = self.api_server.clone();
+        let token = self.api_token.clone();
+        let tx = self.events_tx.clone();
+        std::thread::spawn(move || {
+            let client = build_client(&server, token.as_deref());
+            let result = client.word_context(&word).map_err(|error| error.message);
+            let _ = tx.send(BackgroundEvent::ContextLoaded(result));
+        });
+    }
+
+    fn spawn_wordbook_load(&mut self) {
+        let server = self.api_server.clone();
+        let token = self.api_token.clone();
+        let tx = self.events_tx.clone();
+        self.wordbook_status = String::from("正在同步云端生词本…");
+        std::thread::spawn(move || {
+            let client = build_client(&server, token.as_deref());
+            let result = client.wordbook().map_err(|error| error.message);
+            let _ = tx.send(BackgroundEvent::WordbookLoaded(result));
+        });
+    }
+
+    /// Merges the words into the local list then PUTs it; the server applies
+    /// mistakes=max / lastAt=newer / mastered absorbing per word.
+    fn spawn_wordbook_push(&mut self, words: Vec<String>, target: WordbookTarget) {
+        let server = self.api_server.clone();
+        let token = self.api_token.clone();
+        let tx = self.events_tx.clone();
+        let now_iso = iso_now();
+        let mut added = 0usize;
+        let mut updated = 0usize;
+        for word in words {
+            let word = word.trim().to_lowercase();
+            if word.is_empty() {
+                continue;
+            }
+            if let Some(existing) = self
+                .wordbook
+                .iter_mut()
+                .find(|entry| entry.word.eq_ignore_ascii_case(&word))
+            {
+                existing.mistakes += 1;
+                existing.last_at = now_iso.clone();
+                updated += 1;
+            } else if self.wordbook.len() < WORDBOOK_MAX {
+                self.wordbook.push(WordbookEntry {
+                    word,
+                    mistakes: 1,
+                    last_at: now_iso.clone(),
+                    mastered: false,
+                    mastered_at: String::new(),
+                    due_date: String::new(),
+                });
+                added += 1;
+            }
+        }
+        if added == 0 && updated == 0 {
+            return;
+        }
+        let snapshot = self.wordbook.clone();
+        std::thread::spawn(move || {
+            let client = build_client(&server, token.as_deref());
+            let result = client
+                .put_wordbook(&snapshot)
+                .map_err(|error| error.message);
+            let _ = tx.send(BackgroundEvent::WordbookPushed {
+                target,
+                added,
+                updated,
+                result,
+            });
+        });
+    }
+
+    fn spawn_attempt_sync(&mut self, lesson: &Lesson, accuracy_percent: f64) {
+        let server = self.api_server.clone();
+        let token = self.api_token.clone();
+        let tx = self.events_tx.clone();
+        let attempt = AttemptRecord::dictation(
+            &lesson.id,
+            &lesson.difficulty,
+            accuracy_percent,
+            self.answer.trim(),
+            &lesson.text,
+        );
+        std::thread::spawn(move || {
+            let client = build_client(&server, token.as_deref());
+            let result = client
+                .sync_upload(std::slice::from_ref(&attempt))
+                .map_err(|error| error.message);
+            let _ = tx.send(BackgroundEvent::AttemptSynced(result));
         });
     }
 
@@ -206,8 +445,7 @@ impl PulseApp {
             BackgroundEvent::LoginComplete(result) => {
                 self.is_busy = false;
                 match result {
-                    Ok((login, lessons)) => {
-                        let count = lessons.len();
+                    Ok(login) => {
                         let display = login
                             .user
                             .as_ref()
@@ -218,7 +456,7 @@ impl PulseApp {
                             })
                             .or_else(|| login.user.as_ref().map(|user| user.username.clone()))
                             .unwrap_or_else(|| self.username.trim().to_owned());
-                        let token = login.token.clone();
+                        let token = login.token;
                         self.api_server = self.server_url.trim().trim_end_matches('/').to_owned();
                         self.api_token = Some(token.clone());
                         if let Err(message) = secure::save_session(&StoredSession {
@@ -230,11 +468,8 @@ impl PulseApp {
                         self.user_display = display;
                         self.username.clear();
                         self.password.clear();
-                        self.apply_lessons(
-                            lessons,
-                            format!("✅ 登录成功，欢迎 {} · 共 {count} 课，选择一课开始听写", self.user_display),
-                        );
                         self.login_status.clear();
+                        self.spawn_home(format!("✅ 登录成功，欢迎 {}", self.user_display));
                     }
                     Err(message) => {
                         self.login_status = format!("❌ {message}");
@@ -244,14 +479,12 @@ impl PulseApp {
             BackgroundEvent::LessonsFetched { banner, result } => match result {
                 Ok(lessons) => {
                     let count = lessons.len();
-                    self.apply_lessons(
-                        lessons,
-                        format!("{banner} · 共 {count} 课，选择一课开始听写"),
-                    );
+                    self.lessons = lessons;
+                    self.refresh_filter();
+                    self.library_status = format!("{banner} · 共 {count} 课，选中一课点击「开始听写」");
                 }
                 Err(message) => {
-                    self.view = View::Login;
-                    self.login_status = format!("❌ {message}");
+                    self.library_status = format!("❌ {message}");
                 }
             },
             BackgroundEvent::PingComplete(result) => {
@@ -261,11 +494,11 @@ impl PulseApp {
                     Err(message) => format!("❌ {message}"),
                 };
             }
-            BackgroundEvent::AudioFetched { lesson_id, result } => {
+            BackgroundEvent::AudioFetched { cache_id, result } => {
                 self.is_synthesizing = None;
                 match result {
                     Ok(path) => {
-                        self.audio_cache.insert(cache_key(&lesson_id), path.clone());
+                        self.audio_cache.insert(cache_key(&cache_id), path.clone());
                         self.play_file(&path);
                     }
                     Err(message) => {
@@ -273,17 +506,129 @@ impl PulseApp {
                     }
                 }
             }
+            BackgroundEvent::HomeLoaded { banner, result } => {
+                self.is_loading_home = false;
+                match result {
+                    Ok((level, daily)) => {
+                        let completed = daily.completed_count;
+                        let total = daily.items.len();
+                        self.level = Some(level);
+                        self.daily = daily.items;
+                        self.daily_selected = None;
+                        self.home_status =
+                            format!("{banner} · 今日练习 {completed}/{total} 已完成");
+                        self.view = View::Home;
+                    }
+                    Err(message) => {
+                        self.home_status = format!("❌ {message}");
+                        self.view = View::Home;
+                    }
+                }
+            }
+            BackgroundEvent::SprintPageLoaded { page, result } => {
+                self.is_loading_sprint = false;
+                self.sprint_page = page;
+                match result {
+                    Ok(body) => {
+                        self.sprint_total = body.total;
+                        self.sprint_entries = body.items;
+                        self.sprint_index = 0;
+                        if self.sprint_entries.is_empty() {
+                            self.sprint_status = String::from("没有匹配的单词，试试其它词库或搜索词");
+                        } else {
+                            self.prepare_sprint_turn();
+                        }
+                    }
+                    Err(message) => {
+                        self.sprint_status = format!("❌ {message}");
+                    }
+                }
+            }
+            BackgroundEvent::ContextLoaded(result) => match result {
+                Ok(context) => {
+                    self.sprint_context = Some(context);
+                }
+                Err(message) => {
+                    // Context is a nice-to-have; keep the card usable.
+                    self.sprint_status = format!("（语境加载失败：{message}）");
+                }
+            },
+            BackgroundEvent::WordbookLoaded(result) => match result {
+                Ok(wordbook) => {
+                    let count = wordbook.len();
+                    let unmastered = wordbook.iter().filter(|entry| !entry.mastered).count();
+                    self.wordbook = wordbook;
+                    self.wordbook_selected = None;
+                    self.wordbook_status =
+                        format!("云端生词本已同步 · 共 {count} 词（未掌握 {unmastered}）");
+                }
+                Err(message) => {
+                    self.wordbook_status = format!("❌ {message}");
+                }
+            },
+            BackgroundEvent::WordbookPushed {
+                target,
+                added,
+                updated,
+                result,
+            } => {
+                let tail = match result {
+                    Ok(wordbook) => {
+                        self.wordbook = wordbook;
+                        format!(
+                            " ☁ 生词本已同步（新增 {added} · 复错 {updated} · 累计 {} 词）",
+                            self.wordbook.len()
+                        )
+                    }
+                    Err(message) => format!(" ☁ 生词本同步失败：{message}"),
+                };
+                match target {
+                    WordbookTarget::Studio => self.studio_status.push_str(&tail),
+                    WordbookTarget::Sprint => self.sprint_status.push_str(&tail),
+                }
+            }
+            BackgroundEvent::AttemptSynced(result) => match result {
+                Ok(upload) => {
+                    self.studio_status
+                        .push_str(&format!(" ☁ 学习记录已同步（云端累计 {} 条）", upload.total_attempts));
+                }
+                Err(message) => {
+                    self.studio_status.push_str(&format!(" ☁ 学习记录同步失败：{message}"));
+                }
+            },
+            BackgroundEvent::WordbookMastered(result) => match result {
+                Ok(wordbook) => {
+                    let unmastered = wordbook.iter().filter(|entry| !entry.mastered).count();
+                    self.wordbook = wordbook;
+                    self.wordbook_status = format!(
+                        "已标记掌握（云端为吸收态，不可撤销）· 共 {} 词（未掌握 {unmastered}）",
+                        self.wordbook.len()
+                    );
+                }
+                Err(message) => {
+                    // Roll the optimistic local flag back so the UI stays truthful.
+                    if let Some(index) = self.wordbook_selected
+                        && let Some(entry) = self.wordbook.get_mut(index)
+                    {
+                        entry.mastered = false;
+                        entry.mastered_at.clear();
+                    }
+                    self.wordbook_status = format!("❌ 标记失败：{message}");
+                }
+            },
         }
     }
 
-    fn apply_lessons(&mut self, lessons: Vec<Lesson>, status: String) {
+    // ==================== Shared actions ====================
+
+    pub fn apply_lessons(&mut self, lessons: Vec<Lesson>, status: String) {
         self.lessons = lessons;
         self.refresh_filter();
         self.library_status = status;
         self.view = View::Library;
     }
 
-    fn refresh_filter(&mut self) {
+    pub fn refresh_filter(&mut self) {
         self.filtered = if self.difficulty_filter == "全部" {
             self.lessons.clone()
         } else {
@@ -296,9 +641,23 @@ impl PulseApp {
         self.list_selected = None;
     }
 
-    // ==================== Actions ====================
+    /// Enters the studio bound to an explicit lesson list and start index.
+    pub fn open_lesson(&mut self, lessons: Vec<Lesson>, index: usize) {
+        if index >= lessons.len() {
+            return;
+        }
+        self.stop_playback();
+        self.studio_lessons = lessons;
+        self.current_index = Some(index);
+        self.answer.clear();
+        self.check_result = None;
+        self.revealed = false;
+        self.studio_status.clear();
+        self.play_status.clear();
+        self.view = View::Studio;
+    }
 
-    fn try_login(&mut self) {
+    pub fn try_login(&mut self) {
         let Some(server) = ApiClient::normalize_server_url(&self.server_url) else {
             self.login_status = String::from("❌ 服务器地址无效：需要 http/https 绝对地址");
             return;
@@ -312,7 +671,7 @@ impl PulseApp {
         self.spawn_login();
     }
 
-    fn try_ping(&mut self) {
+    pub fn try_ping(&mut self) {
         let Some(server) = ApiClient::normalize_server_url(&self.server_url) else {
             self.login_status = String::from("❌ 服务器地址无效：需要 http/https 绝对地址");
             return;
@@ -322,88 +681,35 @@ impl PulseApp {
         self.spawn_ping();
     }
 
-    fn logout(&mut self) {
+    pub fn logout(&mut self) {
         secure::clear_session();
         self.api_token = None;
         self.user_display.clear();
         self.lessons.clear();
-        self.refresh_filter();
+        self.filtered.clear();
+        self.studio_lessons.clear();
         self.current_index = None;
         self.check_result = None;
         self.revealed = false;
         self.answer.clear();
+        self.daily.clear();
+        self.daily_selected = None;
+        self.level = None;
+        self.sprint_entries.clear();
+        self.sprint_total = 0;
+        self.sprint_page = 1;
+        self.wordbook.clear();
+        self.wordbook_selected = None;
         self.view = View::Login;
         self.login_status = String::from("已退出登录");
     }
 
-    fn open_lesson(&mut self, index: usize) {
-        if index >= self.filtered.len() {
-            return;
-        }
-        self.stop_playback();
-        self.current_index = Some(index);
-        self.answer.clear();
-        self.check_result = None;
-        self.revealed = false;
-        self.studio_status.clear();
-        self.play_status.clear();
-        self.view = View::Studio;
+    pub fn current_lesson(&self) -> Option<&Lesson> {
+        let index = self.current_index?;
+        self.studio_lessons.get(index)
     }
 
-    fn submit_answer(&mut self) {
-        let input = self.answer.trim().to_owned();
-        if input.is_empty() {
-            self.studio_status = String::from("请先输入你听到的内容再提交校验");
-            return;
-        }
-        let Some(lesson) = self.current_lesson() else {
-            return;
-        };
-        let text = lesson.text.clone();
-        let result = compare(&text, &input);
-        let perfect = result.wrong_count() == 0
-            && result.missing_count() == 0
-            && result.extra_count() == 0;
-        self.check_result = Some(result);
-        self.revealed = false;
-        self.studio_status = if perfect {
-            String::from("🎉 完全正确！点击「下一课」继续")
-        } else {
-            String::from("对照下方色块：绿=正确，橙=写错，灰=漏写，红=多写")
-        };
-    }
-
-    fn reveal_answer(&mut self) {
-        let Some(lesson) = self.current_lesson() else {
-            return;
-        };
-        let text = lesson.text.clone();
-        let input = self.answer.trim().to_owned();
-        self.revealed = true;
-        if !input.is_empty() {
-            self.check_result = Some(compare(&text, &input));
-        }
-    }
-
-    fn request_play(&mut self) {
-        let Some(lesson) = self.current_lesson() else {
-            return;
-        };
-        let lesson_id = lesson.id.clone();
-        let key = cache_key(&lesson_id);
-        if let Some(path) = self.audio_cache.get(&key).cloned()
-            && path.exists()
-        {
-            self.play_file(&path);
-            return;
-        }
-        if self.is_synthesizing.is_none() {
-            let text = lesson.text.clone();
-            self.spawn_audio_fetch(lesson_id, text);
-        }
-    }
-
-    fn play_file(&mut self, path: &std::path::Path) {
+    pub fn play_file(&mut self, path: &std::path::Path) {
         if self.audio.is_none() {
             match AudioEngine::new() {
                 Ok(engine) => self.audio = Some(engine),
@@ -418,7 +724,7 @@ impl PulseApp {
         };
         match engine.play_file(path) {
             Ok(()) => {
-                self.play_status = String::from("播放中…（可重复点击「播放」重听）");
+                self.play_status = String::from("播放中…（可重复点击重听）");
             }
             Err(message) => {
                 self.play_status = format!("❌ {message}");
@@ -426,292 +732,10 @@ impl PulseApp {
         }
     }
 
-    fn stop_playback(&mut self) {
+    pub fn stop_playback(&mut self) {
         if let Some(engine) = self.audio.as_ref() {
             engine.stop();
             self.play_status = String::from("已停止");
-        }
-    }
-
-    fn current_lesson(&self) -> Option<&Lesson> {
-        let index = self.current_index?;
-        self.filtered.get(index)
-    }
-
-    // ==================== Drawing ====================
-
-    fn draw_login(&mut self, ui: &mut egui::Ui) {
-        ui.heading("登录 LinguaPulse");
-        ui.label(
-            egui::RichText::new("Rust 桌面客户端 v0.2.0 · Phase 1 听写闭环").weak(),
-        );
-        ui.add_space(12.0);
-
-        let mut name_response = None;
-        let mut pass_response = None;
-        egui::Grid::new("login_grid")
-            .num_columns(2)
-            .spacing([12.0, 8.0])
-            .show(ui, |ui| {
-                ui.label("服务器地址");
-                ui.add_sized(
-                    [360.0, 26.0],
-                    egui::TextEdit::singleline(&mut self.server_url),
-                );
-                ui.end_row();
-                ui.label("用户名");
-                name_response = Some(ui.add_sized(
-                    [360.0, 26.0],
-                    egui::TextEdit::singleline(&mut self.username),
-                ));
-                ui.end_row();
-                ui.label("密码");
-                pass_response = Some(ui.add_sized(
-                    [360.0, 26.0],
-                    egui::TextEdit::singleline(&mut self.password).password(true),
-                ));
-                ui.end_row();
-            });
-        ui.add_space(10.0);
-
-        let enter_submit = ui.input(|input| input.key_pressed(egui::Key::Enter))
-            && (name_response.as_ref().is_some_and(|r| r.lost_focus())
-                || pass_response.as_ref().is_some_and(|r| r.lost_focus()));
-        if enter_submit {
-            self.try_login();
-        }
-
-        ui.horizontal(|ui| {
-            if ui
-                .add_enabled(!self.is_busy, egui::Button::new("登录"))
-                .clicked()
-            {
-                self.try_login();
-            }
-            if ui
-                .add_enabled(!self.is_busy, egui::Button::new("仅测试连接"))
-                .clicked()
-            {
-                self.try_ping();
-            }
-            if self.is_busy {
-                ui.spinner();
-            }
-        });
-        if !self.login_status.is_empty() {
-            ui.add_space(8.0);
-            ui.label(&self.login_status);
-        }
-    }
-
-    fn draw_library(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            ui.heading("课程库");
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("退出登录").clicked() {
-                    self.logout();
-                    return;
-                }
-                let label = if self.api_token.is_some() && !self.user_display.is_empty() {
-                    format!("已登录：{} · {} 课", self.user_display, self.lessons.len())
-                } else if self.api_token.is_some() {
-                    format!("已登录 · {} 课", self.lessons.len())
-                } else {
-                    format!("游客 · {} 课", self.lessons.len())
-                };
-                ui.label(egui::RichText::new(label).weak());
-            });
-        });
-        ui.add_space(8.0);
-
-        ui.horizontal(|ui| {
-            let previous = self.difficulty_filter.clone();
-            egui::ComboBox::from_label("难度筛选")
-                .selected_text(self.difficulty_filter.clone())
-                .show_ui(ui, |ui| {
-                    for option in DIFFICULTY_OPTIONS {
-                        ui.selectable_value(
-                            &mut self.difficulty_filter,
-                            option.to_owned(),
-                            option,
-                        );
-                    }
-                });
-            if self.difficulty_filter != previous {
-                self.refresh_filter();
-            }
-            if ui
-                .add_enabled(
-                    self.list_selected.is_some(),
-                    egui::Button::new("开始听写"),
-                )
-                .clicked()
-                && let Some(index) = self.list_selected
-            {
-                self.open_lesson(index);
-            }
-        });
-        ui.add_space(6.0);
-
-        let rows: Vec<String> = self
-            .filtered
-            .iter()
-            .map(|lesson| {
-                format!("【{}】{} — {}", lesson.difficulty, lesson.category, lesson.text)
-            })
-            .collect();
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                if rows.is_empty() {
-                    ui.label("（没有符合条件的课程）");
-                }
-                for (index, row) in rows.iter().enumerate() {
-                    let selected = self.list_selected == Some(index);
-                    if ui.selectable_label(selected, row).clicked() {
-                        self.list_selected = if selected { None } else { Some(index) };
-                    }
-                }
-            });
-
-        if !self.library_status.is_empty() {
-            ui.add_space(8.0);
-            ui.label(egui::RichText::new(&self.library_status).weak());
-        }
-    }
-
-    fn draw_studio(&mut self, ui: &mut egui::Ui) {
-        let Some(lesson) = self.current_lesson() else {
-            ui.label("没有选中的课程，请返回课程库");
-            if ui.button("返回课程库").clicked() {
-                self.stop_playback();
-                self.view = View::Library;
-            }
-            return;
-        };
-        let title = format!(
-            "听写工作室 · {} {}（{}/{}）",
-            lesson.difficulty,
-            lesson.category,
-            self.current_index.unwrap_or(0) + 1,
-            self.filtered.len()
-        );
-        let translation = lesson.translation.clone();
-        let ipa = lesson.ipa.clone();
-        let is_first = self.current_index.unwrap_or(0) == 0;
-        let is_last = self.current_index.unwrap_or(0) + 1 >= self.filtered.len();
-
-        ui.horizontal(|ui| {
-            ui.heading(&title);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("返回课程库").clicked() {
-                    self.stop_playback();
-                    self.view = View::Library;
-                }
-            });
-        });
-        ui.add_space(10.0);
-
-        let synthesizing = self.is_synthesizing.is_some();
-        ui.horizontal(|ui| {
-            if ui
-                .add_enabled(!synthesizing, egui::Button::new("▶ 播放课文"))
-                .clicked()
-            {
-                self.request_play();
-            }
-            let playing = self.audio.as_ref().is_some_and(|engine| engine.is_playing());
-            if ui.add_enabled(playing, egui::Button::new("■ 停止")).clicked() {
-                self.stop_playback();
-            }
-            if synthesizing {
-                ui.spinner();
-            }
-            if !self.play_status.is_empty() {
-                ui.label(egui::RichText::new(&self.play_status).weak());
-            }
-        });
-        ui.add_space(10.0);
-
-        ui.label(
-            egui::RichText::new("输入你听到的句子（听写时课文是隐藏的）：").weak(),
-        );
-        let before = self.answer.clone();
-        let answer_response = ui.add(
-            egui::TextEdit::singleline(&mut self.answer)
-                .desired_width(ui.available_width())
-                .font(egui::TextStyle::Body),
-        );
-        if self.answer != before && self.check_result.is_some() {
-            // Editing the answer invalidates the previous check (Flutter parity).
-            self.check_result = None;
-            self.revealed = false;
-            self.studio_status.clear();
-        }
-        let enter_submits =
-            answer_response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
-
-        ui.add_space(10.0);
-        ui.horizontal(|ui| {
-            let has_input = !self.answer.trim().is_empty();
-            let should_submit = ui
-                .add_enabled(has_input, egui::Button::new("提交听写校验"))
-                .clicked()
-                || (enter_submits && has_input);
-            if should_submit {
-                self.submit_answer();
-            }
-            if ui.button("显示答案").clicked() {
-                self.reveal_answer();
-            }
-            let index = self.current_index.unwrap_or(0);
-            if ui.add_enabled(!is_first, egui::Button::new("上一课")).clicked() {
-                self.open_lesson(index - 1);
-            }
-            if ui
-                .add_enabled(!is_last, egui::Button::new("下一课"))
-                .clicked()
-            {
-                self.open_lesson(index + 1);
-            }
-        });
-
-        if let Some(result) = self.check_result.clone() {
-            ui.add_space(12.0);
-            let prefix = if self.revealed {
-                "（已显示答案）"
-            } else {
-                ""
-            };
-            ui.strong(format!(
-                "{prefix}准确率 {:.1}% · 对 {} / 错 {} / 漏 {} / 多 {}",
-                result.accuracy_percent,
-                result.matched_count(),
-                result.wrong_count(),
-                result.missing_count(),
-                result.extra_count()
-            ));
-            ui.add_space(4.0);
-            ui.horizontal_wrapped(|ui| {
-                for item in &result.items {
-                    let (label, color) = chip_view(item);
-                    ui.label(egui::RichText::new(label).color(color).strong());
-                    ui.add_space(8.0);
-                }
-            });
-        }
-
-        if self.check_result.is_some() || self.revealed {
-            ui.add_space(6.0);
-            ui.label(egui::RichText::new(format!("译文：{translation}")).weak());
-            if !ipa.is_empty() {
-                ui.label(egui::RichText::new(format!("IPA：{ipa}")).weak());
-            }
-        }
-
-        if !self.studio_status.is_empty() {
-            ui.add_space(10.0);
-            ui.label(&self.studio_status);
         }
     }
 }
@@ -726,8 +750,11 @@ impl eframe::App for PulseApp {
             .auto_shrink([false, false])
             .show(ui, |ui| match self.view {
                 View::Login => self.draw_login(ui),
+                View::Home => self.draw_home(ui),
                 View::Library => self.draw_library(ui),
                 View::Studio => self.draw_studio(ui),
+                View::Sprint => self.draw_sprint(ui),
+                View::Wordbook => self.draw_wordbook(ui),
             });
     }
 }
@@ -754,14 +781,64 @@ fn chip_view(item: &DictationWordDiff) -> (String, egui::Color32) {
     }
 }
 
-/// Cache key binding a lesson to the dictation voice.
-fn cache_key(lesson_id: &str) -> String {
-    format!("{lesson_id}|{DICTATION_VOICE}")
+/// Cache key binding a text id to the dictation voice.
+fn cache_key(cache_id: &str) -> String {
+    format!("{cache_id}|{DICTATION_VOICE}")
 }
 
-/// Temp-file path for one lesson's synthesized MP3.
-fn audio_cache_path(lesson_id: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("lingua_pulse_{lesson_id}_{DICTATION_VOICE}.mp3"))
+/// Temp-file path for one synthesized MP3 (id sanitized to safe chars).
+fn audio_cache_path(cache_id: &str) -> PathBuf {
+    let safe: String = cache_id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .collect();
+    std::env::temp_dir().join(format!("lingua_pulse_{safe}_{DICTATION_VOICE}.mp3"))
+}
+
+/// Local FSRS-lite schedule file (next to the temp audio cache).
+fn vocab_reviews_path() -> PathBuf {
+    std::env::temp_dir().join("lingua_pulse_vocab_reviews.json")
+}
+
+fn load_vocab_reviews() -> HashMap<String, VocabReview> {
+    match std::fs::read(vocab_reviews_path()) {
+        Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|error| {
+            eprintln!("复习计划加载失败（按空计划继续）：{error}");
+            HashMap::new()
+        }),
+        Err(_) => HashMap::new(),
+    }
+}
+
+fn save_vocab_reviews(reviews: &HashMap<String, VocabReview>) {
+    match serde_json::to_vec_pretty(reviews) {
+        Ok(bytes) => {
+            if let Err(error) = std::fs::write(vocab_reviews_path(), bytes) {
+                eprintln!("复习计划保存失败：{error}");
+            }
+        }
+        Err(error) => eprintln!("复习计划序列化失败：{error}"),
+    }
+}
+
+/// Current UTC timestamp in the strict server ISO shape (ms precision).
+fn iso_now() -> String {
+    let millis = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as u64)
+        .unwrap_or(0);
+    lingua_pulse::api::format_unix_millis(millis)
+}
+
+/// Calendar date (UTC) `days` from today, as `yyyy-MM-dd` — used by the
+/// local FSRS-lite schedule.
+fn due_date_from_today(days: i64) -> String {
+    let millis = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as i64)
+        .unwrap_or(0);
+    let target = (millis + days * 86_400_000).max(0) as u64;
+    lingua_pulse::api::format_unix_millis(target)[0..10].to_owned()
 }
 
 /// Fresh blocking client bound to a server origin and optional token.

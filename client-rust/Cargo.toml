@@ -1,8 +1,8 @@
 [package]
 name = "lingua-pulse"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
-description = "LinguaPulse Rust desktop client (Phase 1 dictation loop)"
+description = "LinguaPulse Rust desktop client (Phase 1 dictation + Phase 2 learning loop)"
 
 [dependencies]
 eframe = "0.38"

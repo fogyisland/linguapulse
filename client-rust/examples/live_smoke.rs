@@ -6,7 +6,7 @@
 //! Covers: URL normalization → login → lesson list → Edge-TTS MP3 synthesis
 //! → dictation diff sanity. Exit code 0 = all critical steps green.
 
-use lingua_pulse::api::ApiClient;
+use lingua_pulse::api::{self, ApiClient};
 use lingua_pulse::diff;
 
 fn check(failures: &mut usize, name: &str, ok: bool, detail: &str) {
@@ -137,5 +137,202 @@ fn main() -> std::process::ExitCode {
         ),
     );
 
+    // ==================== Phase 2: home hub ====================
+
+    // CEFR level assessment.
+    match authed.level() {
+        Ok(level) => check(
+            &mut failures,
+            "Level assessment shape",
+            !level.level.cefr_level.is_empty(),
+            &format!(
+                "cefr={} attempts={}",
+                level.level.cefr_level, level.level.total_attempts
+            ),
+        ),
+        Err(error) => check(&mut failures, "Level assessment shape", false, &error.message),
+    }
+
+    // Server-curated daily practice pack.
+    match authed.daily_practice(3) {
+        Ok(daily) => check(
+            &mut failures,
+            "Daily practice pack",
+            daily.items.len() == 3
+                && daily
+                    .items
+                    .iter()
+                    .all(|item| !item.sentence_id.is_empty() && !item.text.is_empty()),
+            &format!("completed={}/3 first={}", daily.completed_count, daily.items[0].sentence_id),
+        ),
+        Err(error) => check(&mut failures, "Daily practice pack", false, &error.message),
+    }
+
+    // ==================== Phase 2: word sprint ====================
+
+    // Word list page.
+    let page = match authed.word_entries("all", "", 1, 40) {
+        Ok(page) => {
+            check(
+                &mut failures,
+                "Word list page",
+                !page.items.is_empty() && page.items.len() <= 40 && page.total >= page.items.len(),
+                &format!("total={} got={} first={}", page.total, page.items.len(), page.items[0].word),
+            );
+            page
+        }
+        Err(error) => {
+            check(&mut failures, "Word list page", false, &error.message);
+            return finish(failures);
+        }
+    };
+    check(
+        &mut failures,
+        "Word entry shape",
+        !page.items[0].word.is_empty() && !page.items[0].stage_label().is_empty(),
+        &format!("{} · {}", page.items[0].word, page.items[0].stage_label()),
+    );
+
+    // Context bundle (may be empty but must parse).
+    match authed.word_context(&page.items[0].word) {
+        Ok(context) => check(
+            &mut failures,
+            "Word context parses",
+            !context.sentences.is_empty(),
+            &format!("sentences={}", context.sentences.len()),
+        ),
+        Err(error) => check(&mut failures, "Word context parses", false, &error.message),
+    }
+
+    // ==================== Phase 2: wordbook merge ====================
+
+    let hour_ago = api::format_unix_millis(now_millis() - 3_600_000);
+    let hours_ago = api::format_unix_millis(now_millis() - 7_200_000);
+    let seed = vec![
+        api::WordbookEntry {
+            word: String::from("e2ewordsmoke1"),
+            mistakes: 2,
+            last_at: hour_ago.clone(),
+            mastered: false,
+            mastered_at: String::new(),
+            due_date: String::new(),
+        },
+        api::WordbookEntry {
+            word: String::from("e2ewordsmoke2"),
+            mistakes: 1,
+            last_at: hour_ago.clone(),
+            mastered: false,
+            mastered_at: String::new(),
+            due_date: String::new(),
+        },
+    ];
+    match authed.put_wordbook(&seed) {
+        Ok(merged) => check(
+            &mut failures,
+            "Wordbook PUT seeds",
+            merged.iter().any(|w| w.word == "e2ewordsmoke1")
+                && merged.iter().any(|w| w.word == "e2ewordsmoke2"),
+            &format!("count={}", merged.len()),
+        ),
+        Err(error) => check(&mut failures, "Wordbook PUT seeds", false, &error.message),
+    }
+
+    // Round 2: higher mistakes but OLDER lastAt on w1; mastery on w2.
+    let merge = vec![
+        api::WordbookEntry {
+            word: String::from("e2ewordsmoke1"),
+            mistakes: 5,
+            last_at: hours_ago,
+            mastered: false,
+            mastered_at: String::new(),
+            due_date: String::new(),
+        },
+        api::WordbookEntry {
+            word: String::from("e2ewordsmoke2"),
+            mistakes: 1,
+            last_at: hour_ago.clone(),
+            mastered: true,
+            mastered_at: hour_ago.clone(),
+            due_date: String::new(),
+        },
+    ];
+    match authed.put_wordbook(&merge) {
+        Ok(merged) => {
+            let w1 = merged.iter().find(|w| w.word == "e2ewordsmoke1");
+            let w2 = merged.iter().find(|w| w.word == "e2ewordsmoke2");
+            check(
+                &mut failures,
+                "Wordbook merge mistakes=max",
+                w1.is_some_and(|w| w.mistakes == 5),
+                &format!("mistakes={}", w1.map(|w| w.mistakes).unwrap_or(-1)),
+            );
+            check(
+                &mut failures,
+                "Wordbook merge lastAt=newer",
+                w1.is_some_and(|w| w.last_at == hour_ago),
+                &format!("lastAt={}", w1.map(|w| w.last_at.as_str()).unwrap_or("?")),
+            );
+            check(
+                &mut failures,
+                "Wordbook merge mastered absorbing",
+                w2.is_some_and(|w| w.mastered),
+                "",
+            );
+            check(
+                &mut failures,
+                "Wordbook GET nested shape",
+                authed
+                    .wordbook()
+                    .map(|list| list.iter().any(|w| w.word == "e2ewordsmoke1"))
+                    .unwrap_or(false),
+                "",
+            );
+        }
+        Err(error) => check(&mut failures, "Wordbook merge", false, &error.message),
+    }
+
+    // ==================== Phase 2: attempt sync → level loop ====================
+
+    let attempt = api::AttemptRecord::dictation(
+        &first.id,
+        &first.difficulty,
+        result.accuracy_percent,
+        &typed,
+        &first.text,
+    );
+    match authed.sync_upload(std::slice::from_ref(&attempt)) {
+        Ok(upload) => {
+            check(
+                &mut failures,
+                "Sync upload accepted",
+                upload.accepted == 1 && upload.total_attempts >= 1,
+                &format!("accepted={} total={}", upload.accepted, upload.total_attempts),
+            );
+            match authed.level() {
+                Ok(level) => check(
+                    &mut failures,
+                    "Level re-derives from attempts",
+                    level.level.total_attempts >= 1,
+                    &format!(
+                        "cefr={} attempts={}",
+                        level.level.cefr_level, level.level.total_attempts
+                    ),
+                ),
+                Err(error) => {
+                    check(&mut failures, "Level re-derives from attempts", false, &error.message);
+                }
+            }
+        }
+        Err(error) => check(&mut failures, "Sync upload → level loop", false, &error.message),
+    }
+
     finish(failures)
+}
+
+/// Current Unix timestamp in milliseconds.
+fn now_millis() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as u64)
+        .unwrap_or(0)
 }

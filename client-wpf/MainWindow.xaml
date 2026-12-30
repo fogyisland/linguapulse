@@ -5,6 +5,9 @@
         Height="680" Width="960"
         WindowStartupLocation="CenterScreen"
         Background="#F9FAFB">
+    <Window.Resources>
+        <SolidColorBrush x:Key="MutedBrush" Color="#6B7280" />
+    </Window.Resources>
     <Grid Margin="32">
         <!-- ==================== Login view ==================== -->
         <Grid x:Name="LoginPanel">
@@ -19,7 +22,7 @@
 
             <TextBlock Grid.Row="0" Text="登录 LinguaPulse" FontSize="24" FontWeight="Bold" />
             <TextBlock Grid.Row="1"
-                       Text="WPF 桌面客户端 v0.2.0 · Phase 1 听写闭环"
+                       Text="WPF 桌面客户端 v0.3.0 · Phase 2 学习主环"
                        Margin="0,6,0,24"
                        Foreground="{StaticResource MutedBrush}" />
 
@@ -53,6 +56,74 @@
             </StackPanel>
         </Grid>
 
+        <!-- ==================== Home hub view ==================== -->
+        <Grid x:Name="HomePanel" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <DockPanel Grid.Row="0" Margin="0,0,0,14">
+                <TextBlock DockPanel.Dock="Left" Text="LinguaPulse" FontSize="24" FontWeight="Bold" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                    <TextBlock x:Name="HomeUserText" VerticalAlignment="Center" Margin="0,0,14,0"
+                               Foreground="{StaticResource MutedBrush}" />
+                    <Button Content="退出登录" Padding="12,6" Background="#E5E7EB" Foreground="#111827"
+                            Click="OnLogoutClick" />
+                </StackPanel>
+            </DockPanel>
+
+            <Border Grid.Row="1" Background="#EEF2FF" CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="LevelBadgeText" FontSize="18" FontWeight="Bold" Foreground="#4338CA" />
+                    <TextBlock x:Name="LevelDetailText" VerticalAlignment="Center" Margin="16,0,0,0"
+                               Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <DockPanel Grid.Row="2" Margin="0,0,0,8">
+                <TextBlock DockPanel.Dock="Left" Text="今日练习包" FontSize="16" FontWeight="SemiBold" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                    <TextBlock x:Name="HomeStatusText" VerticalAlignment="Center" Margin="0,0,12,0"
+                               Foreground="{StaticResource MutedBrush}" />
+                    <Button x:Name="HomeRefreshButton" Content="刷新" Padding="12,5"
+                            Background="#E5E7EB" Foreground="#111827" Click="OnHomeRefreshClick" />
+                </StackPanel>
+            </DockPanel>
+
+            <ListBox x:Name="DailyPracticeList" Grid.Row="3" SelectionMode="Single">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal">
+                            <Border Background="#DBEAFE" Padding="6,2" CornerRadius="4">
+                                <TextBlock Text="{Binding Difficulty}" FontWeight="Bold" FontSize="12" />
+                            </Border>
+                            <TextBlock Text="{Binding Text}" Margin="10,0,0,0" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding StateLabel}" Margin="12,0,0,0" Foreground="#6B7280" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,10,0,0">
+                <Button x:Name="HomeDictationButton" Content="开始听写" Padding="18,7" IsEnabled="False"
+                        Click="OnHomeDictationClick" />
+                <Button Content="词库课程" Margin="14,0,0,0" Padding="14,7" Background="#E5E7EB"
+                        Foreground="#111827" Click="OnOpenLibraryClick" />
+                <Button Content="词冲刺" Margin="10,0,0,0" Padding="14,7" Background="#E5E7EB"
+                        Foreground="#111827" Click="OnOpenSprintClick" />
+                <Button Content="生词本" Margin="10,0,0,0" Padding="14,7" Background="#E5E7EB"
+                        Foreground="#111827" Click="OnOpenWordbookClick" />
+            </StackPanel>
+
+            <ProgressBar x:Name="HomeProgressBar" Grid.Row="5" Height="4" Margin="0,8,0,0"
+                         IsIndeterminate="True" Visibility="Collapsed" />
+        </Grid>
+
         <!-- ==================== Library view ==================== -->
         <Grid x:Name="LibraryPanel" Visibility="Collapsed">
             <Grid.RowDefinitions>
@@ -65,11 +136,9 @@
 
             <DockPanel Grid.Row="0" Margin="0,0,0,12">
                 <TextBlock DockPanel.Dock="Left" Text="课程库" FontSize="22" FontWeight="Bold" />
-                <TextBlock x:Name="LibraryUserText"
-                           DockPanel.Dock="Right"
-                           HorizontalAlignment="Right"
-                           VerticalAlignment="Center"
-                           Foreground="{StaticResource MutedBrush}" />
+                <Button DockPanel.Dock="Right" Content="返回主页" HorizontalAlignment="Right"
+                        Padding="12,6" Background="#E5E7EB" Foreground="#111827"
+                        Click="OnBackToHomeClick" />
             </DockPanel>
 
             <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
@@ -87,12 +156,6 @@
                         Padding="18,6"
                         IsEnabled="False"
                         Click="OnStartDictationClick" />
-                <Button Content="退出登录"
-                        Margin="14,0,0,0"
-                        Padding="12,6"
-                        Background="#E5E7EB"
-                        Foreground="#111827"
-                        Click="OnLogoutClick" />
             </StackPanel>
 
             <ListBox x:Name="LessonsList"
@@ -140,12 +203,12 @@
             <DockPanel Grid.Row="0" Margin="0,0,0,16">
                 <TextBlock DockPanel.Dock="Left" x:Name="StudioTitleText" Text="听写工作室" FontSize="22" FontWeight="Bold" />
                 <Button DockPanel.Dock="Right"
-                        Content="返回课程库"
+                        Content="返回主页"
                         HorizontalAlignment="Right"
                         Padding="12,6"
                         Background="#E5E7EB"
                         Foreground="#111827"
-                        Click="OnBackToLibraryClick" />
+                        Click="OnBackToHomeClick" />
             </DockPanel>
 
             <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,14">
@@ -249,6 +312,135 @@
                          Margin="0,8,0,0"
                          IsIndeterminate="True"
                          Visibility="Collapsed" />
+        </Grid>
+
+        <!-- ==================== Word sprint view ==================== -->
+        <Grid x:Name="SprintPanel" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                <TextBlock DockPanel.Dock="Left" Text="听词冲刺" FontSize="22" FontWeight="Bold" />
+                <Button DockPanel.Dock="Right" Content="返回主页" HorizontalAlignment="Right"
+                        Padding="12,6" Background="#E5E7EB" Foreground="#111827"
+                        Click="OnBackToHomeClick" />
+            </DockPanel>
+
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
+                <TextBlock Text="词库" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <ComboBox x:Name="SprintStageFilter" Width="110" SelectionChanged="OnSprintStageChanged">
+                    <ComboBoxItem Content="全部" IsSelected="True" Tag="all" />
+                    <ComboBoxItem Content="初中" Tag="junior" />
+                    <ComboBoxItem Content="高中" Tag="senior" />
+                    <ComboBoxItem Content="四级" Tag="cet4" />
+                    <ComboBoxItem Content="六级" Tag="cet6" />
+                </ComboBox>
+                <TextBox x:Name="SprintSearchBox" Width="160" Padding="6,4" Margin="14,0,0,0"
+                         KeyDown="OnSprintSearchKeyDown" />
+                <Button x:Name="SprintSearchButton" Content="搜索" Margin="8,0,0,0" Padding="12,5"
+                        Background="#E5E7EB" Foreground="#111827" Click="OnSprintSearchClick" />
+                <Button x:Name="SprintNextPageButton" Content="换一批" Margin="8,0,0,0" Padding="12,5"
+                        Background="#E5E7EB" Foreground="#111827" Click="OnSprintNextPageClick" />
+                <Button x:Name="SprintAddWordbookButton" Content="加入生词本" Margin="14,0,0,0" Padding="12,5"
+                        IsEnabled="False" Click="OnSprintAddWordbookClick" />
+                <TextBlock x:Name="SprintProgressText" VerticalAlignment="Center" Margin="14,0,0,0"
+                           Foreground="{StaticResource MutedBrush}" />
+            </StackPanel>
+
+            <Grid Grid.Row="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Orientation="Horizontal">
+                    <TextBlock x:Name="SprintWordText" FontSize="34" FontWeight="Bold" />
+                    <Button x:Name="SprintPlayButton" Content="▶ 发音" Margin="18,0,0,0" Padding="14,6"
+                            VerticalAlignment="Center" Click="OnSprintPlayClick" />
+                    <Button x:Name="SprintRevealButton" Content="显示释义" Margin="10,0,0,0" Padding="14,6"
+                            VerticalAlignment="Center" Background="#E5E7EB" Foreground="#111827"
+                            Click="OnSprintRevealClick" />
+                    <TextBlock x:Name="SprintStageBadge" VerticalAlignment="Center" Margin="14,0,0,0"
+                               Foreground="#4338CA" FontWeight="SemiBold" />
+                </StackPanel>
+                <TextBlock x:Name="SprintPhoneticText" Grid.Row="1" Margin="0,6,0,0"
+                           Foreground="{StaticResource MutedBrush}" />
+
+                <StackPanel x:Name="SprintMeaningPanel" Grid.Row="2" Margin="0,12,0,0" Visibility="Collapsed">
+                    <TextBlock x:Name="SprintMeaningText" FontSize="15" TextWrapping="Wrap" FontWeight="SemiBold" />
+                    <TextBlock x:Name="SprintPhrasesText" Margin="0,10,0,0" TextWrapping="Wrap"
+                               Foreground="{StaticResource MutedBrush}" />
+                    <TextBlock x:Name="SprintExamplesText" Margin="0,8,0,0" TextWrapping="Wrap"
+                               Foreground="{StaticResource MutedBrush}" />
+                    <TextBlock x:Name="SprintContextText" Margin="0,10,0,0" TextWrapping="Wrap"
+                               Foreground="{StaticResource MutedBrush}" />
+                </StackPanel>
+            </Grid>
+
+            <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,12,0,0">
+                <TextBlock Text="自评掌握度：" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <Button x:Name="SprintKnowButton" Content="记住了" Padding="16,7" Click="OnSprintGradeClick" Tag="100" />
+                <Button Content="模糊" Margin="10,0,0,0" Padding="16,7" Background="#E5E7EB"
+                        Foreground="#111827" Click="OnSprintGradeClick" Tag="60" />
+                <Button Content="没记住" Margin="10,0,0,0" Padding="16,7" Background="#E5E7EB"
+                        Foreground="#111827" Click="OnSprintGradeClick" Tag="0" />
+                <Button x:Name="SprintPrevButton" Content="上一词" Margin="24,0,0,0" Padding="14,7"
+                        Background="#E5E7EB" Foreground="#111827" Click="OnSprintPrevClick" />
+                <Button x:Name="SprintNextButton" Content="下一词" Margin="10,0,0,0" Padding="14,7"
+                        Background="#E5E7EB" Foreground="#111827" Click="OnSprintNextClick" />
+            </StackPanel>
+
+            <TextBlock x:Name="SprintStatusText" Grid.Row="4" Margin="0,10,0,0" TextWrapping="Wrap"
+                       Foreground="{StaticResource MutedBrush}" />
+        </Grid>
+
+        <!-- ==================== Wordbook view ==================== -->
+        <Grid x:Name="WordbookPanel" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                <TextBlock DockPanel.Dock="Left" Text="生词本" FontSize="22" FontWeight="Bold" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="WordbookMasterButton" Content="标记已掌握" Margin="10,0,0,0" Padding="12,6"
+                            IsEnabled="False" Click="OnWordbookMasterClick" />
+                    <Button x:Name="WordbookRefreshButton" Content="刷新云端" Padding="12,6"
+                            Background="#E5E7EB" Foreground="#111827" Click="OnWordbookRefreshClick" />
+                    <Button Content="返回主页" Margin="10,0,0,0" Padding="12,6" Background="#E5E7EB"
+                            Foreground="#111827" Click="OnBackToHomeClick" />
+                </StackPanel>
+            </DockPanel>
+
+            <ListBox x:Name="WordbookList" Grid.Row="1" SelectionChanged="OnWordbookSelected">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal">
+                            <Border Background="#FDE68A" Padding="6,2" CornerRadius="4"
+                                    Visibility="{Binding MistakeBadgeVisible}">
+                                <TextBlock Text="{Binding MistakeLabel}" FontSize="12" FontWeight="Bold" />
+                            </Border>
+                            <TextBlock Text="{Binding Word}" Margin="10,0,0,0" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding MasteredLabel}" Margin="12,0,0,0" Foreground="#059669" />
+                            <TextBlock Text="{Binding LastAtLabel}" Margin="12,0,0,0" Foreground="#6B7280" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <TextBlock x:Name="WordbookStatusText" Grid.Row="2" Margin="0,10,0,0" TextWrapping="Wrap"
+                       Foreground="{StaticResource MutedBrush}" />
+            <ProgressBar x:Name="WordbookProgressBar" Grid.Row="3" Height="4" Margin="0,8,0,0"
+                         IsIndeterminate="True" Visibility="Collapsed" />
         </Grid>
     </Grid>
 </Window>

@@ -65,6 +65,65 @@ public sealed class ApiClient : IDisposable
         return body.Lessons;
     }
 
+    /// <summary>Fetches the CEFR level assessment for the signed-in user.</summary>
+    public async Task<LevelAssessment> GetLevelAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await GetAsync("/api/users/me/level", cancellationToken);
+        LevelResponse body = await ReadJsonOrThrowAsync<LevelResponse>(response, "获取等级").ConfigureAwait(false);
+        return body.Level;
+    }
+
+    /// <summary>Fetches the server-curated daily practice pack (3 lessons).</summary>
+    public async Task<DailyPracticeResponse> GetDailyPracticeAsync(int count = 3, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await GetAsync($"/api/daily-practice?count={count}", cancellationToken);
+        return await ReadJsonOrThrowAsync<DailyPracticeResponse>(response, "获取今日练习").ConfigureAwait(false);
+    }
+
+    /// <summary>Fetches one merged word-list page (school/CET vocabularies).</summary>
+    public async Task<WordSprintPage> GetWordEntriesAsync(string stage = "all", string query = "", int page = 1, int pageSize = 80, CancellationToken cancellationToken = default)
+    {
+        string path = $"/api/wordlists/all/entries?stage={Uri.EscapeDataString(stage)}&page={page}&pageSize={pageSize}";
+        if (query.Trim().Length > 0)
+        {
+            path += "&q=" + Uri.EscapeDataString(query.Trim());
+        }
+        using HttpResponseMessage response = await GetAsync(path, cancellationToken);
+        return await ReadJsonOrThrowAsync<WordSprintPage>(response, "获取词库").ConfigureAwait(false);
+    }
+
+    /// <summary>Fetches sentences and related words around one vocabulary word.</summary>
+    public async Task<WordContextResponse> GetWordContextAsync(string word, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await GetAsync($"/api/wordlists/context?word={Uri.EscapeDataString(word)}", cancellationToken);
+        return await ReadJsonOrThrowAsync<WordContextResponse>(response, "获取语境").ConfigureAwait(false);
+    }
+
+    /// <summary>Downloads the user's mistake wordbook (cloud copy).</summary>
+    public async Task<List<WordbookEntry>> GetWordbookAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await GetAsync("/api/users/me/wordbook", cancellationToken);
+        WordbookResponse body = await ReadJsonOrThrowAsync<WordbookResponse>(response, "获取生词本").ConfigureAwait(false);
+        return body.Wordbook.Words;
+    }
+
+    /// <summary>Uploads the local wordbook; the server merges per word.</summary>
+    public async Task<List<WordbookEntry>> PutWordbookAsync(List<WordbookEntry> wordbook, CancellationToken cancellationToken = default)
+    {
+        var payload = new { words = wordbook };
+        using HttpResponseMessage response = await PostJsonAsync("/api/users/me/wordbook", payload, cancellationToken, put: true);
+        WordbookResponse body = await ReadJsonOrThrowAsync<WordbookResponse>(response, "同步生词本").ConfigureAwait(false);
+        return body.Wordbook.Words;
+    }
+
+    /// <summary>Uploads learning attempts; the cloud re-derives progress/level.</summary>
+    public async Task<SyncUploadResponse> SyncUploadAsync(List<AttemptRecord> attempts, CancellationToken cancellationToken = default)
+    {
+        var payload = new SyncUploadRequest { Attempts = attempts };
+        using HttpResponseMessage response = await PostJsonAsync("/api/sync/upload", payload, cancellationToken);
+        return await ReadJsonOrThrowAsync<SyncUploadResponse>(response, "上传学习记录").ConfigureAwait(false);
+    }
+
     /// <summary>
     /// Synthesizes speech through the server Edge-TTS proxy. MP3 is the only
     /// format both the built-in Edge path and typical upstreams produce, and
@@ -93,10 +152,10 @@ public sealed class ApiClient : IDisposable
         return audio;
     }
 
-    private async Task<HttpResponseMessage> PostJsonAsync(string path, object payload, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> PostJsonAsync(string path, object payload, CancellationToken cancellationToken, bool put = false)
     {
         EnsureConfigured();
-        using HttpRequestMessage request = new(HttpMethod.Post, BaseUrl + path);
+        using HttpRequestMessage request = new(put ? HttpMethod.Put : HttpMethod.Post, BaseUrl + path);
         request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
         ApplyAuth(request);
         return await httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);

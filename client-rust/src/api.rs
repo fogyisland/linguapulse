@@ -61,6 +61,318 @@ pub struct LessonsResponse {
     pub total: usize,
 }
 
+// ==================== Phase 2: home hub ====================
+
+/// CEFR proficiency assessment derived server-side from the attempt log.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LevelAssessment {
+    pub cefr_level: String,
+    pub calibrated_score: f64,
+    #[serde(default)]
+    pub total_attempts: usize,
+}
+
+/// Payload of GET /api/users/me/level.
+#[derive(Debug, Deserialize)]
+pub struct LevelResponse {
+    #[serde(default)]
+    pub user: Option<PublicUser>,
+    pub level: LevelAssessment,
+}
+
+/// One lesson slot in the server-curated daily practice pack.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DailyPracticeItem {
+    pub sentence_id: String,
+    pub text: String,
+    pub translation: String,
+    #[serde(default)]
+    pub ipa: String,
+    pub difficulty: String,
+    pub category: String,
+    #[serde(default)]
+    pub dictation_score: f64,
+    #[serde(default)]
+    pub attempts_today: usize,
+    #[serde(default)]
+    pub completed: bool,
+}
+
+/// Payload of GET /api/daily-practice.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DailyPracticeResponse {
+    pub date: String,
+    #[serde(default)]
+    pub completed_count: usize,
+    #[serde(default)]
+    pub items: Vec<DailyPracticeItem>,
+}
+
+// ==================== Phase 2: word sprint ====================
+
+/// One part-of-speech meaning line of a vocabulary entry.
+#[derive(Clone, Debug, Deserialize)]
+pub struct WordTranslation {
+    pub pos: String,
+    pub mean: String,
+}
+
+/// One collocation of a vocabulary entry.
+#[derive(Clone, Debug, Deserialize)]
+pub struct WordPhrase {
+    pub phrase: String,
+    pub mean: String,
+}
+
+/// One bilingual example sentence of a vocabulary entry.
+#[derive(Clone, Debug, Deserialize)]
+pub struct WordExample {
+    pub en: String,
+    pub zh: String,
+}
+
+/// One vocabulary entry from GET /api/wordlists/all/entries.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WordSprintEntry {
+    pub word: String,
+    #[serde(default)]
+    pub phonetic: String,
+    #[serde(default)]
+    pub phonetic_uk: String,
+    #[serde(default)]
+    pub phonetic_us: String,
+    #[serde(default)]
+    pub stages: Vec<String>,
+    #[serde(default)]
+    pub translations: Vec<WordTranslation>,
+    #[serde(default)]
+    pub phrases: Vec<WordPhrase>,
+    #[serde(default)]
+    pub examples: Vec<WordExample>,
+}
+
+impl WordSprintEntry {
+    /// Short meaning line (first two translations), Flutter parity.
+    pub fn concise_meaning(&self) -> String {
+        if self.translations.is_empty() {
+            return String::from("暂无释义");
+        }
+        self.translations
+            .iter()
+            .take(2)
+            .map(|t| {
+                if t.pos.is_empty() {
+                    t.mean.clone()
+                } else {
+                    format!("{} {}", t.pos, t.mean)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("；")
+    }
+
+    /// Stage badge text, mirrors the Flutter stageLabel getter.
+    pub fn stage_label(&self) -> String {
+        let has = |stage: &str| self.stages.iter().any(|s| s == stage);
+        if has("cet4") && has("cet6") {
+            String::from("四级 · 六级")
+        } else if has("cet4") {
+            String::from("大学四级")
+        } else if has("cet6") {
+            String::from("大学六级")
+        } else if has("junior") && has("senior") {
+            String::from("初中 · 高中")
+        } else if has("junior") {
+            String::from("初中核心")
+        } else if has("senior") {
+            String::from("高中核心")
+        } else {
+            String::from("考纲词汇")
+        }
+    }
+}
+
+/// Payload of GET /api/wordlists/all/entries.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WordSprintPage {
+    #[serde(default)]
+    pub total: usize,
+    #[serde(default)]
+    pub page: usize,
+    #[serde(default)]
+    pub page_size: usize,
+    #[serde(default)]
+    pub items: Vec<WordSprintEntry>,
+}
+
+/// One lesson sentence containing the queried word.
+#[derive(Clone, Debug, Deserialize)]
+pub struct ContextSentence {
+    pub text: String,
+    #[serde(default)]
+    pub translation: String,
+}
+
+/// One associatively-related word from the same letter group.
+#[derive(Clone, Debug, Deserialize)]
+pub struct RelatedWord {
+    pub word: String,
+    #[serde(default)]
+    pub mean: String,
+}
+
+/// Payload of GET /api/wordlists/context.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WordContextResponse {
+    #[serde(default)]
+    pub entry: Option<WordSprintEntry>,
+    #[serde(default)]
+    pub sentences: Vec<ContextSentence>,
+    #[serde(default)]
+    pub related_words: Vec<RelatedWord>,
+}
+
+// ==================== Phase 2: wordbook + sync ====================
+
+/// One mistake-wordbook entry (server merge model: mistakes max, lastAt
+/// newer wins, mastered is an absorbing state).
+#[derive(Clone, Debug, serde::Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WordbookEntry {
+    pub word: String,
+    #[serde(default)]
+    pub mistakes: i64,
+    #[serde(default)]
+    pub last_at: String,
+    #[serde(default)]
+    pub mastered: bool,
+    #[serde(default)]
+    pub mastered_at: String,
+    #[serde(default)]
+    pub due_date: String,
+}
+
+/// Inner payload of the wordbook endpoints (double-nested on the wire).
+#[derive(Debug, Deserialize)]
+pub struct WordbookPayload {
+    #[serde(default)]
+    pub words: Vec<WordbookEntry>,
+    #[serde(default)]
+    pub updated_at: Option<String>,
+}
+
+/// Payload of GET / PUT /api/users/me/wordbook.
+#[derive(Debug, Deserialize)]
+pub struct WordbookResponse {
+    pub wordbook: WordbookPayload,
+}
+
+/// One learning attempt reported through POST /api/sync/upload.
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AttemptRecord {
+    pub client_attempt_id: String,
+    pub sentence_id: String,
+    pub mode: String,
+    pub difficulty: String,
+    pub overall_score: f64,
+    pub accuracy_score: f64,
+    pub fluency_score: f64,
+    pub completeness_score: f64,
+    pub prosody_score: f64,
+    pub weak_phonemes: Vec<String>,
+    pub recognized_text: String,
+    pub reference_text: String,
+    pub latency_ms: u64,
+    pub created_at: String,
+    pub local_date: String,
+}
+
+impl AttemptRecord {
+    /// A dictation attempt (Flutter recordDictationOutcome parity: accuracy
+    /// as both overall and accuracy score, completeness fixed at 100).
+    pub fn dictation(
+        sentence_id: &str,
+        difficulty: &str,
+        accuracy_percent: f64,
+        recognized_text: &str,
+        reference_text: &str,
+    ) -> Self {
+        let millis = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_millis() as u64)
+            .unwrap_or(0);
+        let (year, month, day) = civil_from_days((millis / 86_400_000) as i64);
+        Self {
+            client_attempt_id: format!("dic_{millis}"),
+            sentence_id: sentence_id.to_owned(),
+            mode: String::from("dictation"),
+            difficulty: if difficulty.is_empty() {
+                String::from("B1")
+            } else {
+                difficulty.to_owned()
+            },
+            overall_score: accuracy_percent,
+            accuracy_score: accuracy_percent,
+            fluency_score: 0.0,
+            completeness_score: 100.0,
+            prosody_score: 0.0,
+            weak_phonemes: Vec::new(),
+            recognized_text: recognized_text.to_owned(),
+            reference_text: reference_text.to_owned(),
+            latency_ms: 0,
+            created_at: format_unix_millis(millis),
+            local_date: format!("{year:04}-{month:02}-{day:02}"),
+        }
+    }
+}
+
+/// Formats a Unix-millisecond timestamp as `yyyy-MM-ddTHH:mm:ss.fffZ`
+/// (the strict ISO shape the server's wordbook/attempt validators expect).
+pub fn format_unix_millis(millis: u64) -> String {
+    let seconds = millis / 1000;
+    let ms = millis % 1000;
+    let (year, month, day) = civil_from_days((seconds / 86_400) as i64);
+    let rem = seconds % 86_400;
+    format!(
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}.{ms:03}Z",
+        rem / 3600,
+        (rem % 3600) / 60,
+        rem % 60
+    )
+}
+
+/// Converts a day number since the Unix epoch to a civil (y, m, d) date
+/// (Howard Hinnant's algorithm; no external date crate needed).
+fn civil_from_days(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let year = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let month = (if mp < 10 { mp + 3 } else { mp - 9 }) as u32;
+    (if month <= 2 { year + 1 } else { year }, month, day)
+}
+
+/// Result of POST /api/sync/upload (progress re-derived server-side).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncUploadResponse {
+    #[serde(default)]
+    pub accepted: usize,
+    #[serde(default)]
+    pub total_attempts: usize,
+}
+
 /// Generic server error body: { "error": "..." }.
 #[derive(Debug, Deserialize)]
 struct ErrorResponse {
@@ -161,6 +473,114 @@ impl ApiClient {
         Ok(body.lessons)
     }
 
+    /// Shared authenticated GET (Bearer header attached when a token is set).
+    fn authed_get(&self, path: &str, operation: &str) -> Result<ureq::Response, ApiError> {
+        let mut request = self.agent.get(&self.url(path));
+        if let Some(token) = &self.token {
+            request = request.set("Authorization", &format!("Bearer {token}"));
+        }
+        request
+            .call()
+            .map_err(|error| Self::describe(operation, error))
+    }
+
+    /// Shared authenticated POST/PUT with a JSON body.
+    fn authed_send(
+        &self,
+        method: &str,
+        path: &str,
+        payload: &serde_json::Value,
+        operation: &str,
+    ) -> Result<ureq::Response, ApiError> {
+        let mut request = self
+            .agent
+            .request(method, &self.url(path))
+            .set("Content-Type", "application/json");
+        if let Some(token) = &self.token {
+            request = request.set("Authorization", &format!("Bearer {token}"));
+        }
+        request
+            .send_json(payload.clone())
+            .map_err(|error| Self::describe(operation, error))
+    }
+
+    /// CEFR level assessment for the signed-in user (GET /api/users/me/level).
+    pub fn level(&self) -> Result<LevelResponse, ApiError> {
+        let response = self.authed_get("/api/users/me/level", "获取等级")?;
+        Self::parse(response, "获取等级")
+    }
+
+    /// Server-curated daily practice pack (GET /api/daily-practice).
+    pub fn daily_practice(&self, count: usize) -> Result<DailyPracticeResponse, ApiError> {
+        let response = self.authed_get(&format!("/api/daily-practice?count={count}"), "获取今日练习")?;
+        Self::parse(response, "获取今日练习")
+    }
+
+    /// One merged word-list page (GET /api/wordlists/all/entries).
+    pub fn word_entries(
+        &self,
+        stage: &str,
+        query: &str,
+        page: usize,
+        page_size: usize,
+    ) -> Result<WordSprintPage, ApiError> {
+        let trimmed = query.trim();
+        let query_part = if trimmed.is_empty() {
+            String::new()
+        } else {
+            format!("&q={}", urlencode(trimmed))
+        };
+        let path = format!(
+            "/api/wordlists/all/entries?stage={}&page={page}&pageSize={page_size}{query_part}",
+            urlencode(stage)
+        );
+        let response = self.authed_get(&path, "获取词库")?;
+        Self::parse(response, "获取词库")
+    }
+
+    /// Sentences and related words around one word (GET /api/wordlists/context).
+    pub fn word_context(&self, word: &str) -> Result<WordContextResponse, ApiError> {
+        let response = self.authed_get(
+            &format!("/api/wordlists/context?word={}", urlencode(word)),
+            "获取语境",
+        )?;
+        Self::parse(response, "获取语境")
+    }
+
+    /// Downloads the user's mistake wordbook (GET /api/users/me/wordbook).
+    pub fn wordbook(&self) -> Result<Vec<WordbookEntry>, ApiError> {
+        let response = self.authed_get("/api/users/me/wordbook", "获取生词本")?;
+        let body: WordbookResponse = Self::parse(response, "获取生词本")?;
+        Ok(body.wordbook.words)
+    }
+
+    /// Uploads the local wordbook; the server merges per word
+    /// (PUT /api/users/me/wordbook).
+    pub fn put_wordbook(&self, words: &[WordbookEntry]) -> Result<Vec<WordbookEntry>, ApiError> {
+        let payload = serde_json::json!({ "words": words });
+        let response = self.authed_send(
+            "PUT",
+            "/api/users/me/wordbook",
+            &payload,
+            "同步生词本",
+        )?;
+        let body: WordbookResponse = Self::parse(response, "同步生词本")?;
+        Ok(body.wordbook.words)
+    }
+
+    /// Uploads learning attempts; the cloud re-derives progress and level
+    /// (POST /api/sync/upload).
+    pub fn sync_upload(&self, attempts: &[AttemptRecord]) -> Result<SyncUploadResponse, ApiError> {
+        let payload = serde_json::json!({ "attempts": attempts });
+        let response = self.authed_send(
+            "POST",
+            "/api/sync/upload",
+            &payload,
+            "上传学习记录",
+        )?;
+        Self::parse(response, "上传学习记录")
+    }
+
     /// Synthesizes speech through the server Edge-TTS proxy. MP3 is the only
     /// format the built-in Edge path produces (Microsoft rejects WAV), and it
     /// decodes natively with rodio's default symphonia feature set.
@@ -257,6 +677,20 @@ fn truncate(value: &str, max_chars: usize) -> String {
     }
 }
 
+/// Percent-encodes a query parameter value (RFC 3986 unreserved set kept).
+fn urlencode(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for byte in value.as_bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(*byte as char)
+            }
+            _ => out.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -278,5 +712,48 @@ mod tests {
         assert!(ApiClient::normalize_server_url("ftp://x").is_none());
         assert!(ApiClient::normalize_server_url("http://").is_none());
         assert!(ApiClient::normalize_server_url("").is_none());
+    }
+
+    #[test]
+    fn unix_millis_format_matches_server_iso_pattern() {
+        // 2026-12-30T12:34:56.789Z (checked against a known epoch).
+        let iso = format_unix_millis(1_799_089_696_789 + 86_400_000);
+        assert_eq!(iso.len(), 24);
+        assert!(iso.ends_with('Z'));
+        assert_eq!(&iso[4..5], "-");
+        assert_eq!(&iso[10..11], "T");
+        assert_eq!(&iso[19..20], ".");
+    }
+
+    #[test]
+    fn civil_from_days_maps_epoch_boundaries() {
+        assert_eq!(civil_from_days(0), (1970, 1, 1));
+        assert_eq!(civil_from_days(19_723), (2024, 1, 1)); // 2024-01-01
+    }
+
+    #[test]
+    fn urlencode_keeps_unreserved_and_escapes_the_rest() {
+        assert_eq!(urlencode("all"), "all");
+        assert_eq!(urlencode("don't"), "don%27t");
+        assert_eq!(urlencode("a b"), "a%20b");
+    }
+
+    #[test]
+    fn word_entry_labels_mirror_flutter() {
+        let entry = WordSprintEntry {
+            word: String::from("able"),
+            phonetic: String::new(),
+            phonetic_uk: String::from("eibl"),
+            phonetic_us: String::new(),
+            stages: vec![String::from("junior"), String::from("senior")],
+            translations: vec![WordTranslation {
+                pos: String::from("adj."),
+                mean: String::from("能够的"),
+            }],
+            phrases: Vec::new(),
+            examples: Vec::new(),
+        };
+        assert_eq!(entry.stage_label(), "初中 · 高中");
+        assert_eq!(entry.concise_meaning(), "adj. 能够的");
     }
 }

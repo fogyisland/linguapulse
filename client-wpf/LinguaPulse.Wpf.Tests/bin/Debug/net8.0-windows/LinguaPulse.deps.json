@@ -6,7 +6,7 @@
   "compilationOptions": {},
   "targets": {
     ".NETCoreApp,Version=v8.0": {
-      "LinguaPulse/0.2.0": {
+      "LinguaPulse/0.3.0": {
         "runtime": {
           "LinguaPulse.dll": {}
         }
@@ -14,7 +14,7 @@
     }
   },
   "libraries": {
-    "LinguaPulse/0.2.0": {
+    "LinguaPulse/0.3.0": {
       "type": "project",
       "serviceable": false,
       "sha512": ""
