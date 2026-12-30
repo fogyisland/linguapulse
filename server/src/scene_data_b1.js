@@ -1,6 +1,6 @@
 /**
  * Scene-based English learning content — CEFR B1 (travel & social).
- * Fifteen hand-curated scenes: longer turns, more register variety (polite requests,
+ * Twenty hand-curated scenes: longer turns, more register variety (polite requests,
  * small talk, complaints), same best/ok/weak choice pattern.
  */
 
@@ -2472,4 +2472,974 @@ export const B1_SCENES = [
       zh: '票价算清、特展约好、规则守足、路线标好——两小时，零遗憾。',
     },
   },
+  {
+    id: 'b1-car-service',
+    level: 'B1',
+    category: '生活',
+    title: 'Car Annual Service',
+    titleZh: '汽车保养送修',
+    minutes: 7,
+    intro: {
+      en: 'Your hatchback is due for its annual service, and the brakes have been squealing for a week. You drive it to the garage by the industrial estate.',
+      zh: '你的两厢车到了年度保养的时间，而刹车响了一个星期。你把车开到工业园区旁的车库。',
+    },
+    roles: {
+      system: { name: 'Service Adviser', nameZh: '维修顾问' },
+      user: { name: 'Car Owner', nameZh: '车主' },
+    },
+    tips: [
+      '症状描述带时间：\"The brakes squeal at low speed, started a week ago.\"',
+      '保养项目与额外维修分开报价：\"Quote the service first, then call me about the brakes.\"',
+      '代步与取车时间一起确认：\"Will I get a courtesy car?\" / \"When can I collect it?\"',
+    ],
+    keyPhrases: [
+      { en: 'The brakes squeal at low speed.', zh: '低速时刹车会响。' },
+      { en: 'Please quote the service first.', zh: '请先报保养的价。' },
+      { en: 'When can I collect the car?', zh: '我什么时候能取车？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Morning! What can we do for you today?',
+          zh: '早上好！今天需要做什么？',
+        },
+        choices: [
+          {
+            en: 'Annual service plus one issue — the brakes squeal at low speed, started about a week ago.',
+            zh: '做年度保养，另外有个问题——低速刹车会响，大概从一周前开始。',
+            quality: 'best',
+            feedback: '常规项目+症状+起病时间一次讲全，技师排查方向直接锁定。',
+          },
+          {
+            en: 'Service. And there is a noise.',
+            zh: '保养。另外有个响声。',
+            quality: 'ok',
+            feedback: '两件事都提了；\"什么响、何时响\"没说，技师只能靠猜。',
+          },
+          {
+            en: 'Something is wrong with my car. Find it.',
+            zh: '我的车出问题了。给我找出来。',
+            quality: 'weak',
+            feedback: '没有任何线索的排查按小时计费；你掌握的一手症状才是最快的诊断。',
+          },
+        ],
+        speechTip: 'squeal 读 /skwiːl/；low speed 连读 /ləʊ-ˈspiːd/。',
+      },
+      {
+        system: {
+          en: 'Noted. Full service is £145 — includes oil, filters and a 40-point check. For the brakes we quote after inspecting; nothing gets done without your say-so.',
+          zh: '记下了。大保养 145 镑——含机油、滤芯和 40 项检查。刹车检查后报价；不经您同意不动工。',
+        },
+        choices: [
+          {
+            en: 'Go ahead with the £145 service. For the brakes, please call me before any work over £90.',
+            zh: '145 镑的保养直接做。刹车的话，超过 90 镑的活儿请先打电话给我。',
+            quality: 'best',
+            feedback: '授权明确+设定预算上限，既不耽误工期又守住钱包。',
+          },
+          {
+            en: 'OK, do everything.',
+            zh: '好，都做吧。',
+            quality: 'ok',
+            feedback: '授权太宽；"都做"意味着报价单失去意义，先定上限再动手。',
+          },
+          {
+            en: 'Service only. Brakes can wait another year!',
+            zh: '只做保养。刹车可以再等一年！',
+            quality: 'weak',
+            feedback: '刹车响一周还拖延一年，安全件不等人；至少让技师检查评估。',
+          },
+        ],
+        speechTip: 'say-so 读 /ˈseɪ-səʊ/；quote 读 /kwəʊt/。',
+      },
+      {
+        system: {
+          en: 'Understood — £90 cap on the brakes. We can lend you a courtesy car until five if you need one.',
+          zh: '明白——刹车上限 90 镑。需要的话可以借您一辆代步车用到五点。',
+        },
+        choices: [
+          {
+            en: 'A courtesy car would help — and what time can I collect mine today?',
+            zh: '代步车正好用上——我今天几点能取自己的车？',
+            quality: 'best',
+            feedback: '接受代步+确认取车时间，一天的计划立刻排开。',
+          },
+          {
+            en: 'Yes please. And the car?',
+            zh: '要的。那车呢？',
+            quality: 'ok',
+            feedback: '代步车要到；取车时间没问，下午只能干等电话。',
+          },
+          {
+            en: 'No car. I will sit in your waiting room all day!',
+            zh: '不用车。我在你们休息室坐一整天！',
+            quality: 'weak',
+            feedback: '免费代步不用，改坐冷板凳；时间成本也是钱。',
+          },
+        ],
+        speechTip: 'courtesy car 连读 /ˈkɜː-tə-si-kɑː/；collect 读 /kə-ˈlekt/。',
+      },
+      {
+        system: {
+          en: 'Update from the ramp: front brake pads are worn to 3mm — that\'s the squeal. Pads and fitting come to £85, inside your cap. Rear discs are fine.',
+          zh: '举升机上的检查结果：前刹车片磨到 3 毫米——响声就是它。刹车片加工时共 85 镑，在上限之内。后轮盘没问题。',
+        },
+        choices: [
+          {
+            en: '85 for front pads, rear discs fine — please go ahead, and keep the old pads to show me.',
+            zh: '前片 85 镑，后盘没问题——做吧，换下来的旧片留着给我看。',
+            quality: 'best',
+            feedback: '按报价授权+索要旧件，维修透明度直接拉满。',
+          },
+          {
+            en: 'OK, do the pads.',
+            zh: '好，换刹车片。',
+            quality: 'ok',
+            feedback: '授权正确；留旧件这个小动作能让账单和工单对得上。',
+          },
+          {
+            en: '3mm is plenty! Pads are a scam!',
+            zh: '3 毫米还多得是！刹车片都是骗局！',
+            quality: 'weak',
+            feedback: '3 毫米已到更换线，再磨就是金属刮盘；怀疑归怀疑，测量数据不撒谎。',
+          },
+        ],
+        speechTip: 'pads 读 /pædz/；worn to 读 /wɔːn-tə/。',
+      },
+      {
+        system: {
+          en: 'All done by four: service completed, new front pads fitted, test-driven twice. Total £145 plus £85 — £230, with an itemised invoice.',
+          zh: '四点前全部完成：保养做完、前刹车片换好、试驾了两圈。合计 145 加 85——230 镑，附逐项明细发票。',
+        },
+        choices: [
+          {
+            en: '£230 — service £145, pads £85. That matches your quote, and itemised is perfect.',
+            zh: '230 镑——保养 145、刹车片 85。和报价对得上，明细发票很好。',
+            quality: 'best',
+            feedback: '当场复述拆账核对，总账与报价口径一致才签字。',
+          },
+          {
+            en: 'Fine. Where do I pay?',
+            zh: '行。在哪付钱？',
+            quality: 'ok',
+            feedback: '付款顺利；230 这个数最好先和 145+85 对一遍再掏卡。',
+          },
+          {
+            en: '£230?! You said £90 was the cap!',
+            zh: '230 镑？！你们说上限 90！',
+            quality: 'weak',
+            feedback: '90 是刹车单项上限，145 是您自己批的保养；两笔账别混在一起算。',
+          },
+        ],
+        speechTip: 'itemised 读 /ˈaɪ-tə-maɪzd/；total 读 /ˈtəʊ-təl/。',
+      },
+      {
+        system: {
+          en: 'Here are your keys and the invoice — old pads in the bag too. Drive safe, and squeal-free!',
+          zh: '这是您的钥匙和发票——旧刹车片也装袋了。一路平安，再也不响！',
+        },
+        choices: [
+          {
+            en: 'Old pads, itemised invoice, done by four — thank you, this is how a garage should run!',
+            zh: '旧件、明细发票、四点交车——谢谢，车库就该这么开！',
+            quality: 'best',
+            feedback: '逐项确认+点名表扬，下次保养知道该去哪。',
+          },
+          {
+            en: 'Thanks a lot. Bye!',
+            zh: '多谢。再见！',
+            quality: 'ok',
+            feedback: '自然收尾；invoice 放好，报销或二次质保都用得上。',
+          },
+          {
+            en: 'Finally! You people took all day for two pads!',
+            zh: '总算好了！两块刹车片你们干了一整天！',
+            quality: 'weak',
+            feedback: '保养四十项+换片+两圈试驾，四点交车已是按约；抱怨换不来什么。',
+          },
+        ],
+        speechTip: 'invoice 读 /ˈɪn-vɔɪs/；squeal-free 连读 /skwiːl-friː/。',
+      },
+    ],
+    completion: {
+      en: 'Symptoms described, budget capped, old pads kept, invoice matched — the car squeals no more and neither does the bill.',
+      zh: '症状讲清、预算设顶、旧件带走、账单对平——车不响了，账单也不扎手。',
+    },
+  },
+  {
+    id: 'b1-flower-order',
+    level: 'B1',
+    category: '生活',
+    title: 'Ordering Flowers for a Retirement',
+    titleZh: '花店订退休贺花',
+    minutes: 6,
+    intro: {
+      en: 'Your team lead retires on Friday. You call the flower shop on the corner to order a bouquet and a card for the farewell party.',
+      zh: '你们组长周五退休。你打电话给街角的花店，为欢送会订一束花和一张贺卡。',
+    },
+    roles: {
+      system: { name: 'Florist', nameZh: '花店店员' },
+      user: { name: 'Customer', nameZh: '顾客' },
+    },
+    tips: [
+      '场合+预算+花材偏好一次说全：\"A retirement bouquet, around £30, lilies if possible.\"',
+      '署名是花束的一部分：\"The card should read \'Congratulations from Chen\'.\"',
+      '配送时间按派对时间倒推，提前半小时到。',
+    ],
+    keyPhrases: [
+      { en: 'It is for a retirement party on Friday.', zh: '是周五退休欢送会用的。' },
+      { en: 'The card should read \'Congratulations from Chen\'.', zh: '贺卡上写"陈谨贺"。' },
+      { en: 'Could you deliver it by two on Friday?', zh: '周五两点前能送到吗？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Petals & Stems, good morning! How can I help?',
+          zh: '花瓣与花茎花店，早上好！有什么可以帮您？',
+        },
+        choices: [
+          {
+            en: 'Hello — I\'d like to order a bouquet for a retirement party on Friday. Budget around £30.',
+            zh: '您好——我想为周五的退休欢送会订一束花，预算 30 镑左右。',
+            quality: 'best',
+            feedback: '场合+时间+预算开场三件套，花店立刻能给出候选方案。',
+          },
+          {
+            en: 'I want flowers. For Friday.',
+            zh: '我要花。周五的。',
+            quality: 'ok',
+            feedback: '时间对了；场合和预算没说，店员只能反问一轮。',
+          },
+          {
+            en: 'Your cheapest flowers. It is not for me anyway.',
+            zh: '你们最便宜的花。反正也不是送我。',
+            quality: 'weak',
+            feedback: '欢送会的花代表整个团队的心意；"不是送我"压不出好花束。',
+          },
+        ],
+        speechTip: 'bouquet 读 /bəʊ-ˈkeɪ/（法语借词，t 不发音）；retirement 读 /rɪ-ˈtaɪə-mənt/。',
+      },
+      {
+        system: {
+          en: 'Congratulations bouquets are popular — sunflowers for cheer, lilies for elegance. Any preference or flowers to avoid?',
+          zh: '贺退休的花束很常见——向日葵显喜气，百合显雅致。有偏好吗，或有要避开的？',
+        },
+        choices: [
+          {
+            en: 'Lilies sound right — but avoid anything strongly scented; the party room is small.',
+            zh: '百合合适——但别用香味太重的，包间不大。',
+            quality: 'best',
+            feedback: '偏好明确+避讳说清（过敏、空间），专业花店最需要的两条信息。',
+          },
+          {
+            en: 'Lilies, please.',
+            zh: '百合，谢谢。',
+            quality: 'ok',
+            feedback: '花材定了；香味和过敏这类避讳值得多说一句。',
+          },
+          {
+            en: 'Whatever. Flowers all look the same.',
+            zh: '随便。花看起来都一样。',
+            quality: 'weak',
+            feedback: '花材是花束的灵魂；"随便"出来的效果多半也随随便便。',
+          },
+        ],
+        speechTip: 'lilies 读 /ˈlɪ-liz/；scented 读 /ˈsen-tɪd/。',
+      },
+      {
+        system: {
+          en: 'Low-scent lilies it is. We can add a free card — what should it say?',
+          zh: '就用低香型百合。可以附赠贺卡——想写什么？',
+        },
+        choices: [
+          {
+            en: 'Please write \'Congratulations from Chen\' — short and formal fits the occasion.',
+            zh: '请写"陈谨贺"——简短正式，符合场合。',
+            quality: 'best',
+            feedback: '署名逐字交代+说明风格，贺卡不会写跑偏。',
+          },
+          {
+            en: 'Just congratulations.',
+            zh: '写恭喜就行。',
+            quality: 'ok',
+            feedback: '内容有了但没署名；收花的同事不知道该谢谁。',
+          },
+          {
+            en: 'Write a poem. You are the flower expert!',
+            zh: '写首诗吧。你是花艺专家！',
+            quality: 'weak',
+            feedback: '贺卡署名是订花人的事；代笔一时爽，读卡全场懵。',
+          },
+        ],
+        speechTip: 'congratulations 读 /kən-ˌɡræ-tʃʊ-ˈleɪ-ʃənz/；occasion 读 /ə-ˈkeɪ-ʒən/。',
+      },
+      {
+        system: {
+          en: 'Done — \'Congratulations from Chen\'. Delivery on Friday?',
+          zh: '写好了——"陈谨贺"。周五要配送吗？',
+        },
+        choices: [
+          {
+            en: 'Yes, to the office on Bay Road 12 — by two, the party starts at half past.',
+            zh: '要，送到湾路 12 号办公室——两点前，聚会两点半开始。',
+            quality: 'best',
+            feedback: '地址+截止时间+理由一次说全，配送窗口不会误。',
+          },
+          {
+            en: 'Deliver it on Friday. I will send the address.',
+            zh: '周五送。地址我稍后发。',
+            quality: 'ok',
+            feedback: '配送定了但地址没给；订单没有地址就无法派送。',
+          },
+          {
+            en: 'I will pick them up. If I am late, flowers keep well!',
+            zh: '我自己来取。我迟到的话，花能放的！',
+            quality: 'weak',
+            feedback: '欢送会迟到半小时，花是新鲜了，场面凉了；配送费花得值。',
+          },
+        ],
+        speechTip: 'Bay Road 12 读 /beɪ-rəʊd-twelv/；party starts 连读 /ˈpɑː-ti-stɑːts/。',
+      },
+      {
+        system: {
+          en: 'Noted — Bay Road 12, before two. That comes to £32 with the low-scent upgrade. Pay now or on delivery?',
+          zh: '记好了——湾路 12 号，两点前。含低香升级一共 32 镑。现在付还是货到付？',
+        },
+        choices: [
+          {
+            en: '£32 is fine — I\'ll pay now by card, and could I get a photo of the finished bouquet before delivery?',
+            zh: '32 镑可以——现在刷卡，配送前能发张成品照给我吗？',
+            quality: 'best',
+            feedback: '确认价格+预看成品，开场前发现问题还来得及调。',
+          },
+          {
+            en: 'Pay now. Card.',
+            zh: '现在付。刷卡。',
+            quality: 'ok',
+            feedback: '付款干脆；成品照这一步能避免"见花如见账单"的意外。',
+          },
+          {
+            en: '£32? The website said £28!',
+            zh: '32 镑？网站写着 28！',
+            quality: 'weak',
+            feedback: '28 是普通百合，低香型升级 4 镑；页面小字也是合同的一部分。',
+          },
+        ],
+        speechTip: 'upgrade 读 /ˈʌp-ɡreɪd/；on delivery 连读 /ɒn-di-ˈlɪ-və-ri/。',
+      },
+      {
+        system: {
+          en: 'Photo goes to you Friday noon. Anything else for the party?',
+          zh: '周五中午给您发照片。欢送会还需要别的吗？',
+        },
+        choices: [
+          {
+            en: 'That is all — thank you, and please handle the \'from Chen\' spelling carefully!',
+            zh: '就这些——谢谢，署名的拼写请多留意！',
+            quality: 'best',
+            feedback: '礼貌收尾+复述关键细节，订单零误差收口。',
+          },
+          {
+            en: 'No, thanks. Bye!',
+            zh: '没有了，谢谢。拜！',
+            quality: 'ok',
+            feedback: '收尾自然；署名拼写再确认一遍更稳妥。',
+          },
+          {
+            en: 'If the lilies are ugly, I want a refund on the spot!',
+            zh: '百合要是难看，我当场要求退款！',
+            quality: 'weak',
+            feedback: '成品照就是为这一刻准备的；先看照再表态，比威胁退款有分量。',
+          },
+        ],
+        speechTip: 'spelling 读 /ˈspel-ɪŋ/；refund 读 /ˈriː-fʌnd/。',
+      },
+    ],
+    completion: {
+      en: 'Occasion named, scents dodged, card signed, delivery timed — Friday\'s farewell will smell as sweet as it sounds.',
+      zh: '场合讲明、香味避开、署名写好、配送卡点——周五的欢送会闻起来就够体面。',
+    },
+  },
+  {
+    id: 'b1-key-cutting',
+    level: 'B1',
+    category: '服务',
+    title: 'Getting a Spare Key Cut',
+    titleZh: '配一把备用钥匙',
+    minutes: 6,
+    intro: {
+      en: 'You have moved into a new flat and your flatmate needs a spare key. You walk into the little locksmith shop next to the post office.',
+      zh: '你搬进了新公寓，室友需要一把备用钥匙。你走进邮局旁边那家小小的锁匠铺。',
+    },
+    roles: {
+      system: { name: 'Locksmith', nameZh: '锁匠' },
+      user: { name: 'Customer', nameZh: '顾客' },
+    },
+    tips: [
+      '说清钥匙种类：\"It is a standard euro cylinder key.\"',
+      '备用钥匙只给信得过的人：安全从源头做起。',
+      '取件凭据或小票留好，出问题可复配。',
+    ],
+    keyPhrases: [
+      { en: 'I need a spare key cut for my flat.', zh: '我要给公寓配一把备用钥匙。' },
+      { en: 'It is a standard cylinder key.', zh: '是标准弹子锁钥匙。' },
+      { en: 'How long will it take?', zh: '需要多长时间？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Afternoon! Cutting, repairs, or locked out?',
+          zh: '下午好！配钥匙、修锁，还是被锁在外面了？',
+        },
+        choices: [
+          {
+            en: 'Cutting — I need a spare key for my flatmate. The original is here.',
+            zh: '配钥匙——给室友配一把备用。原钥匙在这儿。',
+            quality: 'best',
+            feedback: '开门见山说业务+说明对象+出示原钥，锁匠直接开机器。',
+          },
+          {
+            en: 'A key. One more key.',
+            zh: '钥匙。再要一把钥匙。',
+            quality: 'ok',
+            feedback: '意图能猜到；给谁配、原钥带没带，这两句省不掉。',
+          },
+          {
+            en: 'Copy every key I own today!',
+            zh: '把我所有的钥匙今天全配一遍！',
+            quality: 'weak',
+            feedback: '全配一遍费钱又增加丢失风险；按需配，一把一把来。',
+          },
+        ],
+        speechTip: 'locksmith 读 /ˈlɒk-smɪθ/；spare key 连读 /speə-kiː/。',
+      },
+      {
+        system: {
+          en: 'Let me see... that is a standard euro cylinder, no problem. Machine copy or hand-filed precision?',
+          zh: '我看看……标准欧标弹子锁，没问题。机器复制还是手工精修？',
+        },
+        choices: [
+          {
+            en: 'Whichever works better for daily use — what do most people take?',
+            zh: '哪个日常用起来更顺就选哪个——大家一般选哪种？',
+            quality: 'best',
+            feedback: '把专业判断交回给行家+问多数人选择，决策又快又稳。',
+          },
+          {
+            en: 'The normal one.',
+            zh: '普通的那种。',
+            quality: 'ok',
+            feedback: '中规中矩；问一句两者的差别，钱花得更明白。',
+          },
+          {
+            en: 'The cheapest. Keys are all the same.',
+            zh: '最便宜的。钥匙都一样。',
+            quality: 'weak',
+            feedback: '差钥匙多磨几次锁芯就废了；一把钥匙配的好坏，差别在一扇门的寿命。',
+          },
+        ],
+        speechTip: 'cylinder 读 /ˈsɪ-lɪn-də/；precision 读 /prɪ-ˈsɪ-ʒən/。',
+      },
+      {
+        system: {
+          en: 'Machine copy then — smoother in the lock, £6. Ten minutes. Will it just be your flatmate using it?',
+          zh: '那就机器复制——开锁更顺滑，6 镑，十分钟。只有您室友会用这把吗？',
+        },
+        choices: [
+          {
+            en: 'Just the two of us — and if it ever goes missing, I will come straight back for a lock change.',
+            zh: '就我们两个人——万一丢了，我会立刻回来换锁。',
+            quality: 'best',
+            feedback: '如实回答+展示安全意识，锁匠最放心的客户画像。',
+          },
+          {
+            en: 'Yes, only her.',
+            zh: '是的，只有她。',
+            quality: 'ok',
+            feedback: '回答清楚；丢钥匙要换锁这个常识记在心里。',
+          },
+          {
+            en: 'Everyone in the building might borrow it!',
+            zh: '楼里谁都可能来借！',
+            quality: 'weak',
+            feedback: '备用钥匙在陌生人手里转一圈，等于换了锁没换安全；一把钥匙一个主人。',
+          },
+        ],
+        speechTip: 'lock change 连读 /lɒk-tʃeɪndʒ/；missing 读 /ˈmɪ-sɪŋ/。',
+      },
+      {
+        system: {
+          en: 'Good attitude. Here — try the copy in the tester lock at the counter before you pay.',
+          zh: '安全意识不错。来——付款前先在柜台的测试锁上试试这把。',
+        },
+        choices: [
+          {
+            en: 'Good idea — turns smooth, no wobble. I will take it.',
+            zh: '好主意——转动顺滑，不旷。就要这把。',
+            quality: 'best',
+            feedback: '当场试钥+给出具体感受，确认质量再付款，流程教科书级。',
+          },
+          {
+            en: 'OK, it turns.',
+            zh: '行，能转。',
+            quality: 'ok',
+            feedback: '试过了；\\"顺滑不旷\\"这类具体反馈能帮锁匠判断要不要再修一刀。',
+          },
+          {
+            en: 'Testing is for people who doubt you!',
+            zh: '测试是给不信任你的人准备的！',
+            quality: 'weak',
+            feedback: '试钥是锁匠主动给的质检环节，客气推掉反而耽误双方。',
+          },
+        ],
+        speechTip: 'wobble 读 /ˈwɒ-bəl/；tester lock 连读 /ˈtes-tə-lɒk/。',
+      },
+      {
+        system: {
+          en: '£6, and here is a small sleeve for the key. Need anything else?',
+          zh: '6 镑，这是钥匙的小套。还需要别的吗？',
+        },
+        choices: [
+          {
+            en: 'The sleeve is a nice touch — could I also ask when you close today? My flatmate may come later.',
+            zh: '小套很贴心——顺便问下今天几点关门？室友可能晚点来。',
+            quality: 'best',
+            feedback: '接受好意+追问营业时间，替室友把路也探好了。',
+          },
+          {
+            en: 'No, that is all.',
+            zh: '不用了，就这些。',
+            quality: 'ok',
+            feedback: '收尾干净；钥匙套好别和原钥匙拴在一起，同时丢就全丢了。',
+          },
+          {
+            en: 'A sleeve? Waste of six pennies!',
+            zh: '钥匙套？六便士的浪费！',
+            quality: 'weak',
+            feedback: '免费的小套嫌浪费；钥匙磨花 identification 上的编码才是真浪费。',
+          },
+        ],
+        speechTip: 'sleeve 读 /sliːv/；close 读 /kləʊz/。',
+      },
+      {
+        system: {
+          en: 'We close at six. Give your flatmate our card in case the key ever needs re-cutting.',
+          zh: '我们六点关门。给室友一张我们的名片，万一钥匙要复配。',
+        },
+        choices: [
+          {
+            en: 'Card received — thanks for the quick and tidy work. See you next spare key!',
+            zh: '名片收好——谢谢你们又快又利索。下把备用钥匙见！',
+            quality: 'best',
+            feedback: '确认信息+点评服务，锁匠铺从此是固定据点。',
+          },
+          {
+            en: 'Thanks. Bye!',
+            zh: '谢谢。拜！',
+            quality: 'ok',
+            feedback: '简洁自然；名片记得转交室友。',
+          },
+          {
+            en: 'Re-cutting? Your copies last a week maybe!',
+            zh: '复配？你们配的钥匙大概能用一周吧！',
+            quality: 'weak',
+            feedback: '试锁明明顺滑，走前还来一句贬损；气氛哪来的，话就哪来的。',
+          },
+        ],
+        speechTip: 're-cutting 读 /riː-ˈkʌ-tɪŋ/；tidy 读 /ˈtaɪ-di/。',
+      },
+    ],
+    completion: {
+      en: 'Key type named, quality tested, safety promised — one brass copy, zero drama.',
+      zh: '钥匙说清、当场试过、安全承诺到位——一把铜钥匙，全程零波折。',
+    },
+  },
+  {
+    id: 'b1-vet-visit',
+    level: 'B1',
+    category: '生活',
+    title: 'Cat\'s First Vaccination',
+    titleZh: '宠物猫首次疫苗',
+    minutes: 7,
+    intro: {
+      en: 'Miso, your rescue cat, is four months old and due for her first vaccinations. You carry her basket into the vet clinic on Green Lane.',
+      zh: '你领养的猫"味噌"四个月大了，该打第一针疫苗。你提着猫篮走进绿巷的宠物诊所。',
+    },
+    roles: {
+      system: { name: 'Veterinarian', nameZh: '兽医' },
+      user: { name: 'Cat Owner', nameZh: '猫主人' },
+    },
+    tips: [
+      '基础信息一次给全：年龄、来源、有无症状。',
+      '问清疫苗组合与时间表：\"Which vaccines does she need today?\"',
+    ],
+    keyPhrases: [
+      { en: 'She is four months old, from a rescue shelter.', zh: '她四个月大，来自救助站。' },
+      { en: 'Which vaccines does she need today?', zh: '她今天需要打哪些疫苗？' },
+      { en: 'What should I watch for after the jab?', zh: '打完之后要留意什么？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Come in! And who is this hiding at the back of the basket?',
+          zh: '进来吧！躲篮子最里面的这位是谁呀？',
+        },
+        choices: [
+          {
+            en: 'This is Miso — four months old, from a rescue shelter, no symptoms so far. It is her first vaccination.',
+            zh: '她叫味噌——四个月大，救助站领养的，目前没有症状。今天来打第一针疫苗。',
+            quality: 'best',
+            feedback: '年龄+来源+健康状况+来意四件事一句讲全，问诊直接进正题。',
+          },
+          {
+            en: 'My cat. She needs a vaccine.',
+            zh: '我的猫。她要打疫苗。',
+            quality: 'ok',
+            feedback: '来意清楚；年龄和来源是疫苗方案的两大依据，别漏。',
+          },
+          {
+            en: 'Just give her all the shots quickly, she hates cars!',
+            zh: '赶紧把针全打了，她讨厌坐车！',
+            quality: 'weak',
+            feedback: '疫苗组合有顺序有间隔，不是自助餐；催促反而容易漏问关键项。',
+          },
+        ],
+        speechTip: 'rescue shelter 连读 /ˈres-kjuː-ˈʃel-tə/；vaccination 读 /ˌvæk-sɪ-ˈneɪ-ʃən/。',
+      },
+      {
+        system: {
+          en: 'Lovely. Let me check her weight and temperature first... 2.1 kilos, all normal. Any sneezing or poor appetite recently?',
+          zh: '很好。先量体重和体温……2.1 公斤，都正常。最近有没有打喷嚏或食欲不好？',
+        },
+        choices: [
+          {
+            en: 'No — she eats well and plays constantly. She was dewormed two weeks ago.',
+            zh: '没有——吃得好，玩得欢。两周前刚做过驱虫。',
+            quality: 'best',
+            feedback: '主诉阴性+补充驱虫史，兽医掌握的拼图直接完整。',
+          },
+          {
+            en: 'No, she is fine.',
+            zh: '没有，她挺好。',
+            quality: 'ok',
+            feedback: '回答正确；驱虫、既往病史这类细节主动说，诊断更准。',
+          },
+          {
+            en: 'She sneezed once last month. Should we cancel everything?',
+            zh: '上个月打过一次喷嚏。是不是全都得取消？',
+            quality: 'weak',
+            feedback: '一个月前的一次喷嚏不构成禁忌；具体细节交给兽医判断，别自己下结论。',
+          },
+        ],
+        speechTip: 'dewormed 读 /diː-ˈwɜːmd/；appetite 读 /ˈæ-pɪ-taɪt/。',
+      },
+      {
+        system: {
+          en: 'Good — healthy enough for today. She needs the core F3 injection now, and the rabies jab in four weeks. Shall I book the follow-up?',
+          zh: '很好——今天的健康状况没问题。现在打核心 F3 联苗，四周后接种狂犬疫苗。要预约复诊吗？',
+        },
+        choices: [
+          {
+            en: 'Yes, please book it — and what is the earliest safe date, in case we travel?',
+            zh: '好，请预约——另外最早哪天打是安全的？我们可能要出行。',
+            quality: 'best',
+            feedback: '当场锁定复诊+追问最早安全期，疫苗时间表一次排死。',
+          },
+          {
+            en: 'OK, book it.',
+            zh: '好，预约吧。',
+            quality: 'ok',
+            feedback: '预约正确；出行计划这类约束早说，改约成本低。',
+          },
+          {
+            en: 'One shot is enough. Rabies is for dogs!',
+            zh: '一针就够了。狂犬疫苗是给狗打的！',
+            quality: 'weak',
+            feedback: '猫同样需要狂犬免疫，出门、寄养都查这一项；凭经验省针，风险自己扛。',
+          },
+        ],
+        speechTip: 'core 读 /kɔː/；rabies 读 /ˈreɪ-biːz/。',
+      },
+      {
+        system: {
+          en: 'Booked for the 14th. Now the little sting... all done! She took it like a champion.',
+          zh: '约 14 号。现在来一小针……好了！她表现得像个冠军。',
+        },
+        choices: [
+          {
+            en: 'Well done, Miso! What should I watch for at home tonight?',
+            zh: '棒极了，味噌！今晚在家要留意什么？',
+            quality: 'best',
+            feedback: '顺势表扬+主动要术后观察清单，最后一环不掉链子。',
+          },
+          {
+            en: 'Great. So we can go now?',
+            zh: '好。现在可以走了吗？',
+            quality: 'ok',
+            feedback: '可以走，但观察要点没问；回家发现问题又得打电话。',
+          },
+          {
+            en: 'She did not even cry? Is she broken?',
+            zh: '她都没叫？是不是坏了？',
+            quality: 'weak',
+            feedback: '安静恰恰是勇敢的表现；对猫的误解没必要说出来吓自己。',
+          },
+        ],
+        speechTip: 'sting 读 /stɪŋ/；champion 读 /ˈtʃæm-pi-ən/。',
+      },
+      {
+        system: {
+          en: 'Normal things: maybe sleepier tonight, a small lump at the injection site for a few days. No bathing for a week.',
+          zh: '正常情况：今晚可能嗜睡，注射部位有个小硬块几天会消。一周内不要洗澡。',
+        },
+        choices: [
+          {
+            en: 'Sleepy, small lump, no bath — noted. And when is it worrying enough to call you?',
+            zh: '嗜睡、小硬块、不洗澡——记下了。到什么程度就该给您打电话？',
+            quality: 'best',
+            feedback: '复述要点+主动划出报警线，术后护理闭环完整。',
+          },
+          {
+            en: 'OK, I will remember.',
+            zh: '好，我记住了。',
+            quality: 'ok',
+            feedback: '记性靠不住，纸和手机备忘才是硬的；报警线这条尤其要问。',
+          },
+          {
+            en: 'A lump? You put it in the wrong spot!',
+            zh: '有硬块？你们打错地方了！',
+            quality: 'weak',
+            feedback: '注射后局部小硬块是常见反应；先问清"正常范围"再定罪。',
+          },
+        ],
+        speechTip: 'injection site 连读 /ɪn-ˈdʒek-ʃən-saɪt/；lump 读 /lʌmp/。',
+      },
+      {
+        system: {
+          en: 'Call us if she stops eating or the lump grows after a week. Otherwise — see you on the 14th. Give Miso a treat from us.',
+          zh: '如果她不进食或一周后硬块变大就打电话来。否则——14 号见。替我们给味噌加个餐。',
+        },
+        choices: [
+          {
+            en: 'A treat she has earned! Thank you for being so patient with a nervous first-timer.',
+            zh: '这顿加餐她挣到了！谢谢你对第一次来的紧张家长这么耐心。',
+            quality: 'best',
+            feedback: '幽默致谢+点名对方的专业态度，医患关系从此熟络。',
+          },
+          {
+            en: 'Thank you. See you on the 14th.',
+            zh: '谢谢。14 号见。',
+            quality: 'ok',
+            feedback: '干净利落；猫篮提稳，出门慢行。',
+          },
+          {
+            en: 'A treat? Do you sell them here? How much?!',
+            zh: '加餐？你们这儿卖吗？多少钱？！',
+            quality: 'weak',
+            feedback: '兽医说的是回家给猫的奖励，不是柜台商品；听懂语境再接话。',
+          },
+        ],
+        speechTip: 'treat（零食奖励）读 /triːt/；patient 读 /ˈpeɪ-ʃənt/。',
+      },
+    ],
+    completion: {
+      en: 'History given, schedule booked, warning signs mapped — Miso is protected and you are prepared.',
+      zh: '病史讲全、日程排定、预警划线——味噌有了保护，你有了预案。',
+    },
+  },
+  {
+    id: 'b1-match-tickets',
+    level: 'B1',
+    category: '休闲',
+    title: 'Buying Football Match Tickets',
+    titleZh: '买球赛门票',
+    minutes: 6,
+    intro: {
+      en: 'Your city team plays the league leaders on Saturday. You queue at the club ticket office on match week, hoping for two seats together.',
+      zh: '你们城市的球队周六对阵联赛领头羊。比赛周你到俱乐部门票窗口排队，希望买到两个连座。',
+    },
+    roles: {
+      system: { name: 'Ticket Officer', nameZh: '票务员' },
+      user: { name: 'Fan', nameZh: '球迷' },
+    },
+    tips: [
+      '需求量化：几个人、什么区域、预算多少。',
+      '问清优惠：会员价、学生票、家庭套票。',
+      '取票方式和入场规则一起确认。',
+    ],
+    keyPhrases: [
+      { en: 'Two seats together in the east stand, please.', zh: '请给我东看台两个连座。' },
+      { en: 'Is there a member discount?', zh: '有会员折扣吗？' },
+      { en: 'Are the tickets digital or paper?', zh: '门票是电子票还是纸质票？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Next! Saturday against Riverside — what can I get you?',
+          zh: '下一位！周六对滨河队——您要什么票？',
+        },
+        choices: [
+          {
+            en: 'Two seats together, east stand if possible — my dad has never seen the leaders live.',
+            zh: '两个连座，最好东看台——我爸还没现场看过领头羊比赛。',
+            quality: 'best',
+            feedback: '数量+区域+一点故事，票务员愿意为这种需求多想一步。',
+          },
+          {
+            en: 'Two tickets.',
+            zh: '两张票。',
+            quality: 'ok',
+            feedback: '数量对了；看台和预算没说，分配全凭运气。',
+          },
+          {
+            en: 'Best seats in the house! Money is fine!',
+            zh: '全场最好的座！钱没问题！',
+            quality: 'weak',
+            feedback: '焦点大战的好座早被会员订完；预算再高也买不到不存在的票。',
+          },
+        ],
+        speechTip: 'east stand 连读 /iːst-ˈstænd/；league leaders 连读 /liːɡ-ˈliː-dəz/。',
+      },
+      {
+        system: {
+          en: 'East stand is nearly gone... I have row 14, seats 22 and 23 — behind the dugout, £38 each.',
+          zh: '东看台快没了……有 14 排 22 和 23 座——替补席后方，每张 38 镑。',
+        },
+        choices: [
+          {
+            en: 'Row 14 behind the dugout sounds perfect. Is there a member discount? I renew every year.',
+            zh: '14 排替补席后方太理想了。有会员折扣吗？我每年都续会员。',
+            quality: 'best',
+            feedback: '先接座位再问资格，会员身份一亮，折扣立减。',
+          },
+          {
+            en: 'OK, those two.',
+            zh: '好，就要这两张。',
+            quality: 'ok',
+            feedback: '决策快；会员卡没问，38 镑两张可能多付了 6 镑。',
+          },
+          {
+            en: '38?! For plastic seats in the rain?!',
+            zh: '38 镑？！淋着雨坐塑料椅？！',
+            quality: 'weak',
+            feedback: '焦点战票价就是市场决定的；嫌贵可以选北看台 24 镑，但别冲报价发火。',
+          },
+        ],
+        speechTip: 'dugout 读 /ˈdʌ-ɡaʊt/；renew 读 /rɪ-ˈnjuː/。',
+      },
+      {
+        system: {
+          en: 'Members save £3 a ticket with your card number. That brings it to £70 for the pair.',
+          zh: '报会员号每张省 3 镑。两张一共 70 镑。',
+        },
+        choices: [
+          {
+            en: '£70 with the discount — happy with that. Are the tickets digital or printed?',
+            zh: '折后 70 镑——可以。门票是电子的还是纸质的？',
+            quality: 'best',
+            feedback: '确认折后总价+问清票面形式，取票环节不会抓瞎。',
+          },
+          {
+            en: 'Fine. How do I get them?',
+            zh: '行。怎么拿票？',
+            quality: 'ok',
+            feedback: '问到取票了；总价 70 这个数先复述一遍再掏卡。',
+          },
+          {
+            en: 'Only £3 off? Your membership is a scam!',
+            zh: '才减 3 镑？你们会员就是骗局！',
+            quality: 'weak',
+            feedback: '3 镑乘以一个赛季二十场，省出的钱够买条围巾；账要这么算。',
+          },
+        ],
+        speechTip: 'digital 读 /ˈdɪ-dʒɪ-təl/；printed 读 /ˈprɪn-tɪd/。',
+      },
+      {
+        system: {
+          en: 'Digital — I send them to your club app now. Gates open at one, kickoff three.',
+          zh: '电子票——现在发到您的俱乐部 App。一点开门，三点开球。',
+        },
+        choices: [
+          {
+            en: 'App ticket for both seats — and does my dad need ID alongside his ticket?',
+            zh: '两张都进 App——我爸入场需要带证件吗？',
+            quality: 'best',
+            feedback: '确认交付方式+问实名入场规则，入场当天零意外。',
+          },
+          {
+            en: 'OK, app. What time again?',
+            zh: '好，App。几点来着？',
+            quality: 'ok',
+            feedback: '时间没听牢；一点开门三点开球，复述一遍就不会错。',
+          },
+          {
+            en: 'Apps are complicated! Print me ten copies!',
+            zh: 'App 太复杂！给我印十份！',
+            quality: 'weak',
+            feedback: '一张票印十份也进不了十次场；让票务员演示一遍 App 就懂了。',
+          },
+        ],
+        speechTip: 'kickoff 读 /ˈkɪk-ɒf/；gates open 连读 /ɡeɪts-ˈəʊ-pən/。',
+      },
+      {
+        system: {
+          en: 'No ID needed for seats, just keep the QR codes bright on your screen. Anything else?',
+          zh: '看台不需要证件，二维码调亮就行。还需要什么？',
+        },
+        choices: [
+          {
+            en: 'One last thing — which entrance is fastest from the tram stop for two older knees?',
+            zh: '最后一件事——从电车站过来，哪个入口对我爸的膝盖最友好？',
+            quality: 'best',
+            feedback: '带着具体需求问动线，票务员给出的入口信息往往最实用。',
+          },
+          {
+            en: 'No, thanks. Bye!',
+            zh: '没有了，谢谢。拜！',
+            quality: 'ok',
+            feedback: '收尾有礼；入口和安检路线值得多问一句。',
+          },
+          {
+            en: 'Yes — can I resell these if the game gets boring?',
+            zh: '有——比赛要是无聊我能转卖吗？',
+            quality: 'weak',
+            feedback: '开场就计划退场转卖，俱乐部条款可不允许；票是入场凭证不是理财产品。',
+          },
+        ],
+        speechTip: 'QR code 读 /ˌkjuː-ˈɑː-kəʊd/；tram stop 连读 /træm-stɒp/。',
+      },
+      {
+        system: {
+          en: 'Gate C, flat ground all the way, stewards will point you through. Enjoy the match — hope your dad brings you luck!',
+          zh: 'C 门，一路平地，工作人员会指引。看球愉快——希望你爸给你们带来好运！',
+        },
+        choices: [
+          {
+            en: 'Gate C for the knees, luck for the scoreline — thank you, you have been brilliant!',
+            zh: '膝盖走 C 门，比分靠运气——谢谢，你的服务太棒了！',
+            quality: 'best',
+            feedback: '把两个细节都接住再致谢，窗口体验完美收官。',
+          },
+          {
+            en: 'Thanks a lot. See you Saturday!',
+            zh: '多谢。周六见！',
+            quality: 'ok',
+            feedback: '自然热情；二维码调亮这条提醒转告爸爸。',
+          },
+          {
+            en: 'Luck? Luck is for teams who cannot play!',
+            zh: '运气？不会踢的球队才靠运气！',
+            quality: 'weak',
+            feedback: '票务员一句吉祥话被你当战术分析；球场的善意，接住就好。',
+          },
+        ],
+        speechTip: 'scoreline 读 /ˈskɔː-laɪn/；stewards 读 /ˈstjuː-ədz/。',
+      },
+    ],
+    completion: {
+      en: 'Seats secured, discount claimed, app loaded, gate chosen — Saturday belongs to you and your dad.',
+      zh: '座位锁定、折扣到手、App 装好、入口选对——周六属于你和你爸。',
+    },
+  },
 ];
+

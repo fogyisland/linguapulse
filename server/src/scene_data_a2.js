@@ -1,6 +1,6 @@
 /**
  * Scene-based English learning content — CEFR A2 (survival basics).
- * Fifteen hand-curated scenes for the dialogue trainer: the system plays the other
+ * Twenty hand-curated scenes for the dialogue trainer: the system plays the other
  * role, the learner picks a reply each turn (best/ok/weak) and then reads
  * the model line aloud. All copy is hand-curated; `choices[0]` is always the
  * model answer used for shadowing practice.
@@ -2472,6 +2472,976 @@ export const A2_SCENES = [
     completion: {
       en: 'Prices asked, peaches tasted, loyalty earned — market English is the sweetest kind.',
       zh: '价格问明、桃子尝过、熟客身份到手——集市英语是最甜的一种。',
+    },
+  },
+  {
+    id: 'a2-parcel-pickup',
+    level: 'A2',
+    category: '生活',
+    title: 'Collecting a Parcel at the Pickup Point',
+    titleZh: '快递代收点取件',
+    minutes: 5,
+    intro: {
+      en: 'Your parcel could not be delivered, so it waits at the corner collection point. You have the collection code on your phone.',
+      zh: '你的包裹没能派送成功，正躺在街角代收点。取件码就在你手机里。',
+    },
+    roles: {
+      system: { name: 'Shop Keeper', nameZh: '代收点店员' },
+      user: { name: 'Customer', nameZh: '顾客' },
+    },
+    tips: [
+      '出示取件码最直接："Here\'s the collection code — C-H-4-8-2."',
+      '核名配合核对："Li Wen — L-I, W-E-N."（姓名逐字母拼）',
+      '当面验货再离店：破损当场登记最有效。',
+    ],
+    keyPhrases: [
+      { en: 'I have a collection code for a parcel.', zh: '我有一个包裹的取件码。' },
+      { en: 'Here\'s the code on my phone.', zh: '取件码在我手机上。' },
+      { en: 'Could I check it here before I go?', zh: '走之前能在这里验一下吗？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Morning! Collection or posting?',
+          zh: '早上好！取件还是寄件？',
+        },
+        choices: [
+          {
+            en: 'Collection — here\'s the code on my phone: C-H-4-8-2.',
+            zh: '取件——这是手机上的取件码：C-H-4-8-2。',
+            quality: 'best',
+            feedback: '开门见山给码，字母逐个报清，店员一步到位找到包裹。',
+          },
+          {
+            en: 'I take a parcel. Code here... somewhere.',
+            zh: '我来取包裹。码在……某个地方。',
+            quality: 'ok',
+            feedback: '意思对了但翻手机；出发前把取件码设成置顶最省事。',
+          },
+          {
+            en: 'Find my parcel. It must be here!',
+            zh: '找到我的包裹。一定在这里！',
+            quality: 'weak',
+            feedback: '没有取件码的仓库翻找全靠运气；命令式开场更让店员无从下手。',
+          },
+        ],
+        speechTip: 'collection code 连读 /kə-ˈlek-ʃən-kəʊd/；parcel 读 /ˈpɑː-səl/。',
+      },
+      {
+        system: {
+          en: 'C-H-4-8-2... yes, here it is. Can I just check your name?',
+          zh: 'C-H-4-8-2……有了，在这儿。能核对一下您的姓名吗？',
+        },
+        choices: [
+          {
+            en: 'Li Wen — L-I, W-E-N. It\'s spelled on the label too.',
+            zh: '李文——L-I，W-E-N。面单上也有拼写。',
+            quality: 'best',
+            feedback: '主动逐字母拼写+提示面单，核名环节零摩擦。',
+          },
+          {
+            en: 'Li Wen.',
+            zh: '李文。',
+            quality: 'ok',
+            feedback: '回答正确；多拼一遍字母能避免同音姓的误会。',
+          },
+          {
+            en: 'Doesn\'t matter! The code is enough!',
+            zh: '不重要！有码就够了！',
+            quality: 'weak',
+            feedback: '姓名核对是防冒领的硬规则；发脾气核不过去。',
+          },
+        ],
+        speechTip: 'label 读 /ˈleɪ-bəl/；spelled 读 /speld/。',
+      },
+      {
+        system: {
+          en: 'Thanks — matches the label. Sign here, please.',
+          zh: '谢谢——与面单一致。请在这里签字。',
+        },
+        choices: [
+          {
+            en: 'Done. Could I open it here? I want to check it\'s not damaged.',
+            zh: '签好了。能在这里拆开吗？我想确认没有破损。',
+            quality: 'best',
+            feedback: '当面开箱验货，有问题当场登记，离店后维权难十倍。',
+          },
+          {
+            en: 'OK, signing.',
+            zh: '好，签。',
+            quality: 'ok',
+            feedback: '签字利落；易碎品最好还是当场开箱看一眼。',
+          },
+          {
+            en: 'No signing! I don\'t share my signature!',
+            zh: '不签！我不随便给人签名！',
+            quality: 'weak',
+            feedback: '签收是取件流程的一部分；拒签等于拒收自己的包裹。',
+          },
+        ],
+        speechTip: 'damaged 读 /ˈdæ-mɪ-dʒd/；sign here 连读 /saɪn-ˈhɪə/。',
+      },
+      {
+        system: {
+          en: 'Of course — take a look... any damage?',
+          zh: '当然——您看看……有破损吗？',
+        },
+        choices: [
+          {
+            en: 'Corners are fine, tape intact — all good. Thanks!',
+            zh: '边角完好，胶带完整——没问题。谢谢！',
+            quality: 'best',
+            feedback: '按部位快速检查并给结论，验货十秒搞定。',
+          },
+          {
+            en: 'Looks OK, I think.',
+            zh: '看着还行，我觉得。',
+            quality: 'ok',
+            feedback: '\"我觉得\"不如\"边角和胶带都完好\"这样的具体结论。',
+          },
+          {
+            en: 'Why do I check? If it\'s broken, that\'s your problem!',
+            zh: '为什么要检查？碎了就是你们的问题！',
+            quality: 'weak',
+            feedback: '当面不验、离店索赔，举证全在你自己；责任划分就是这么定的。',
+          },
+        ],
+        speechTip: 'corners 读 /ˈkɔː-nəz/；tape intact 连读 /teɪp-ɪn-ˈtækt/。',
+      },
+      {
+        system: {
+          en: 'Great. Anything else? We also take returns.',
+          zh: '很好。还需要别的吗？我们这里也能办退件。',
+        },
+        choices: [
+          {
+            en: 'Not today — but good to know you take returns. See you next parcel!',
+            zh: '今天不用——不过知道能办退件真好。下个包裹见！',
+            quality: 'best',
+            feedback: '接住有用信息+友好收尾，代收点从此变成你的固定据点。',
+          },
+          {
+            en: 'No, thanks. Bye.',
+            zh: '不用了，谢谢。拜。',
+            quality: 'ok',
+            feedback: '礼貌收尾；退件功能记下来以后用得上。',
+          },
+          {
+            en: 'Returns? That\'s the shop\'s job, not yours!',
+            zh: '退件？那是商家的事，轮不到你们！',
+            quality: 'weak',
+            feedback: '对方在免费提供便利，被你当成了多管闲事；好意不该被怼。',
+          },
+        ],
+        speechTip: 'returns 读 /rɪ-ˈtɜːnz/；next parcel 连读 /nekst-ˈpɑː-səl/。',
+      },
+      {
+        system: {
+          en: 'See you! Mind the step on your way out.',
+          zh: '回见！出门留意台阶。',
+        },
+        choices: [
+          {
+            en: 'Thanks for the quick service — have a good day!',
+            zh: '谢谢你们这么快——祝生意兴隆！',
+            quality: 'best',
+            feedback: '感谢+祝福，取件以微笑结束。',
+          },
+          {
+            en: 'Thanks. Bye!',
+            zh: '谢谢。拜！',
+            quality: 'ok',
+            feedback: '简洁自然；台阶提醒别忘，出门看脚下。',
+          },
+          {
+            en: 'The step? Fix your floor!',
+            zh: '台阶？把你们地板修修！',
+            quality: 'weak',
+            feedback: '善意的提醒换来一句指责；下次取件气氛可想而知。',
+          },
+        ],
+        speechTip: 'on your way out 连读 /ɒn-jɔː-ˈweɪ-aʊt/；step 读 /step/。',
+      },
+    ],
+    completion: {
+      en: 'Code shown, name matched, parcel checked, friendly exit — pickup points hold no more secrets for you.',
+      zh: '码给对了、名核过了、包裹验完、微笑离店——代收点从此对你没有秘密。',
+    },
+  },
+  {
+    id: 'a2-laundry-drop',
+    level: 'A2',
+    category: '服务',
+    title: 'Dropping Off a Winter Coat',
+    titleZh: '洗衣店送洗冬装',
+    minutes: 5,
+    intro: {
+      en: 'Your winter coat came back from a camping trip with mud on the sleeves. You drop it at the laundrette on the high street.',
+      zh: '冬装外套露营回来袖子上全是泥。你把它送到大街上的洗衣店。',
+    },
+    roles: {
+      system: { name: 'Laundry Assistant', nameZh: '洗衣店店员' },
+      user: { name: 'Customer', nameZh: '顾客' },
+    },
+    tips: [
+      '衣物+污渍一次说清："It\'s a down jacket — mud on the sleeves."',
+      '取件时间与价格一起确认。',
+      '取件凭据保管好，凭票取衣。',
+    ],
+    keyPhrases: [
+      { en: 'I\'d like this coat dry-cleaned.', zh: '这件外套要干洗。' },
+      { en: 'When will it be ready?', zh: '什么时候能取？' },
+      { en: 'It has mud stains on the sleeves.', zh: '袖子上有泥渍。' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Hello! What are we cleaning today?',
+          zh: '您好！今天洗什么？',
+        },
+        choices: [
+          {
+            en: 'This down jacket — dry-clean, please. It came back from camping with mud on the sleeves.',
+            zh: '这件羽绒服——干洗。露营回来袖子上全是泥。',
+            quality: 'best',
+            feedback: '衣物类型+污渍位置+来龙去脉一次讲全，预处理有的放矢。',
+          },
+          {
+            en: 'Wash this jacket, please.',
+            zh: '洗这件外套。',
+            quality: 'ok',
+            feedback: '诉求简单明确；污渍在哪、什么污渍没说，处理效果打折。',
+          },
+          {
+            en: 'Make it clean. All of it.',
+            zh: '洗干净。全都洗干净。',
+            quality: 'weak',
+            feedback: '没有衣况说明的\"全洗干净\"无从执行；干洗水洗也不清楚。',
+          },
+        ],
+        speechTip: 'down jacket 连读 /daʊn-ˈdʒæ-kɪt/；sleeves 读 /sliːvz/。',
+      },
+      {
+        system: {
+          en: 'Down jackets are 9 here. The mud may need a pre-treatment — no extra charge.',
+          zh: '羽绒服干洗 9 镑。泥渍可能需要预处理——不额外收费。',
+        },
+        choices: [
+          {
+            en: 'Pre-treatment sounds good — when will it be ready?',
+            zh: '预处理没问题——什么时候能取？',
+            quality: 'best',
+            feedback: '接受专业建议+确认取件时间，流程一次走完。',
+          },
+          {
+            en: 'OK, and it\'s ready when?',
+            zh: '好，那什么时候好？',
+            quality: 'ok',
+            feedback: '问了时间但没接预处理；泥渍不处理洗不干净。',
+          },
+          {
+            en: 'Nine?! My neighbour does it for three!',
+            zh: '9 镑？我邻居只要 3 镑！',
+            quality: 'weak',
+            feedback: '家用洗衣机洗不了干洗标准；比价比错了参照系。',
+          },
+        ],
+        speechTip: 'pre-treatment 读 /priː-ˈtriːt-mənt/；extra charge 读 /ˈek-strə-tʃɑːdʒ/。',
+      },
+      {
+        system: {
+          en: 'Thursday afternoon. Do you want a carry bag for the trip home?',
+          zh: '周四下午。回家路上要个手提袋吗？',
+        },
+        choices: [
+          {
+            en: 'Yes, please — and I\'ll keep the receipt in case of any issue.',
+            zh: '要——收据我会留着，万一有问题好出示。',
+            quality: 'best',
+            feedback: '接受袋子+主动保管凭据，售后通道提前打通。',
+          },
+          {
+            en: 'Yes, a bag.',
+            zh: '要个袋子。',
+            quality: 'ok',
+            feedback: '袋子要了；收据是取衣凭证，别忘了拿。',
+          },
+          {
+            en: 'Bags cost extra? Then no!',
+            zh: '袋子要钱？那不要了！',
+            quality: 'weak',
+            feedback: '猜价格再发脾气；先问一句\"袋子收费吗\"就不会误会。',
+          },
+        ],
+        speechTip: 'receipt 的 p 不发音，读 /rɪ-ˈsiːt/；carry bag 读 /ˈkæ-ri-bæɡ/。',
+      },
+      {
+        system: {
+          en: 'Bag\'s free with every order. Name and phone for the ticket?',
+          zh: '袋子每单免费。登记姓名和电话出取件单？',
+        },
+        choices: [
+          {
+            en: 'Li Wen, 07700 900123 — text me if it\'s ready early.',
+            zh: '李文，07700 900123——提前好的话发短信给我。',
+            quality: 'best',
+            feedback: '姓名电话给全+约好通知方式，取衣零等待。',
+          },
+          {
+            en: 'Li Wen. Phone is on the form.',
+            zh: '李文。电话在单子上。',
+            quality: 'ok',
+            feedback: '登记了但没说通知偏好；\"提前好发短信\"很实用。',
+          },
+          {
+            en: 'Don\'t need a ticket. You remember me, right?',
+            zh: '不用取件单。你记得我，对吧？',
+            quality: 'weak',
+            feedback: '店员每天接几十单；没有凭据取衣全靠赌。',
+          },
+        ],
+        speechTip: 'ready early 连读 /ˈre-di-ˈɜː-li/；ticket（取件单）读 /ˈtɪ-kɪt/。',
+      },
+      {
+        system: {
+          en: 'All set — ticket 042, ready Thursday after two.',
+          zh: '办好了——取件单 042，周四两点后可取。',
+        },
+        choices: [
+          {
+            en: 'Ticket 042, Thursday after two. What are your opening hours that day?',
+            zh: '取件单 042，周四两点后。那天营业到几点？',
+            quality: 'best',
+            feedback: '复述单号时间+确认营业时间，取件当天不跑空。',
+          },
+          {
+            en: 'OK, Thursday.',
+            zh: '好，周四。',
+            quality: 'ok',
+            feedback: '记下了日子；营业时间没问，白跑一趟就亏了。',
+          },
+          {
+            en: 'If it shrinks, you buy me a new one!',
+            zh: '缩水了你们赔我一件新的！',
+            quality: 'weak',
+            feedback: '还没洗就预告索赔；正规店的赔付规则写在票据上，按规则走。',
+          },
+        ],
+        speechTip: 'opening hours 连读 /ˈəʊ-pə-nɪŋ-ˈaʊ-əz/；shrinks 读 /ʃrɪŋks/。',
+      },
+      {
+        system: {
+          en: 'Nine to six every day. See you Thursday!',
+          zh: '每天 9 点到 6 点。周四见！',
+        },
+        choices: [
+          {
+            en: 'Perfect — see you Thursday, and thanks for the pre-treatment tip!',
+            zh: '太好了——周四见，谢谢你讲预处理！',
+            quality: 'best',
+            feedback: '确认时间+感谢专业建议，送洗收尾舒舒服服。',
+          },
+          {
+            en: 'Bye!',
+            zh: '拜！',
+            quality: 'ok',
+            feedback: '简短自然；周四带好取件单 042。',
+          },
+          {
+            en: 'You better not lose it!',
+            zh: '你最好别弄丢了！',
+            quality: 'weak',
+            feedback: '威胁式收尾没有意义；单据在手、电话在册，双方都有保障。',
+          },
+        ],
+        speechTip: 'tip（建议）读 /tɪp/；Thursday 读 /ˈθɜːz-deɪ/。',
+      },
+    ],
+    completion: {
+      en: 'Stains declared, price clear, ticket in pocket — the coat returns cleaner than the campfire found it.',
+      zh: '污渍报明、价格清楚、取件单在手——外套会比篝火见到它时更干净。',
+    },
+  },
+  {
+    id: 'a2-transit-card',
+    level: 'A2',
+    category: '出行',
+    title: 'Topping Up at the Metro Kiosk',
+    titleZh: '地铁亭充值公交卡',
+    minutes: 5,
+    intro: {
+      en: 'Your bus pass runs out today. At the metro kiosk you want to top up — and check if the weekly pass is better.',
+      zh: '你的公交卡今天到期。在地铁服务亭充值——顺便看看周票是不是更划算。',
+    },
+    roles: {
+      system: { name: 'Kiosk Staff', nameZh: '服务亭工作人员' },
+      user: { name: 'Passenger', nameZh: '乘客' },
+    },
+    tips: [
+      '充值报金额："Ten pounds, please."',
+      '通勤族算笔账：周票可能比单次充值划算。',
+      '小票留好，余额随时可查。',
+    ],
+    keyPhrases: [
+      { en: 'I\'d like to top up my card, please.', zh: '我要给卡充值。' },
+      { en: 'Is the weekly pass cheaper for me?', zh: '周票对我来说更便宜吗？' },
+      { en: 'Could I have a receipt?', zh: '能给我张小票吗？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Top-up or new card?',
+          zh: '充值还是办新卡？',
+        },
+        choices: [
+          {
+            en: 'Top-up, please — ten pounds. Also, is the weekly pass cheaper if I ride twice a day?',
+            zh: '充值——充 10 镑。另外，一天坐两趟的话周票更便宜吗？',
+            quality: 'best',
+            feedback: '充值金额+算账请求一起提，工作人员能直接给出最优方案。',
+          },
+          {
+            en: 'Top up. Ten pounds.',
+            zh: '充值。10 镑。',
+            quality: 'ok',
+            feedback: '充值干脆；通勤族的省钱问题没问，可能白花好几镑。',
+          },
+          {
+            en: 'Money in! Quick!',
+            zh: '充钱！快点！',
+            quality: 'weak',
+            feedback: '没有金额的\"充钱\"没法执行；排队时越催越慢。',
+          },
+        ],
+        speechTip: 'top up 连读 /tɒ-pʌp/；weekly pass 连读 /ˈwiː-kli-pɑːs/。',
+      },
+      {
+        system: {
+          en: 'Ten pounds done. Twice a day, five days a week — the weekly at 22 saves you about 8.',
+          zh: '10 镑充好了。每天两趟、每周五天——22 镑的周票能省 8 镑左右。',
+        },
+        choices: [
+          {
+            en: 'Then the weekly, please — same card?',
+            zh: '那就办周票——还是用这张卡吗？',
+            quality: 'best',
+            feedback: '听完测算立刻决策+确认载体，一趟办成两件事。',
+          },
+          {
+            en: 'OK, weekly... maybe. Is it active now?',
+            zh: '好，周票……也许吧。现在生效吗？',
+            quality: 'ok',
+            feedback: '决策犹豫了半拍；\"maybe\" 会让办理流程卡住。',
+          },
+          {
+            en: '22?! Highway robbery!',
+            zh: '22 镑？！明抢！',
+            quality: 'weak',
+            feedback: '帮您省 8 镑的方案被骂成抢劫；先听完整笔账再表态。',
+          },
+        ],
+        speechTip: 'saves you about 连读 /seɪvz-ju-ə-ˈbaʊt/；active 读 /ˈæk-tɪv/。',
+      },
+      {
+        system: {
+          en: 'Same card — one tap and it\'s active until Sunday.',
+          zh: '同一张卡——刷一下就生效，用到周日。',
+        },
+        choices: [
+          {
+            en: 'Until Sunday midnight, or Sunday morning?',
+            zh: '到周日午夜，还是周日早上？',
+            quality: 'best',
+            feedback: '生效边界问清，周日晚班机还是周早回家，差别就在这一问。',
+          },
+          {
+            en: 'Good. And the receipt?',
+            zh: '好。小票呢？',
+            quality: 'ok',
+            feedback: '要小票的习惯很好；有效期边界也值得确认一句。',
+          },
+          {
+            en: 'Tap tap tap, done? You people and your technology!',
+            zh: '刷刷刷，完事了？你们这些人和你们的技术！',
+            quality: 'weak',
+            feedback: '对技术发牢骚改变不了任何流程；问清规则才是正经事。',
+          },
+        ],
+        speechTip: 'midnight 读 /ˈmɪd-naɪt/；until 读 /ən-ˈtɪl/。',
+      },
+      {
+        system: {
+          en: 'Sunday end of service — you\'re covered for the last late bus. Receipt?',
+          zh: '到周日末班车结束——最后一班夜车也覆盖。要小票吗？',
+        },
+        choices: [
+          {
+            en: 'Yes, please — and can I check my balance on the machines by the gate?',
+            zh: '要——闸机那边的机器能查余额吗？',
+            quality: 'best',
+            feedback: '小票+自助查询渠道一起搞定，以后不用每次问人。',
+          },
+          {
+            en: 'Yes, receipt.',
+            zh: '要，小票。',
+            quality: 'ok',
+            feedback: '小票到手；\"在哪能自查余额\"再问一句更省心。',
+          },
+          {
+            en: 'Paper? Trees! No receipt!',
+            zh: '纸？环保！不要小票！',
+            quality: 'weak',
+            feedback: '环保情怀不能替你核对余额；小票十秒，纠纷一小时。',
+          },
+        ],
+        speechTip: 'end of service 连读 /end-əv-ˈsɜː-vɪs/；balance 读 /ˈbæ-ləns/。',
+      },
+      {
+        system: {
+          en: 'Balance shows on the yellow reader at every gate. Here\'s your receipt.',
+          zh: '余额在每个闸口的黄色读卡器上显示。这是小票。',
+        },
+        choices: [
+          {
+            en: 'Yellow reader at the gates — got it. Thanks for explaining!',
+            zh: '闸口的黄色读卡器——记住了。谢谢讲解！',
+            quality: 'best',
+            feedback: '复述要点+致谢，充值之旅满载而归。',
+          },
+          {
+            en: 'Thanks.',
+            zh: '谢谢。',
+            quality: 'ok',
+            feedback: '简洁有礼；黄色读卡器这个细节复述一遍更牢。',
+          },
+          {
+            en: 'Yellow? Blue? Whatever, I\'ll ask the driver every time!',
+            zh: '黄色？蓝色？随便，我每次问司机好了！',
+            quality: 'weak',
+            feedback: '放弃理解规则，把麻烦转嫁给司机；明明一句话就记住了。',
+          },
+        ],
+        speechTip: 'reader 读 /ˈriː-də/；at the gates 连读 /ət-ðə-ˈɡeɪts/。',
+      },
+      {
+        system: {
+          en: 'Happy travels! The 43 bus is your fastest link to the centre.',
+          zh: '一路顺风！43 路是去市中心最快的线路。',
+        },
+        choices: [
+          {
+            en: 'The 43 — noted! Thanks, have a good one!',
+            zh: '43 路——记下了！谢谢，祝顺利！',
+            quality: 'best',
+            feedback: '接住额外信息+祝福收尾，服务亭的好感度拉满。',
+          },
+          {
+            en: 'OK, thanks. Bye.',
+            zh: '好，谢谢。拜。',
+            quality: 'ok',
+            feedback: '礼貌合格；把\"43 路\"说回来更显用心。',
+          },
+          {
+            en: 'I know my buses better than you!',
+            zh: '我比你懂公交！',
+            quality: 'weak',
+            feedback: '免费的路况情报被怼了回去；好意领受不花一分钱。',
+          },
+        ],
+        speechTip: 'have a good one 读 /həv-ə-ɡʊd-ˈwʌn/；link to the centre 连读 /lɪŋk-tə-ðə-ˈsen-tə/。',
+      },
+    ],
+    completion: {
+      en: 'Ten topped, weekly unlocked, receipt in pocket — the city bus system just became your friend.',
+      zh: '10 镑充好、周票解锁、小票揣兜——城市公交系统刚刚成为你的朋友。',
+    },
+  },
+  {
+    id: 'a2-bike-shop',
+    level: 'A2',
+    category: '购物',
+    title: 'Buying Your First City Bike',
+    titleZh: '买第一辆城市自行车',
+    minutes: 6,
+    intro: {
+      en: 'You want a simple bike for short city rides — the shop, the market, the park. The assistant asks a few questions first.',
+      zh: '你想买辆简单的自行车在城里短途骑——去商店、集市、公园。店员先问了几个问题。',
+    },
+    roles: {
+      system: { name: 'Shop Assistant', nameZh: '车行店员' },
+      user: { name: 'Customer', nameZh: '顾客' },
+    },
+    tips: [
+      '用途+预算先说："City rides, under two hundred pounds."',
+      '试骑是权利："Could I take a test ride?"（能试骑吗？）',
+      '问保修与首月调校，购车不踩坑。',
+    ],
+    keyPhrases: [
+      { en: 'I need a bike for short city rides.', zh: '我需要一辆市区短途骑的车。' },
+      { en: 'Could I take a test ride?', zh: '我能试骑一下吗？' },
+      { en: 'Is a tune-up included?', zh: '包含首次调校吗？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Welcome! Riding for fun, commuting, or sport?',
+          zh: '欢迎！骑行是为了休闲、通勤还是运动？',
+        },
+        choices: [
+          {
+            en: 'Short city rides — the shop, the market, maybe the park. Budget around two hundred.',
+            zh: '市区短途——去商店、集市，可能去公园。预算 200 镑左右。',
+            quality: 'best',
+            feedback: '用途+场景+预算三个条件齐备，推荐立刻聚焦。',
+          },
+          {
+            en: 'City. How much is a bike?',
+            zh: '城市。自行车多少钱？',
+            quality: 'ok',
+            feedback: '方向对但没有预算和场景；推荐范围收不窄。',
+          },
+          {
+            en: 'The fastest bike you have! Money is no object!',
+            zh: '你们最快的车！钱不是问题！',
+            quality: 'weak',
+            feedback: '城市短途买竞速车纯属错配；先想清楚去哪骑。',
+          },
+        ],
+        speechTip: 'budget 读 /ˈbʌ-dʒɪt/；commuting 读 /kə-ˈmjuː-tɪŋ/。',
+      },
+      {
+        system: {
+          en: 'Then a city hybrid. We have two at 180 and 220 — the 180 suits your budget.',
+          zh: '那就是城市通勤混合款。有两辆，180 和 220——180 那辆符合你的预算。',
+        },
+        choices: [
+          {
+            en: 'Show me the 180 one — what\'s different from the 220?',
+            zh: '给我看 180 那辆——它和 220 差在哪？',
+            quality: 'best',
+            feedback: '按预算锁定+追问差异，买得明白才不后悔。',
+          },
+          {
+            en: 'OK, show me the cheaper.',
+            zh: '好，看便宜的那辆。',
+            quality: 'ok',
+            feedback: '决策快；两辆的差别问一句，值不值一目了然。',
+          },
+          {
+            en: 'The cheapest on the wall. Don\'t explain.',
+            zh: '墙上最便宜的。不用解释。',
+            quality: 'weak',
+            feedback: '拒绝了解差异，最容易买到不合适的车；解释是免费的。',
+          },
+        ],
+        speechTip: 'hybrid 读 /ˈhaɪ-brɪd/；different from 读 /ˈdɪ-frent-frəm/。',
+      },
+      {
+        system: {
+          en: 'The 220 has lighter wheels and a better saddle — nice, but not necessary for short rides.',
+          zh: '220 那辆轮组更轻、坐垫更好——不错，但短途骑行并非必需。',
+        },
+        choices: [
+          {
+            en: 'Short rides it is. Could I take a test ride round the block?',
+            zh: '那就短途款。能绕街区试骑一圈吗？',
+            quality: 'best',
+            feedback: '决策讲清理由+行使试骑权利，购车流程标准动作。',
+          },
+          {
+            en: 'Fine, the 180.',
+            zh: '行，就 180。',
+            quality: 'ok',
+            feedback: '接受推荐；不试骑就掏钱，坐垫合不合身全凭运气。',
+          },
+          {
+            en: 'Who needs test rides? Bikes are bikes!',
+            zh: '谁要试骑？自行车不都一样！',
+            quality: 'weak',
+            feedback: '车架尺寸、刹车手感差异很大；\"都一样\"的人常常退货。',
+          },
+        ],
+        speechTip: 'saddle 读 /ˈsæ-dəl/；round the block 连读 /raʊnd-ðə-blɒk/。',
+      },
+      {
+        system: {
+          en: 'Of course — helmet on, five minutes. Mind the tram rails outside.',
+          zh: '当然——戴上头盔，骑五分钟。小心外面的电车轨道。',
+        },
+        choices: [
+          {
+            en: 'Feels light and the brakes bite well. Does it come with lights?',
+            zh: '骑感很轻，刹车也很跟手。带车灯吗？',
+            quality: 'best',
+            feedback: '反馈试骑感受+追问安全配置，试骑价值全额兑现。',
+          },
+          {
+            en: 'It\'s fine. I\'ll take it.',
+            zh: '还行。我要了。',
+            quality: 'ok',
+            feedback: '决定快；说清\"哪里好\"（轻、刹车灵）下次换车更有参照。',
+          },
+          {
+            en: 'Too slow! Can you make it faster?!',
+            zh: '太慢了！能让它快一点吗？！',
+            quality: 'weak',
+            feedback: '城市通勤车的速度上限是设计好的；要快去看公路车，价格另算。',
+          },
+        ],
+        speechTip: 'brakes 读 /breɪks/；tram rails 连读 /træm-ˈreɪlz/。',
+      },
+      {
+        system: {
+          en: 'Front and rear lights included, plus a free tune-up after your first month.',
+          zh: '前后车灯都含，购车满一个月还送一次免费调校。',
+        },
+        choices: [
+          {
+            en: 'A free tune-up after a month — that\'s a deal. Can you adjust the saddle height now?',
+            zh: '一个月后免费调校——成交。现在能调一下坐垫高度吗？',
+            quality: 'best',
+            feedback: '确认权益+当场调试，提车即可舒适上路。',
+          },
+          {
+            en: 'Good. Wrap it up.',
+            zh: '好。包起来吧。',
+            quality: 'ok',
+            feedback: '成交利落；坐垫高度这种小事当场解决更省心。',
+          },
+          {
+            en: 'Tune-up? I fix things with duct tape!',
+            zh: '调校？我用胶带修东西！',
+            quality: 'weak',
+            feedback: '白送的调校都拒绝，刹车偏了再想起就晚了；玩笑要分场合。',
+          },
+        ],
+        speechTip: 'tune-up 读 /ˈtjuːn-ʌp/；saddle height 连读 /ˈsæ-dəl-haɪt/。',
+      },
+      {
+        system: {
+          en: 'Saddle set for your height. Enjoy the new wheels — ring the bell twice if you pass the shop!',
+          zh: '坐垫按你的身高调好了。新座驾愉快——路过店门口按两声铃！',
+        },
+        choices: [
+          {
+            en: 'Two rings for you then — thanks for all the patient advice!',
+            zh: '那我一定按两声——谢谢你这么耐心的讲解！',
+            quality: 'best',
+            feedback: '接住玩笑+致谢，买车变成一段愉快的开始。',
+          },
+          {
+            en: 'Thanks. Bye!',
+            zh: '谢谢。拜！',
+            quality: 'ok',
+            feedback: '简短自然；一个月后记得回来做免费调校。',
+          },
+          {
+            en: 'If it squeaks next week, I return it!',
+            zh: '下周要是有异响，我就退货！',
+            quality: 'weak',
+            feedback: '还没出门先立规矩；异响属于免费调校范围，按流程来就好。',
+          },
+        ],
+        speechTip: 'wheels 读 /wiːlz/；ring the bell 连读 /rɪŋ-ðə-bel/。',
+      },
+    ],
+    completion: {
+      en: 'Use case clear, budget respected, test ride taken, tune-up booked — city riding starts on the right saddle.',
+      zh: '用途明确、预算守住、试骑到位、调校预约——城市骑行从合适的坐垫开始。',
+    },
+  },
+  {
+    id: 'a2-volunteer-signup',
+    level: 'A2',
+    category: '社区',
+    title: 'Signing Up at the Community Garden',
+    titleZh: '社区花园志愿者报名',
+    minutes: 5,
+    intro: {
+      en: 'The community garden is looking for weekend volunteers. You stop by their table at the neighbourhood fair.',
+      zh: '社区花园在招周末志愿者。你在社区集市上路过他们的摊位。',
+    },
+    roles: {
+      system: { name: 'Coordinator', nameZh: '组织者' },
+      user: { name: 'Resident', nameZh: '居民' },
+    },
+    tips: [
+      '介绍自己带一句特长："I can do watering and simple digging."',
+      '问时间与频次："How often do you meet?"',
+      '首次参加问培训："Is there any training first?"',
+    ],
+    keyPhrases: [
+      { en: 'I\'d like to volunteer at the garden.', zh: '我想去花园做志愿者。' },
+      { en: 'How often do you meet?', zh: '你们多久活动一次？' },
+      { en: 'Do I need any training first?', zh: '参加前需要培训吗？' },
+    ],
+    turns: [
+      {
+        system: {
+          en: 'Hi! Interested in the community garden?',
+          zh: '你好！对社区花园感兴趣吗？',
+        },
+        choices: [
+          {
+            en: 'Yes — I live two streets away and I\'d like to help on weekends. What kind of tasks do volunteers do?',
+            zh: '感兴趣——我住两条街外，周末想帮忙。志愿者都做些什么？',
+            quality: 'best',
+            feedback: '住址拉近距离+主动询问任务，报名立刻进入正题。',
+          },
+          {
+            en: 'Yes. How to join?',
+            zh: '感兴趣。怎么加入？',
+            quality: 'ok',
+            feedback: '意向明确；说说你自己住哪、能帮什么，对方好安排。',
+          },
+          {
+            en: 'I want a free allotment. Volunteering is just the price, right?',
+            zh: '我想要块免费地块。做志愿者就是付的门票吧？',
+            quality: 'weak',
+            feedback: '把志愿当交易，心态一开始就不对；志同道合才走得远。',
+          },
+        ],
+        speechTip: 'volunteer 读 /ˌvɒ-lən-ˈtɪə/；allotment 读 /ə-ˈlɒt-mənt/。',
+      },
+      {
+        system: {
+          en: 'Watering, weeding, planting — and this month, building raised beds.',
+          zh: '浇水、除草、种植——这个月还要搭高架苗床。',
+        },
+        choices: [
+          {
+            en: 'Watering and planting suit me. How often do you meet?',
+            zh: '浇水和种植适合我。你们多久活动一次？',
+            quality: 'best',
+            feedback: '按特长认领任务+确认频次，双向匹配高效。',
+          },
+          {
+            en: 'OK. When?',
+            zh: '好。什么时候？',
+            quality: 'ok',
+            feedback: '问了时间但没挑任务；先说能做什么，安排更顺。',
+          },
+          {
+            en: 'Building? I only do sitting jobs!',
+            zh: '搭架子？我只做坐着干的活！',
+            quality: 'weak',
+            feedback: '园艺活需要的是搭把手不是挑工种；从简单的开始也无妨，别先推。',
+          },
+        ],
+        speechTip: 'weeding 读 /ˈwiː-dɪŋ/；raised beds 连读 /reɪzd-bedz/。',
+      },
+      {
+        system: {
+          en: 'Saturday mornings, nine to eleven — come when you can, no minimum hours.',
+          zh: '周六早上 9 点到 11 点——有空就来，没有最低时长要求。',
+        },
+        choices: [
+          {
+            en: 'Saturday mornings work. Do I need any training first?',
+            zh: '周六早上没问题。参加前需要培训吗？',
+            quality: 'best',
+            feedback: '时间敲定+问培训，第一次去不慌不忙。',
+          },
+          {
+            en: 'OK. Saturday.',
+            zh: '好。周六。',
+            quality: 'ok',
+            feedback: '时间记住了；工具怎么用这种培训问题值得问。',
+          },
+          {
+            en: 'Nine? Too early! Move it to lunchtime!',
+            zh: '9 点？太早了！挪到中午吧！',
+            quality: 'weak',
+            feedback: '园艺要趁凉快干活，9 点已是安排过的；新来的先适应节奏。',
+          },
+        ],
+        speechTip: 'minimum hours 连读 /ˈmɪ-nɪ-məm-ˈaʊ-əz/；training 读 /ˈtreɪ-nɪŋ/。',
+      },
+      {
+        system: {
+          en: 'A ten-minute intro on your first day covers the tools. Bring gloves and water.',
+          zh: '首日有 10 分钟的工具讲解。带好手套和水。',
+        },
+        choices: [
+          {
+            en: 'Gloves and water, ten-minute intro — easy. Should I sign up somewhere?',
+            zh: '手套和水，10 分钟讲解——简单。要在哪里登记吗？',
+            quality: 'best',
+            feedback: '复述要点+主动问登记流程，报名一次到位。',
+          },
+          {
+            en: 'OK. And sign where?',
+            zh: '好。在哪儿签？',
+            quality: 'ok',
+            feedback: '问到了登记；手套和水这两样别忘带。',
+          },
+          {
+            en: 'I never wear gloves. My hands are strong!',
+            zh: '我从不戴手套。我的手很有力！',
+            quality: 'weak',
+            feedback: '手套防刺防过敏不是力气问题；老志愿者的建议要听。',
+          },
+        ],
+        speechTip: 'gloves 读 /ɡlʌvz/；sign up 连读 /saɪ-nʌp/。',
+      },
+      {
+        system: {
+          en: 'Write your name here — welcome aboard, Li! This Saturday, by the tool shed.',
+          zh: '在这里写名字——欢迎加入，小李！本周六，工具棚前见。',
+        },
+        choices: [
+          {
+            en: 'Done — Li Wen. Anything I can bring besides gloves?',
+            zh: '写好了——李文。除了手套还要带什么吗？',
+            quality: 'best',
+            feedback: '完成登记+追问准备清单，第一天就能像个老队员。',
+          },
+          {
+            en: 'OK, signed.',
+            zh: '好，签了。',
+            quality: 'ok',
+            feedback: '登记完成；工具棚的位置周六记得找对地方。',
+          },
+          {
+            en: 'Write it for me. My handwriting is art.',
+            zh: '帮我写吧。我的字迹是艺术。',
+            quality: 'weak',
+            feedback: '自己的名字自己签，这是志愿者的第一份责任。',
+          },
+        ],
+        speechTip: 'tool shed 连读 /ˈtuːl-ʃed/；aboard 读 /ə-ˈbɔːd/。',
+      },
+      {
+        system: {
+          en: 'Just yourself — and maybe spare seeds if you have any. See you Saturday!',
+          zh: '带上你自己就行——有多余的种子也可以带些。周六见！',
+        },
+        choices: [
+          {
+            en: 'Seeds I can do — see you Saturday at nine!',
+            zh: '种子没问题——周六九点见！',
+            quality: 'best',
+            feedback: '接住建议+复述时间，志愿之旅顺利启程。',
+          },
+          {
+            en: 'See you!',
+            zh: '见！',
+            quality: 'ok',
+            feedback: '简短热情；周六 9 点工具棚，别忘了。',
+          },
+          {
+            en: 'Seeds cost money! I bring myself only!',
+            zh: '种子要钱！我只带我自己！',
+            quality: 'weak',
+            feedback: '"maybe" 是可选项不是摊派；有余力再带，没必要先呛声。',
+          },
+        ],
+        speechTip: 'spare seeds 连读 /speə-siːdz/；Saturday at nine 连读 /ˈsæ-tə-deɪ-ət-ˈnaɪn/。',
+      },
+    ],
+    completion: {
+      en: 'Motives clear, tasks matched, gloves packed — the garden gains a weekend friend.',
+      zh: '动机真诚、任务对路、手套备好——社区花园多了一位周末之友。',
     },
   },
 ];
