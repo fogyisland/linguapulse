@@ -30,6 +30,14 @@ import { mergeWordbookEntries } from './wordbook.js';
 const JSON_CONTENT_READONLY_ERROR =
   '当前使用 JSON 存储，绘本内容为只读种子；如需在线纠错请切换到 MySQL 存储。';
 
+/** Profile fields holding personal TTS voice overrides; all optional. */
+export const USER_VOICE_PATCH_FIELDS = [
+  'preferredVoice',
+  'preferredReadingVoice',
+  'preferredDialogueVoice',
+  'preferredChineseVoice',
+];
+
 /**
  * Lightweight JSON-backed persistence store for users, tracked learning
  * attempts, progress snapshots, synced device settings and custom lessons.
@@ -223,6 +231,9 @@ export class CloudStore {
       targetLevel: user.targetLevel || 'B1',
       dailyGoalXp: user.dailyGoalXp ?? 50,
       preferredVoice: user.preferredVoice || '',
+      preferredReadingVoice: user.preferredReadingVoice || '',
+      preferredDialogueVoice: user.preferredDialogueVoice || '',
+      preferredChineseVoice: user.preferredChineseVoice || '',
       createdAt: user.createdAt,
       lastLoginAt: user.lastLoginAt || null,
     };
@@ -246,15 +257,17 @@ export class CloudStore {
       const goal = Number(patch.dailyGoalXp);
       if (Number.isFinite(goal)) user.dailyGoalXp = Math.min(500, Math.max(10, Math.round(goal)));
     }
-    // Personal TTS voice: empty string clears the override so the site-wide
+    // Personal TTS voices: empty string clears an override so the site-wide
     // voice chain applies again; a value must already be a validated Edge TTS
     // short name (the API layer enforces the same charset the TTS proxy does).
-    if (typeof patch.preferredVoice === 'string') {
-      const voice = patch.preferredVoice.trim();
-      if (voice === '') {
-        user.preferredVoice = '';
-      } else if (/^[A-Za-z0-9-]{1,64}$/.test(voice)) {
-        user.preferredVoice = voice;
+    // `preferredVoice` is the personal default; the scene fields take
+    // precedence over it for their specific playback scene.
+    for (const field of USER_VOICE_PATCH_FIELDS) {
+      if (typeof patch[field] === 'string') {
+        const voice = patch[field].trim();
+        if (voice === '' || /^[A-Za-z0-9-]{1,64}$/.test(voice)) {
+          user[field] = voice;
+        }
       }
     }
     user.updatedAt = new Date().toISOString();

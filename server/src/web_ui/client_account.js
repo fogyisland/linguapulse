@@ -275,7 +275,7 @@ async function loadAccount() {
     loadAdminVoiceCatalog()
       .catch(() => {})
       .finally(() => {
-        if (accountProfile) renderProfileVoiceField(accountProfile.user && accountProfile.user.preferredVoice);
+        if (accountProfile) renderProfileVoiceFields(accountProfile.user);
       });
   } catch (err) {
     if (requestId !== st.requestId) return;
@@ -329,7 +329,7 @@ function renderProfilePage(data, securityData) {
   $id('profileEmail').value = user.email || '';
   $id('profileTargetLevel').value = user.targetLevel || 'B1';
   $id('profileDailyGoal').value = user.dailyGoalXp ?? 50;
-  renderProfileVoiceField(user.preferredVoice);
+  renderProfileVoiceFields(user);
   renderAvatarPicker(user.avatarColor || '#2563eb');
   renderProfileSecurity(securityData && securityData.security, securityData && securityData.items);
 }
@@ -559,7 +559,7 @@ function renderAccount(data) {
   $id('profileEmail').value = user.email || '';
   $id('profileTargetLevel').value = user.targetLevel || 'B1';
   $id('profileDailyGoal').value = user.dailyGoalXp ?? 50;
-  renderProfileVoiceField(user.preferredVoice);
+  renderProfileVoiceFields(user);
   renderAvatarPicker(user.avatarColor || '#2563eb');
 
   // Cloud settings (device/sync config stored by the app).
@@ -1128,47 +1128,65 @@ function renderAvatarPicker(selected) {
     'data-lp-click="selectAvatarColor" data-lp-args="' + lpJsonArgs([c]) + '" aria-label="选择头像颜色 ' + c + '"></button>').join('');
 }
 
+/** Profile voice slots: id, label for the "empty" option note and storage field. */
+const PROFILE_VOICE_FIELDS = [
+  { id: 'profilePreferredVoice', emptyLabel: '跟随站点默认' },
+  { id: 'profilePreferredReadingVoice', emptyLabel: '（留空 = 跟随默认朗读音色）' },
+  { id: 'profilePreferredDialogueVoice', emptyLabel: '（留空 = 跟随默认朗读音色）' },
+  { id: 'profilePreferredChineseVoice', emptyLabel: '（留空 = 跟随站点中文播音）' },
+];
+
 /**
- * Renders the personal TTS voice select: "follow site default" plus the
+ * Renders the four personal TTS voice selects: "follow site default" plus the
  * grouped Edge TTS catalogue (synced upstream list when available, bundled
  * curated groups otherwise) plus a custom sentinel for catalogue-external
  * names. Shared helpers come from the admin bundle section.
  */
-function renderProfileVoiceField(preferredVoice) {
-  const select = $id('profilePreferredVoice');
-  const custom = $id('profilePreferredVoiceCustom');
-  if (!select || !custom) return;
-  const value = String(preferredVoice || '').trim();
+function renderProfileVoiceFields(user) {
+  const values = {
+    profilePreferredVoice: user && user.preferredVoice,
+    profilePreferredReadingVoice: user && user.preferredReadingVoice,
+    profilePreferredDialogueVoice: user && user.preferredDialogueVoice,
+    profilePreferredChineseVoice: user && user.preferredChineseVoice,
+  };
   const groups = typeof buildAdminVoiceGroups === 'function' ? buildAdminVoiceGroups() : [];
   const known = new Set(groups.flatMap((group) => group.voices.map((voice) => voice.name)));
-  const isCustom = value !== '' && !known.has(value);
-  const parts = ['<option value=""' + (value === '' ? ' selected' : '') + '>跟随站点默认</option>'];
-  groups.forEach((group) => {
-    parts.push('<optgroup label="' + esc(group.label) + '">');
-    group.voices.forEach((voice) => {
-      const label = voice.note ? voice.name + '（' + voice.note + '）' : voice.name;
-      parts.push(
-        '<option value="' + esc(voice.name) + '"' + (value === voice.name ? ' selected' : '') + '>' +
-        esc(label) + '</option>',
-      );
+  for (const field of PROFILE_VOICE_FIELDS) {
+    const select = $id(field.id);
+    const custom = $id(field.id + 'Custom');
+    if (!select || !custom) continue;
+    const value = String(values[field.id] || '').trim();
+    const isCustom = value !== '' && !known.has(value);
+    const parts = ['<option value=""' + (value === '' ? ' selected' : '') + '>' + esc(field.emptyLabel) + '</option>'];
+    groups.forEach((group) => {
+      parts.push('<optgroup label="' + esc(group.label) + '">');
+      group.voices.forEach((voice) => {
+        const label = voice.note ? voice.name + '（' + voice.note + '）' : voice.name;
+        parts.push(
+          '<option value="' + esc(voice.name) + '"' + (value === voice.name ? ' selected' : '') + '>' +
+          esc(label) + '</option>',
+        );
+      });
+      parts.push('</optgroup>');
     });
-    parts.push('</optgroup>');
-  });
-  parts.push('<option value="__custom__"' + (isCustom ? ' selected' : '') + '>自定义音色（手动输入名称）</option>');
-  select.innerHTML = parts.join('');
-  custom.hidden = !isCustom;
-  if (isCustom) custom.value = value;
+    parts.push('<option value="__custom__"' + (isCustom ? ' selected' : '') + '>自定义音色（手动输入名称）</option>');
+    select.innerHTML = parts.join('');
+    custom.hidden = !isCustom;
+    if (isCustom) custom.value = value;
+  }
 }
 
 // One-time wiring: the sentinel option swaps in the free-text input.
-(function initProfileVoiceField() {
-  const select = $id('profilePreferredVoice');
-  const custom = $id('profilePreferredVoiceCustom');
-  if (!select || !custom) return;
-  select.addEventListener('change', () => {
-    custom.hidden = select.value !== '__custom__';
-    if (!custom.hidden && !custom.value) custom.focus();
-  });
+(function initProfileVoiceFields() {
+  for (const field of PROFILE_VOICE_FIELDS) {
+    const select = $id(field.id);
+    const custom = $id(field.id + 'Custom');
+    if (!select || !custom) return;
+    select.addEventListener('change', () => {
+      custom.hidden = select.value !== '__custom__';
+      if (!custom.hidden && !custom.value) custom.focus();
+    });
+  }
 })();
 
 function selectAvatarColor(color) {
@@ -1176,6 +1194,18 @@ function selectAvatarColor(color) {
   avatar.style.background = color;
   avatar.dataset.color = color;
   renderAvatarPicker(color);
+}
+
+/** Reads one profile voice slot (select + hidden custom input) into a body field. */
+function readProfileVoiceField(fieldId, body) {
+  const select = $id(fieldId);
+  let voice = select ? String(select.value || '').trim() : '';
+  if (voice === '__custom__') {
+    const custom = $id(fieldId + 'Custom');
+    voice = custom ? String(custom.value || '').trim() : '';
+  }
+  const bodyField = fieldId === 'profilePreferredVoice' ? 'preferredVoice' : fieldId.replace('profilePreferred', 'preferred');
+  body[bodyField] = voice;
 }
 
 async function saveProfile() {
@@ -1189,18 +1219,13 @@ async function saveProfile() {
       dailyGoalXp: Number($id('profileDailyGoal').value),
       avatarColor: $id('accountAvatar').dataset.color || accountProfile?.user?.avatarColor,
     };
-    const voiceSelect = $id('profilePreferredVoice');
-    let preferredVoice = voiceSelect ? voiceSelect.value : '';
-    if (preferredVoice === '__custom__') {
-      preferredVoice = $id('profilePreferredVoiceCustom').value.trim();
-    }
-    body.preferredVoice = preferredVoice;
+    for (const field of PROFILE_VOICE_FIELDS) readProfileVoiceField(field.id, body);
     const data = await api('/api/users/me/profile', { method: 'PUT', body });
     accountProfile.user = data.user;
     state.username = data.user.username;
-    // Make the personal voice effective for playback in this session right
+    // Make the personal voices effective for playback in this session right
     // away, without waiting for the next reload.
-    setUserVoicePreference(data.user.preferredVoice);
+    applyUserVoicePayload(data.user);
     setStatus('资料已保存到云端', false, 'profileSaveStatus');
     toast('个人资料已更新', 'ok');
     renderAccount(accountProfile);

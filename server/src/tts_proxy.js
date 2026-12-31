@@ -125,14 +125,25 @@ export async function handleTtsSpeech(req, res, { store, url }) {
   }
   const payload = parsed.payload;
 
-  // Personal voice override: a signed-in user with a preferred voice gets it
-  // applied to every synthesis request (reading and dialogue alike), taking
-  // precedence over the site-wide voice the client derived. Must happen before
-  // the cache key is built so each user voice caches its own audio files.
-  // Voice-picker demo previews (payload.preview) skip the override so the
-  // caller hears exactly the voice they are auditioning.
+  // Personal voice override: a signed-in user without scene-specific voice
+  // overrides gets their preferred voice applied to every synthesis request,
+  // taking precedence over the site-wide voice the client derived. Once any
+  // scene override exists the client is expected to resolve the effective
+  // voice itself (user scene voice -> user default -> site chain), so the
+  // proxy must not stomp the requested voice with the personal default.
+  // Must happen before the cache key is built so each user voice caches its
+  // own audio files. Voice-picker demo previews (payload.preview) skip the
+  // override so the caller hears exactly the voice they are auditioning.
+  const userRecord = caller.kind === 'user' ? caller.user || null : null;
+  const hasSceneVoiceOverride =
+    userRecord &&
+    ['preferredReadingVoice', 'preferredDialogueVoice', 'preferredChineseVoice'].some(
+      (field) => String(userRecord[field] || '').trim() !== '',
+    );
   const preferredVoice =
-    caller.kind === 'user' ? String(caller.user?.preferredVoice || '').trim() : '';
+    userRecord && !hasSceneVoiceOverride
+      ? String(userRecord.preferredVoice || '').trim()
+      : '';
   if (!payload.preview && preferredVoice && preferredVoice !== payload.voice) {
     payload.voice = preferredVoice;
   }

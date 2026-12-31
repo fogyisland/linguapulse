@@ -49,18 +49,37 @@ const siteVoiceSettings = {
 };
 
 /**
- * Personal TTS voice chosen by the signed-in user in their profile. When set
- * it takes precedence over the site-wide voice chain for every playback
- * scene; an empty string means "follow the site default".
+ * Personal TTS voices chosen by the signed-in user on their profile page.
+ * Mirrors the site voice chain: `defaultVoice` is the personal fallback and
+ * the scene fields win for their specific playback scene; an empty field
+ * means "follow the site setting for that slot". When all four are empty the
+ * whole site chain applies unchanged.
  */
-let userVoicePreference = '';
+const userVoiceSettings = {
+  defaultVoice: '',
+  readingVoice: '',
+  dialogueVoice: '',
+  chineseVoice: '',
+};
 
-function setUserVoicePreference(voice) {
-  const normalized = String(voice || '').trim();
-  if (userVoicePreference === normalized) return;
-  userVoicePreference = normalized;
-  // The browser-voice cache is keyed by the resolved name, so no extra
-  // invalidation is needed once future lookups use the new preference.
+/** Applies a partial personal-voice patch (trimmed strings only). */
+function setUserVoiceSettings(voices) {
+  if (!voices || typeof voices !== 'object') return;
+  for (const key of Object.keys(userVoiceSettings)) {
+    const value = voices[key];
+    if (typeof value === 'string') userVoiceSettings[key] = value.trim();
+  }
+}
+
+/** Reads the personal voice slots off a publicUser-style payload. */
+function applyUserVoicePayload(user) {
+  if (!user || typeof user !== 'object') return;
+  setUserVoiceSettings({
+    defaultVoice: user.preferredVoice || '',
+    readingVoice: user.preferredReadingVoice || '',
+    dialogueVoice: user.preferredDialogueVoice || '',
+    chineseVoice: user.preferredChineseVoice || '',
+  });
 }
 
 /* Fallback copy of the CEFR guide served by /api/lessons (levels.js). */
@@ -644,21 +663,24 @@ function voiceSceneForLesson(lesson) {
   return 'reading';
 }
 
-/** Configured TTS voice id for a playback scene, falling back to defaultVoice.
-    The signed-in user's preferred voice (profile setting) wins over the whole
-    site chain when present. */
+/** Configured TTS voice id for a playback scene. Precedence: the signed-in
+    user's scene override, their personal default, then the site scene voice
+    and finally the site default. */
 function voiceNameForScene(scene) {
-  if (userVoicePreference) return userVoicePreference;
   const key = scene === 'dialogue' ? 'dialogueVoice' : 'readingVoice';
-  return siteVoiceSettings[key] || siteVoiceSettings.defaultVoice || '';
+  return userVoiceSettings[key]
+    || userVoiceSettings.defaultVoice
+    || siteVoiceSettings[key]
+    || siteVoiceSettings.defaultVoice
+    || '';
 }
 
-/** Fetches the personal voice preference for the restored session (if any). */
+/** Fetches the personal voice overrides for the restored session (if any). */
 async function loadPreferredVoice() {
   if (!state.token) return;
   try {
     const data = await api('/api/users/me/settings');
-    setUserVoicePreference(data && data.preferredVoice);
+    applyUserVoicePayload(data);
   } catch (err) {
     console.warn('[voice] Failed to load preferred voice:', err && err.message);
   }
@@ -695,16 +717,20 @@ function findBrowserVoiceByName(voiceName) {
 }
 
 /**
- * Picks the browser voice for Chinese narration: the admin-configured
- * 中文播音音色 when it maps to an installed voice, otherwise any local
- * Chinese voice, otherwise null (the engine picks its default zh speaker).
+ * Picks the browser voice for Chinese narration. Precedence: the user's
+ * personal 中文播音音色, their personal default (when it is a zh voice), the
+ * site-configured 中文播音音色, the site default (zh only), and finally any
+ * local Chinese voice; null lets the engine pick its default zh speaker.
  */
 function resolveChineseBrowserVoice() {
   if (!('speechSynthesis' in window)) return null;
   const voices = window.speechSynthesis.getVoices() || [];
   if (!voices.length) return null;
-  const configured = String(siteVoiceSettings.chineseVoice || '').trim()
-    || (/^zh/i.test(String(userVoicePreference || '').trim()) ? userVoicePreference.trim() : '');
+  const personalZh = userVoiceSettings.chineseVoice
+    || (/^zh/i.test(userVoiceSettings.defaultVoice) ? userVoiceSettings.defaultVoice : '');
+  const siteZh = siteVoiceSettings.chineseVoice
+    || (/^zh/i.test(siteVoiceSettings.defaultVoice) ? siteVoiceSettings.defaultVoice : '');
+  const configured = personalZh || siteZh;
   const exact = configured ? findBrowserVoiceByName(configured) : null;
   if (exact) return exact;
   return voices.find((v) => /^zh/i.test(v.lang || '')) || null;
@@ -891,19 +917,44 @@ function speakAdminVoiceDemo(fieldId) {
   speakVoiceSample(voice);
 }
 
-/** Demo handler for the personal profile voice picker. */
-function speakProfileVoiceDemo() {
-  const select = $id('profilePreferredVoice');
-  const custom = $id('profilePreferredVoiceCustom');
+/**
+ * Demo handler for the four personal profile voice pickers. `fieldId` names
+ * one of the profile voice selects; when left empty ("follow site") the
+ * audition falls back to the voice that would actually play for that scene.
+ */
+function speakProfileVoiceDemo(fieldId) {
+  const id = fieldId || 'profilePreferredVoice';
+  const select = $id(id);
+  const custom = $id(id + 'Custom');
   let voice = select ? String(select.value || '').trim() : '';
   if (voice === '__custom__') {
     voice = custom ? String(custom.value || '').trim() : '';
   }
   if (!voice) {
-    // "Follow site default": audition the site default voice instead.
-    voice = String(siteVoiceSettings.defaultVoice || '').trim();
+    // Empty slot ("follow the chain"): audition whichever voice playback
+    // would actually resolve for this slot — mirrors voiceNameForScene and
+    // resolveChineseBrowserVoice, using configured TTS ids only so the cloud
+    // audition stays valid.
+    if (id === 'profilePreferredVoice') {
+      voice = userVoiceSettings.defaultVoice || siteVoiceSettings.defaultVoice || '';
+    } else if (id === 'profilePreferredChineseVoice') {
+      voice = userVoiceSettings.chineseVoice
+        || (/^zh/i.test(userVoiceSettings.defaultVoice) ? userVoiceSettings.defaultVoice : '')
+        || siteVoiceSettings.chineseVoice
+        || (/^zh/i.test(siteVoiceSettings.defaultVoice) ? siteVoiceSettings.defaultVoice : '')
+        || '';
+    } else {
+      const key = id === 'profilePreferredDialogueVoice' ? 'dialogueVoice' : 'readingVoice';
+      voice = userVoiceSettings[key] || userVoiceSettings.defaultVoice
+        || siteVoiceSettings[key] || siteVoiceSettings.defaultVoice || '';
+    }
   }
-  voiceDemoButton = document.querySelector('[data-lp-click="speakProfileVoiceDemo"]');
+  voiceDemoButton = Array.from(document.querySelectorAll('[data-lp-click="speakProfileVoiceDemo"]'))
+    .find((btn) => {
+      try { return (JSON.parse(btn.dataset.lpArgs || '[]')[0] || 'profilePreferredVoice') === id; } catch (err) {
+        return id === 'profilePreferredVoice';
+      }
+    }) || null;
   speakVoiceSample(voice);
 }
 
@@ -2202,7 +2253,7 @@ async function authRequest(path, mode = authMode) {
     const returnTarget = authNextTarget(readAuthQuery().next);
     state.token = data.token;
     state.username = data.user.username;
-    setUserVoicePreference(data.user && data.user.preferredVoice);
+    applyUserVoicePayload(data.user);
     localStorage.setItem('lp_token', state.token);
     localStorage.setItem('lp_username', state.username);
     setRole(data.user.role || 'user');
@@ -2243,7 +2294,7 @@ function logoutAccount(options = {}) {
     }).catch((err) => console.warn('[auth] Failed to revoke session:', err));
   }
   state.token = ''; state.username = ''; state.role = ''; state.history = []; state.progress = null;
-  setUserVoicePreference('');
+  setUserVoiceSettings({ defaultVoice: '', readingVoice: '', dialogueVoice: '', chineseVoice: '' });
   localStorage.removeItem('lp_token');
   localStorage.removeItem('lp_username');
   localStorage.removeItem('lp_role');

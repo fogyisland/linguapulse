@@ -1449,14 +1449,42 @@ AI 工具接入（MCP）
               </div>
             </div>
             <div class="form-row">
-              <label>朗读音色（个人偏好，所有课程朗读与对话生效）</label>
+              <label>朗读音色（个人偏好：默认兜底，各场景可单独覆盖，留空跟随站点）</label>
               <div class="row au-gap-8">
                 <select id="profilePreferredVoice" style="flex:1;"></select>
-                <button class="voice-demo-btn" type="button" data-lp-click="speakProfileVoiceDemo" aria-label="试听" title="试听"><svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="ico-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button>
+                <button class="voice-demo-btn" type="button" data-lp-click="speakProfileVoiceDemo" data-lp-args='["profilePreferredVoice"]' aria-label="试听" title="试听"><svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="ico-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button>
               </div>
               <input id="profilePreferredVoiceCustom" type="text" maxlength="64" hidden
                 placeholder="自定义 Edge TTS 音色名称，例如 en-US-GuyNeural" />
-              <p class="sub" style="margin:4px 0 0;">默认跟随站点配置；选择后您所有的朗读、听写与对话都用这个音色。留空即恢复站点默认。点击「试听」可先听效果（中文音色读中文示例，英语音色读英文示例）。</p>
+              <p class="sub" style="margin:4px 0 0;">个人默认朗读音色：未单独设置场景音色时，所有朗读、听写与对话都用它。留空即完全跟随站点。点击「试听」先听效果。</p>
+            </div>
+            <div class="form-row">
+              <label>单句朗读音色（可留空 = 跟随默认）</label>
+              <div class="row au-gap-8">
+                <select id="profilePreferredReadingVoice" style="flex:1;"></select>
+                <button class="voice-demo-btn" type="button" data-lp-click="speakProfileVoiceDemo" data-lp-args='["profilePreferredReadingVoice"]' aria-label="试听" title="试听"><svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="ico-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button>
+              </div>
+              <input id="profilePreferredReadingVoiceCustom" type="text" maxlength="64" hidden
+                placeholder="自定义 Edge TTS 音色名称，例如 en-US-GuyNeural" />
+            </div>
+            <div class="form-row">
+              <label>对话英语音色（可留空 = 跟随默认）</label>
+              <div class="row au-gap-8">
+                <select id="profilePreferredDialogueVoice" style="flex:1;"></select>
+                <button class="voice-demo-btn" type="button" data-lp-click="speakProfileVoiceDemo" data-lp-args='["profilePreferredDialogueVoice"]' aria-label="试听" title="试听"><svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="ico-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button>
+              </div>
+              <input id="profilePreferredDialogueVoiceCustom" type="text" maxlength="64" hidden
+                placeholder="自定义 Edge TTS 音色名称，例如 en-US-GuyNeural" />
+            </div>
+            <div class="form-row">
+              <label>中文播音音色（可留空 = 跟随站点）</label>
+              <div class="row au-gap-8">
+                <select id="profilePreferredChineseVoice" style="flex:1;"></select>
+                <button class="voice-demo-btn" type="button" data-lp-click="speakProfileVoiceDemo" data-lp-args='["profilePreferredChineseVoice"]' aria-label="试听" title="试听"><svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="ico-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button>
+              </div>
+              <input id="profilePreferredChineseVoiceCustom" type="text" maxlength="64" hidden
+                placeholder="自定义 Edge TTS 音色名称，例如 zh-CN-YunxiNeural" />
+              <p class="sub" style="margin:4px 0 0;">用于中文释义朗读、单词冲刺中文播报等中文内容；个人设置优先于站点配置。</p>
             </div>
             <div class="form-row">
               <label>头像颜色</label>

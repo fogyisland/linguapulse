@@ -101,6 +101,7 @@ import {
   normalizeDonationSubmit,
 } from './donations.js';
 import { getLandingBundle, getPortalAsset, matchPortalRoute } from './web_page.js';
+import { USER_VOICE_PATCH_FIELDS } from './store.js';
 import { getInitBundle } from './init_page.js';
 import { getContentManifest } from './resources/content_manifest.js';
 import { wordbookView } from './wordbook.js';
@@ -1222,15 +1223,18 @@ export function createApp(initialStore, options = {}) {
 
       if (req.method === 'PUT' && pathName === '/api/users/me/profile') {
         const body = await readJsonBody(req);
-        // Personal voice override: empty clears it (follow the site chain);
-        // otherwise the same charset the TTS proxy enforces must hold so an
-        // invalid name can never poison synthesis or the audio cache key.
-        if (body.preferredVoice !== undefined) {
-          const voice = String(body.preferredVoice || '').trim();
-          if (voice !== '' && !/^[A-Za-z0-9-]{1,64}$/.test(voice)) {
-            return sendJson(res, 400, { error: '音色名称格式不正确（仅限字母、数字与连字符）' });
+        // Personal voice overrides (default + per-scene): empty clears an
+        // override (follow the site chain); otherwise the same charset the
+        // TTS proxy enforces must hold so an invalid name can never poison
+        // synthesis or the audio cache key.
+        for (const field of USER_VOICE_PATCH_FIELDS) {
+          if (body[field] !== undefined) {
+            const voice = String(body[field] || '').trim();
+            if (voice !== '' && !/^[A-Za-z0-9-]{1,64}$/.test(voice)) {
+              return sendJson(res, 400, { error: '音色名称格式不正确（仅限字母、数字与连字符）' });
+            }
+            body[field] = voice;
           }
-          body.preferredVoice = voice;
         }
         const updated = await store.updateProfile(authUser.id, body);
         if (updated) invalidateTrackingSnapshotCache(store);
@@ -2802,9 +2806,12 @@ export function createApp(initialStore, options = {}) {
       if (req.method === 'GET' && pathName === '/api/users/me/settings') {
         return sendJson(res, 200, {
           settings: await store.getSettings(authUser.id),
-          // Cheap add-on so the portal can apply the personal TTS voice right
+          // Cheap add-on so the portal can apply the personal TTS voices right
           // after boot without pulling the whole profile document.
           preferredVoice: authUser.preferredVoice || '',
+          preferredReadingVoice: authUser.preferredReadingVoice || '',
+          preferredDialogueVoice: authUser.preferredDialogueVoice || '',
+          preferredChineseVoice: authUser.preferredChineseVoice || '',
         });
       }
 
