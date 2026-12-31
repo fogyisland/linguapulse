@@ -1209,3 +1209,59 @@ commit 16d86c2 已推送 main==origin；checklist 2b 全勾；.gitignore 补 Tes
 
 **下一步**：发音评估 /api/assess/speech（录音上传，WPF NAudio / Rust cpal 选型）或绘本阅读器
 （/api/resources/stories 已有）。未开始：生产部署四件套待用户操作。
+
+## 6.46 Phase 2c：发音评估 /api/assess/speech（WPF+Rust v0.5.0）
+
+**服务端通道实证**（server/src/app.js + speech_assessment.js + speaking_scorer.js）：
+- `POST /api/assess/speech`：referenceText 必填；spokenText / audioBase64 二选一
+  （free tier 无 spokenText → 400 spoken_text_required）；attempt 由**服务端直接记录**
+  （mode=pronunciation、sentenceId 默认 custom、clientAttemptId 回退 srv_sp_uuid），
+  recordSpeechAttempt 后 evaluateUserProficiency 全量重推导 → 响应 `level` 字段直出
+  → **桌面端不得再走 /api/sync/upload 双报**
+- 路由：tier=free → assessLocallyOrThrow（音频被忽略，本地 Levenshtein 词对齐评分）；
+  tier=paid + Azure key → 音频上传（WAV PCM 16k mono 16bit，≤1.4MB/≤30s）逐音素报告，
+  云失败回退 local（fallback=true + fallbackReason）
+- `GET /api/assess/speech/capabilities`（需登录）：plan/tier/localAvailable/cloudAvailable/
+  uploadedAudioSupported/limits{maxAudioBytes=1_400_000,maxDurationMs=30_000}；
+  **注意** uploadedAudioSupported=Boolean(cloudProvider) 与 plan 无关 → 客户端 attach 音频
+  条件必须是 `tier=="paid" && uploadedAudioSupported`，free 用户不白传 1.4MB
+- 评分形状：overall/accuracy/fluency/completeness/prosody 五分数 + words[{word,spoken,
+  accuracyScore,errorType(None/Omission/Mispronunciation),phonemes[]}] + weakPhonemes +
+  coachingTip；azure NBest 解析同形状
+
+**WPF（v0.5.0，九视图）**：
+- `Services/SpeechRecorder.cs`：winmm waveIn P/Invoke（零新依赖）——16k/mono/16bit、
+  250ms×6 环形缓冲、CALLBACK_FUNCTION 委托保活、回调只做 re-add（数据收集在 Reset 后）、
+  30s 自动停（Azure 上限）、waveInGetErrorText 全量错误文案；RIFF/WAV 44B 头照 Flutter
+  WavEncoder 格式
+- MainWindow.Pronounce.cs partial + PronouncePanel XAML：录音 toggle + 试听
+  （临时 WAV 文件喂 MediaPlayer）+ 跟读打字 + 五分数报告（词红绿灯复用 WordChipViewModel）
+  + capabilities 档位横幅 + 示范朗读 TTS；logout 走 ResetPronounceState
+- ShowView 第九视图；PronounceSubmitButton 并发由 IsEnabled 控制（删除未读取字段防 CS0414）
+
+**Rust（v0.5.0，八视图）**：
+- `recorder.rs`：cpal 直依赖（rodio 已拉进树，零新原生代码）——f32/i16 双格式
+  build_input_stream（cpal 0.18：config **按值**传、SampleRate=u32 alias、错误类型
+  `cpal::Error` 而非 StreamError）；线性插值重采样→16k；回调失败 AtomicBool 标志经
+  stop()/has_failed() 上浮（拒绝静默失败）；+3 单测
+- pronounce_view.rs：录音 toggle + 实时计时（≥30s 自动停）+ egui ProgressBar 四 bar +
+  词红绿灯 chips（hover 看分）+ 手写 base64 编码器（零依赖，+2 标准向量单测）；
+  score_color 五档与 WPF ScoreBrush 对齐
+- api.rs：speech_capabilities/assess_speech + Speech* 模型族；
+  SpeechAssessRequest::transcribe（冒烟幂等助手，pron_{millis} attemptId）
+- 踩坑：cpal 0.18 API 与 0.15 教程差异大（build_input_stream 签名/错误类型/sample_rate
+  返回值），直接读本地 registry 源码确认；Box::leak hack 已避免（word_error_label 返回
+  String）
+
+**E2E 冒烟（36/36 × 双端，重跑幂等）**：capabilities 形状 → 本地评分
+（reference "Hello world, this is a pronunciation smoke test" = **8 词**——首版断言写 7
+数错已修）→ 词红绿灯 → level 重推导（total_attempts+1）→ attempt 落 history
+（newest-first mode=pronunciation）。E2E 服务器照旧起停。
+
+**门禁**：WPF build 0 警告 + test 8/8；Rust build/clippy -D warnings 干净 + test 20/20
+（15+5 新）；copy-to-up.py 全绿（npm 94/94 + MySQL 6/6，server.rar SHA-256 与上轮一致
+`27d79d03…4b28`——server 零改动）。commit baa6bb4 已推送 main==origin；
+checklist 2c 全勾（新增 2d 绘本条目）；git rm --cached 清掉 Tests bin/obj 旧跟踪文件。
+
+**下一步**：2d 绘本阅读器（/api/resources/stories 已有，先盘点端点形状与 Flutter 端实现）；
+生产部署四件套仍待用户操作。
