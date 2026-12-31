@@ -1505,3 +1505,33 @@ element 用法在新签名下仍正确（element 在第 4 位，调用处已传 
 填 ¥66.5+王同学→保存→toast「捐赠已登记并确认」→列表搜索命中新记录；零
 Unknown 警告、零 console 错误。copy-to-up.py 第 5 轮全绿，rar sha256
 `e057867e…`（4217 条目，55 key files），Up/server 3871 文件。
+
+## 6.54 站点中文播音音色 + 后台 CSS 审计修复（2026-12-31）
+
+**中文播音音色（d493c89）**：站点「身份与音色设置」新增第 4 个可配置音色
+「中文播音音色（chineseVoice）」，补齐场景音色集（默认/单句朗读/对话英语 +
+中文播音）。链路：admin_helpers.js 校验（可留空，同字符白名单）→ app.js
+DEFAULT_SITE_INFO/EMPTY_OVERRIDABLE_SITE_KEYS/SITE_INFO_KEYS → init_manager.js
+快照 + updateSiteInfo 合并（SITE_CHINESE_VOICE env 兜底）→ 后台站点面板
+adminVoiceFieldHtml 渲染（含圆形试听键）→ saveAdminSite 校验提交 →
+/api/site-info 公开下发。门户消费：client_core.js siteVoiceSettings 收录；
+findBrowserVoiceByName 语言通用化（原只匹配 /^en/ 本地语音——配置的中文音色
+永远解析不到，这是中文朗读选声的根本缺陷）；新增 resolveChineseBrowserVoice()
++ speakChineseText()（window 暴露）：站点中文音色优先 → 任意本地 zh 语音；
+onend/onerror 清理与试听播放器一致。wsSpeakZh 委托 speakChineseText 并修掉
+空 catch。试听降级路径中文音色也走通用匹配。
+
+**后台 CSS 审计（8 区块截图扫 + 溢出检测 1440/820px，零布局溢出）**：
+1. 核心 bug：`.admin-policy-toggle span` 默认 flex-basis:auto，长标签（Azure
+   语音页 Prosody/清除 Key、捐赠弹窗「登记为已确认」）+ nowrap 源标记超过
+   checkbox 剩余空间 → 整个 caption 换行到独立 flex line，checkbox 与文字
+   视觉分离堆叠。修复 span { flex:1 1 0; min-width:0 }。
+2. .admin-actions：gap 4px、min 200/max 260px，用户行操作钮成整齐两列网格。
+3. users「最近登录」、overview 审计「操作者」列加 au-nowrap 防断词。
+4. adminFormatDateTime 对 <1990（epoch）时间戳渲染「—」（Azure 页曾显示
+   1970-01-01 08:00）。
+5. .admin-file-input::file-selector-button 品牌化（蓝色圆角）替代原生灰钮。
+
+**回归验证**：站点保存 zh-CN-XiaoxiaoNeural 持久化且 site-info 下发 ✓；
+speech/donation checkbox 垂直居中于文字旁 ✓；试听 200 ✓；零 console 错误 ✓；
+copy-to-up.py 第 6 轮全绿，rar sha256 `15c1feef…`，Up/server 3871 文件。
