@@ -149,6 +149,12 @@ impl PulseApp {
                 self.view = View::Wordbook;
                 self.spawn_wordbook_load();
             }
+            if ui.button("发音评估").clicked() {
+                self.view = View::Pronounce;
+                if self.speech_caps.is_none() && !self.pron_is_busy {
+                    self.spawn_speech_caps();
+                }
+            }
         });
 
         self.draw_home_cards(ui);

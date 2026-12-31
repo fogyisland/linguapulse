@@ -10,12 +10,12 @@ using LinguaPulse.Wpf.Services;
 namespace LinguaPulse.Wpf;
 
 /// <summary>
-/// Phase-2b main window shell. Owns navigation across the eight views
+/// Phase-2 main window shell. Owns navigation across the nine views
 /// (login, home hub, lesson library, dictation studio, word sprint,
-/// wordbook, scene catalog, scene player) and the authentication
-/// lifecycle; feature logic lives in the partial files next to this one
-/// (MainWindow.Studio.cs / MainWindow.Sprint.cs / MainWindow.Scenes.cs /
-/// MainWindow.Home.cs).
+/// wordbook, scene catalog, scene player, pronunciation studio) and the
+/// authentication lifecycle; feature logic lives in the partial files next
+/// to this one (MainWindow.Studio.cs / MainWindow.Sprint.cs /
+/// MainWindow.Scenes.cs / MainWindow.Home.cs / MainWindow.Pronounce.cs).
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -41,6 +41,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         Closed += (_, _) => apiClient.Dispose();
         mediaPlayer.MediaEnded += OnMediaEnded;
+        recordTimer.Tick += OnRecordTimerTick;
         Loaded += OnWindowLoaded;
     }
 
@@ -71,6 +72,7 @@ public partial class MainWindow : Window
         WordbookPanel.Visibility = view == WordbookPanel ? Visibility.Visible : Visibility.Collapsed;
         ScenesPanel.Visibility = view == ScenesPanel ? Visibility.Visible : Visibility.Collapsed;
         ScenePlayerPanel.Visibility = view == ScenePlayerPanel ? Visibility.Visible : Visibility.Collapsed;
+        PronouncePanel.Visibility = view == PronouncePanel ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static bool TryGetDifficultyFilter(ComboBox comboBox, out string difficulty)
@@ -289,6 +291,12 @@ public partial class MainWindow : Window
         await LoadWordbookAsync("打开生词本").ConfigureAwait(true);
     }
 
+    private async void OnOpenPronounceClick(object sender, RoutedEventArgs e)
+    {
+        ShowView(PronouncePanel);
+        await LoadPronounceAsync("发音评估就绪").ConfigureAwait(true);
+    }
+
     private void OnLogoutClick(object sender, RoutedEventArgs e)
     {
         tokenStore.Clear();
@@ -302,6 +310,7 @@ public partial class MainWindow : Window
         sprintTotal = 0;
         sprintPage = 1;
         ResetSceneState();
+        ResetPronounceState();
         LessonsList.ItemsSource = null;
         DailyPracticeList.ItemsSource = null;
         WordbookList.ItemsSource = null;

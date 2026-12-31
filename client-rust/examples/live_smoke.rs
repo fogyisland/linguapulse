@@ -5,7 +5,8 @@
 //!
 //! Covers: URL normalization → login → lesson list → Edge-TTS MP3 synthesis
 //! → dictation diff → Phase 2 level/daily/sprint/wordbook/sync → Phase 2b
-//! scene catalog/detail/progress replay + history home cards.
+//! scene catalog/detail/progress replay + history home cards → Phase 2c
+//! speech capabilities + local pronunciation assessment + level re-derive.
 //! Exit code 0 = all critical steps green.
 
 use lingua_pulse::api::{self, ApiClient};
@@ -515,6 +516,109 @@ fn main() -> std::process::ExitCode {
             );
         }
         Err(error) => check(&mut failures, "History bundle", false, &error.message),
+    }
+
+    // ==================== Phase 2c: pronunciation assessment ====================
+
+    match authed.speech_capabilities() {
+        Ok(caps) => {
+            check(
+                &mut failures,
+                "Speech capabilities shape",
+                caps.local_available
+                    && caps.limits.max_audio_bytes > 0
+                    && caps.limits.max_duration_ms >= 1000
+                    && caps.limits.max_reference_chars > 0,
+                &format!(
+                    "plan={} tier={} cloud={} upload={} maxAudio={}B",
+                    caps.plan, caps.tier, caps.cloud_available, caps.uploaded_audio_supported,
+                    caps.limits.max_audio_bytes,
+                ),
+            );
+        }
+        Err(error) => check(&mut failures, "Speech capabilities shape", false, &error.message),
+    }
+
+    // Local-scoring path: free plans must score from the typed transcript.
+    // Rerun-safe: clientAttemptId is unique per run; the server records the
+    // pronunciation attempt itself and re-derives the CEFR level.
+    let reference = String::from("Hello world, this is a pronunciation smoke test");
+    let spoken = String::from("hello world this is a pronunciation smoke test");
+    let before_attempts = authed
+        .level()
+        .ok()
+        .map(|level| level.level.total_attempts)
+        .unwrap_or(0);
+    match authed.assess_speech(&api::SpeechAssessRequest::transcribe(&reference, &spoken, "B1")) {
+        Ok(response) => {
+            let assessment = &response.assessment;
+            check(
+                &mut failures,
+                "Speech assessment local scores",
+                assessment.overall_score > 0.0
+                    && assessment.accuracy_score > 0.0
+                    && assessment.total_words == 8
+                    && response.provider == "local",
+                &format!(
+                    "overall={:.0} accuracy={:.0} words={}/{} provider={} tier={} fallback={} ({})",
+                    assessment.overall_score,
+                    assessment.accuracy_score,
+                    assessment.matched_words,
+                    assessment.total_words,
+                    response.provider,
+                    response.tier,
+                    response.fallback,
+                    response.fallback_reason,
+                ),
+            );
+            check(
+                &mut failures,
+                "Speech assessment word traffic lights",
+                assessment.words.len() == 8
+                    && assessment.words.iter().all(|word| !word.word.is_empty()),
+                &format!(
+                    "weakPhonemes={} first=\"{}\" [{}]",
+                    assessment.weak_phonemes.len(),
+                    assessment.words.first().map(|word| word.word.as_str()).unwrap_or("?"),
+                    assessment.words.first().map(|word| word.error_type.as_str()).unwrap_or("?"),
+                ),
+            );
+            check(
+                &mut failures,
+                "Speech assessment re-derives level",
+                response
+                    .level
+                    .as_ref()
+                    .is_some_and(|level| level.total_attempts == before_attempts + 1),
+                &format!(
+                    "attempts {} → {} cefr={}",
+                    before_attempts,
+                    response.level.as_ref().map(|level| level.total_attempts).unwrap_or(0),
+                    response.level.as_ref().map(|level| level.cefr_level.clone()).unwrap_or_default(),
+                ),
+            );
+            match authed.history() {
+                Ok(history) => {
+                    check(
+                        &mut failures,
+                        "Pronunciation attempt lands in history",
+                        history
+                            .attempts
+                            .first()
+                            .is_some_and(|attempt| attempt.mode == "pronunciation" && attempt.sentence_id == "custom"),
+                        &format!(
+                            "first={} [{}]",
+                            history.attempts.first().map(|attempt| attempt.mode.as_str()).unwrap_or("?"),
+                            history.attempts.first().map(|attempt| attempt.sentence_id.as_str()).unwrap_or("?"),
+                        ),
+                    );
+                }
+                Err(error) => check(&mut failures, "Pronunciation attempt lands in history", false, &error.message),
+            }
+        }
+        Err(error) => {
+            check(&mut failures, "Speech assessment local scores", false, &error.message);
+        }
     }
 
     finish(failures)

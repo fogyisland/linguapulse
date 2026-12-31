@@ -633,3 +633,172 @@ public sealed class SceneDetailResponse
     [JsonPropertyName("scene")]
     public SceneDetail Scene { get; set; } = new();
 }
+
+// ==================== Phase 2c: pronunciation assessment ====================
+
+/// <summary>Rate/size limits of the speech assessment pipeline.</summary>
+public sealed class SpeechLimits
+{
+    [JsonPropertyName("maxAudioBytes")]
+    public int MaxAudioBytes { get; set; }
+
+    [JsonPropertyName("maxDurationMs")]
+    public int MaxDurationMs { get; set; }
+
+    [JsonPropertyName("maxReferenceChars")]
+    public int MaxReferenceChars { get; set; }
+
+    [JsonPropertyName("maxSpokenChars")]
+    public int MaxSpokenChars { get; set; }
+}
+
+/// <summary>Provider availability for the speech assessment pipeline.</summary>
+public sealed class SpeechCapabilities
+{
+    [JsonPropertyName("plan")]
+    public string Plan { get; set; } = string.Empty;
+
+    [JsonPropertyName("tier")]
+    public string Tier { get; set; } = string.Empty;
+
+    [JsonPropertyName("localAvailable")]
+    public bool LocalAvailable { get; set; }
+
+    [JsonPropertyName("cloudAvailable")]
+    public bool CloudAvailable { get; set; }
+
+    [JsonPropertyName("cloudProvider")]
+    public string CloudProvider { get; set; } = string.Empty;
+
+    [JsonPropertyName("defaultProvider")]
+    public string DefaultProvider { get; set; } = string.Empty;
+
+    [JsonPropertyName("uploadedAudioSupported")]
+    public bool UploadedAudioSupported { get; set; }
+
+    [JsonPropertyName("limits")]
+    public SpeechLimits Limits { get; set; } = new();
+}
+
+/// <summary>One phoneme score inside a word evaluation.</summary>
+public sealed class PhonemeEvaluation
+{
+    [JsonPropertyName("symbol")]
+    public string Symbol { get; set; } = string.Empty;
+
+    [JsonPropertyName("accuracyScore")]
+    public double AccuracyScore { get; set; }
+
+    [JsonPropertyName("errorType")]
+    public string? ErrorType { get; set; }
+}
+
+/// <summary>Word-level evaluation: spoken form, score, error type, phonemes.</summary>
+public sealed class WordEvaluation
+{
+    [JsonPropertyName("word")]
+    public string Word { get; set; } = string.Empty;
+
+    [JsonPropertyName("spoken")]
+    public string Spoken { get; set; } = string.Empty;
+
+    [JsonPropertyName("accuracyScore")]
+    public double AccuracyScore { get; set; }
+
+    [JsonPropertyName("errorType")]
+    public string ErrorType { get; set; } = string.Empty;
+
+    [JsonPropertyName("phonemes")]
+    public List<PhonemeEvaluation> Phonemes { get; set; } = [];
+}
+
+/// <summary>Normalized assessment result (Azure-style five scores + words).</summary>
+public sealed class SpeechAssessment
+{
+    [JsonPropertyName("overallScore")]
+    public double OverallScore { get; set; }
+
+    [JsonPropertyName("accuracyScore")]
+    public double AccuracyScore { get; set; }
+
+    [JsonPropertyName("fluencyScore")]
+    public double FluencyScore { get; set; }
+
+    [JsonPropertyName("completenessScore")]
+    public double CompletenessScore { get; set; }
+
+    [JsonPropertyName("prosodyScore")]
+    public double ProsodyScore { get; set; }
+
+    [JsonPropertyName("recognizedText")]
+    public string RecognizedText { get; set; } = string.Empty;
+
+    [JsonPropertyName("matchedWords")]
+    public int MatchedWords { get; set; }
+
+    [JsonPropertyName("totalWords")]
+    public int TotalWords { get; set; }
+
+    [JsonPropertyName("words")]
+    public List<WordEvaluation> Words { get; set; } = [];
+
+    [JsonPropertyName("weakPhonemes")]
+    public List<string> WeakPhonemes { get; set; } = [];
+
+    [JsonPropertyName("coachingTip")]
+    public string? CoachingTip { get; set; }
+}
+
+/// <summary>Request body of POST /api/assess/speech (spokenText or audio).</summary>
+public sealed class SpeechAssessRequest
+{
+    [JsonPropertyName("referenceText")]
+    public string ReferenceText { get; set; } = string.Empty;
+
+    [JsonPropertyName("accentTarget")]
+    public string AccentTarget { get; set; } = "en-US";
+
+    [JsonPropertyName("sentenceId")]
+    public string SentenceId { get; set; } = "custom";
+
+    [JsonPropertyName("difficulty")]
+    public string Difficulty { get; set; } = "B1";
+
+    [JsonPropertyName("spokenText")]
+    public string? SpokenText { get; set; }
+
+    [JsonPropertyName("audioBase64")]
+    public string? AudioBase64 { get; set; }
+
+    [JsonPropertyName("durationMs")]
+    public int? DurationMs { get; set; }
+
+    [JsonPropertyName("clientAttemptId")]
+    public string? ClientAttemptId { get; set; }
+
+    [JsonPropertyName("localDate")]
+    public string? LocalDate { get; set; }
+}
+
+/// <summary>Response of POST /api/assess/speech; the server records the
+/// pronunciation attempt itself and re-derives the CEFR level.</summary>
+public sealed class SpeechAssessResponse
+{
+    [JsonPropertyName("assessment")]
+    public SpeechAssessment Assessment { get; set; } = new();
+
+    [JsonPropertyName("level")]
+    public LevelAssessment? Level { get; set; }
+
+    [JsonPropertyName("provider")]
+    public string Provider { get; set; } = string.Empty;
+
+    [JsonPropertyName("tier")]
+    public string Tier { get; set; } = string.Empty;
+
+    [JsonPropertyName("fallback")]
+    public bool Fallback { get; set; }
+
+    [JsonPropertyName("fallbackReason")]
+    public string FallbackReason { get; set; } = string.Empty;
+}

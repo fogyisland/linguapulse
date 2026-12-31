@@ -446,7 +446,7 @@ impl PulseApp {
     }
 
     /// Plays arbitrary text through the cached/background TTS pipeline.
-    fn request_audio_play(&mut self, cache_id: String, text: String) {
+    pub fn request_audio_play(&mut self, cache_id: String, text: String) {
         let key = cache_key(&cache_id);
         if let Some(path) = self.audio_cache.get(&key).cloned()
             && path.exists()

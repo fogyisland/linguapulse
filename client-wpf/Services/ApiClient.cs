@@ -153,6 +153,23 @@ public sealed class ApiClient : IDisposable
         return body.Scene;
     }
 
+    /// <summary>Plan/limits of the pronunciation pipeline for the signed-in user.</summary>
+    public async Task<SpeechCapabilities> GetSpeechCapabilitiesAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await GetAsync("/api/assess/speech/capabilities", cancellationToken);
+        return await ReadJsonOrThrowAsync<SpeechCapabilities>(response, "获取评测能力").ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Submits one pronunciation assessment. Free plans score locally from
+    /// spokenText; paid + Azure plans score the uploaded WAV audio.
+    /// </summary>
+    public async Task<SpeechAssessResponse> AssessSpeechAsync(SpeechAssessRequest request, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await PostJsonAsync("/api/assess/speech", request, cancellationToken);
+        return await ReadJsonOrThrowAsync<SpeechAssessResponse>(response, "发音评测").ConfigureAwait(false);
+    }
+
     /// <summary>
     /// Synthesizes speech through the server Edge-TTS proxy. MP3 is the only
     /// format both the built-in Edge path and typical upstreams produce, and

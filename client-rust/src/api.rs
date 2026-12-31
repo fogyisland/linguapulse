@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::io::Read;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// One phonetic cue attached to a lesson (linking, weak forms, ...).
 #[derive(Clone, Debug, Deserialize)]
@@ -607,6 +607,144 @@ pub struct SceneDetailResponse {
     pub scene: SceneDetail,
 }
 
+// ==================== Phase 2c: pronunciation assessment ====================
+
+/// Rate/size limits of the speech assessment pipeline.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpeechLimits {
+    pub max_audio_bytes: usize,
+    pub max_duration_ms: u64,
+    pub max_reference_chars: usize,
+    pub max_spoken_chars: usize,
+}
+
+/// Provider availability for the pronunciation pipeline (GET
+/// /api/assess/speech/capabilities): free plans score locally from the typed
+/// transcript, paid + Azure plans score the uploaded WAV audio.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpeechCapabilities {
+    pub plan: String,
+    pub tier: String,
+    pub local_available: bool,
+    pub cloud_available: bool,
+    #[serde(default)]
+    pub cloud_provider: String,
+    #[serde(default)]
+    pub default_provider: String,
+    pub uploaded_audio_supported: bool,
+    pub limits: SpeechLimits,
+}
+
+/// One phoneme score inside a word evaluation.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhonemeEvaluation {
+    pub symbol: String,
+    pub accuracy_score: f64,
+    #[serde(default)]
+    pub error_type: Option<String>,
+}
+
+/// Word-level evaluation: spoken form, score, error type, phonemes.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WordEvaluation {
+    pub word: String,
+    #[serde(default)]
+    pub spoken: String,
+    pub accuracy_score: f64,
+    #[serde(default)]
+    pub error_type: String,
+    #[serde(default)]
+    pub phonemes: Vec<PhonemeEvaluation>,
+}
+
+/// Normalized assessment result (Azure-style five scores + word details).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpeechAssessment {
+    pub overall_score: f64,
+    pub accuracy_score: f64,
+    pub fluency_score: f64,
+    pub completeness_score: f64,
+    pub prosody_score: f64,
+    #[serde(default)]
+    pub recognized_text: String,
+    #[serde(default)]
+    pub matched_words: usize,
+    #[serde(default)]
+    pub total_words: usize,
+    #[serde(default)]
+    pub words: Vec<WordEvaluation>,
+    #[serde(default)]
+    pub weak_phonemes: Vec<String>,
+    #[serde(default)]
+    pub coaching_tip: Option<String>,
+}
+
+/// Request body of POST /api/assess/speech. Free plans require spoken_text;
+/// audio is optional and only consumed by configured cloud providers.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpeechAssessRequest {
+    pub reference_text: String,
+    pub accent_target: String,
+    pub sentence_id: String,
+    pub difficulty: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spoken_text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub audio_base64: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duration_ms: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub client_attempt_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub local_date: Option<String>,
+}
+
+impl SpeechAssessRequest {
+    /// A spokenText-only assessment (local scoring path, rerun-safe for smokes).
+    pub fn transcribe(reference_text: &str, spoken_text: &str, difficulty: &str) -> Self {
+        let millis = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_millis() as u64)
+            .unwrap_or(0);
+        let (year, month, day) = civil_from_days((millis / 86_400_000) as i64);
+        Self {
+            reference_text: reference_text.to_owned(),
+            accent_target: String::from("en-US"),
+            sentence_id: String::from("custom"),
+            difficulty: difficulty.to_owned(),
+            spoken_text: Some(spoken_text.to_owned()),
+            audio_base64: None,
+            duration_ms: None,
+            client_attempt_id: Some(format!("pron_{millis}")),
+            local_date: Some(format!("{year:04}-{month:02}-{day:02}")),
+        }
+    }
+}
+
+/// Response of POST /api/assess/speech; the server records the pronunciation
+/// attempt itself and re-derives the CEFR level (no /api/sync/upload needed).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpeechAssessResponse {
+    pub assessment: SpeechAssessment,
+    #[serde(default)]
+    pub level: Option<LevelAssessment>,
+    #[serde(default)]
+    pub provider: String,
+    #[serde(default)]
+    pub tier: String,
+    #[serde(default)]
+    pub fallback: bool,
+    #[serde(default)]
+    pub fallback_reason: String,
+}
+
 /// Generic server error body: { "error": "..." }.
 #[derive(Debug, Deserialize)]
 struct ErrorResponse {
@@ -844,6 +982,25 @@ impl ApiClient {
         )?;
         let body: SceneDetailResponse = Self::parse(response, "获取场景详情")?;
         Ok(body.scene)
+    }
+
+    /// Plan/limits of the pronunciation pipeline for the signed-in user
+    /// (GET /api/assess/speech/capabilities).
+    pub fn speech_capabilities(&self) -> Result<SpeechCapabilities, ApiError> {
+        let response = self.authed_get(
+            "/api/assess/speech/capabilities",
+            "获取评测能力",
+        )?;
+        Self::parse(response, "获取评测能力")
+    }
+
+    /// Submits one pronunciation assessment (POST /api/assess/speech). The
+    /// server records the attempt itself and re-derives the CEFR level.
+    pub fn assess_speech(&self, request: &SpeechAssessRequest) -> Result<SpeechAssessResponse, ApiError> {
+        let payload = serde_json::to_value(request)
+            .map_err(|error| ApiError { message: format!("序列化评测请求失败：{error}") })?;
+        let response = self.authed_send("POST", "/api/assess/speech", &payload, "发音评测")?;
+        Self::parse(response, "发音评测")
     }
 
     /// Synthesizes speech through the server Edge-TTS proxy. MP3 is the only

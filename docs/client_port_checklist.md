@@ -126,7 +126,30 @@ POST /api/assess/speech      （发音评估）
       服务端进度重放与 mode 无关 → 桌面端无需录音即可完整接入场景进度体系；
       热图/任务/连胜等卡片全部云端派生，客户端只渲染不重算
 
-- [ ] 发音评估（/api/assess/speech，录音上传）
+#### 2c · 发音评估（/api/assess/speech）✅ 本会话完成
+
+- [x] WPF（v0.5.0，九视图）：发音评估面板——winmm waveIn 录音器
+      （`Services/SpeechRecorder.cs` P/Invoke 零新依赖，16k/mono/16bit WAV、
+      250ms×6 环形缓冲、30s 自动停止）；录音 + 跟读打字双通道提交
+      （free 本地评分必需 spokenText，audioBase64 仅 paid+Azure 上传）；ELSA 式
+      报告：总分 + 四 bar + 逐词红绿灯 + 弱音素 + coaching tip；示范朗读 TTS
+      + 试听录音；capabilities 档位提示（MainWindow 新增 .Pronounce.cs partial）
+- [x] Rust（v0.5.0，八视图）：cpal 直依赖（rodio 已在树，零新原生代码）——
+      `recorder.rs`（f32/i16 双格式、线性重采样 48k→16k、WAV 44B 头、
+      回调失败标志）+ pronounce_view.rs（录音 toggle、egui ProgressBar 四 bar、
+      词红绿灯 chips、手写 base64 编码器）；api.rs 新增 speech_capabilities/
+      assess_speech + Speech* 模型族（SpeechAssessRequest::transcribe 冒烟助手）
+- [x] 服务端通道实证：POST /api/assess/speech 由服务端记 attempt
+      （mode=pronunciation、sentenceId=custom）并重推导 CEFR level
+      （total_attempts+1 实证）——桌面端不再走 /api/sync/upload 双报；
+      free tier 音频被忽略 → 客户端仅在 tier=paid 时 attach 音频（省 1.4MB 流量）
+- [x] E2E 冒烟：WPF 36/36 + Rust 36/36 SMOKE OK（重跑幂等）——capabilities
+      形状、本地评分 8/8 词、词红绿灯、level 重推导、attempt 落 history
+      （newest-first mode=pronunciation）
+- [x] 单测：Rust +5（WAV 头/重采样/base64 标准向量/评分染色）→ 20/20
+
+#### 2d · 绘本阅读器（/api/resources/stories 已有）
+
 - [ ] 绘本阅读器
 
 ### Phase 3 — 完整对齐

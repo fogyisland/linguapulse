@@ -1,6 +1,6 @@
 [package]
 name = "lingua-pulse"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 description = "LinguaPulse Rust desktop client (Phase 1 dictation + Phase 2 learning loop)"
 
@@ -12,6 +12,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rodio = "0.23"
 keyring = "3"
+# Direct dependency for microphone capture (pronunciation studio); rodio
+# already pulls cpal into the tree, so this adds no new native code.
+cpal = "0.18"
 
 [profile.release]
 lto = "thin"

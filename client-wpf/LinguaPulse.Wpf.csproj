@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>LinguaPulse.Wpf</RootNamespace>
     <AssemblyName>LinguaPulse</AssemblyName>
-    <Version>0.4.0</Version>
+    <Version>0.5.0</Version>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 

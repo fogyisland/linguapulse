@@ -22,7 +22,7 @@
 
             <TextBlock Grid.Row="0" Text="登录 LinguaPulse" FontSize="24" FontWeight="Bold" />
             <TextBlock Grid.Row="1"
-                       Text="WPF 桌面客户端 v0.4.0 · Phase 2b 场景训练"
+                       Text="WPF 桌面客户端 v0.5.0 · Phase 2c 发音评估"
                        Margin="0,6,0,24"
                        Foreground="{StaticResource MutedBrush}" />
 
@@ -123,6 +123,8 @@
                             Foreground="#111827" Click="OnOpenScenesClick" />
                     <Button Content="生词本" Margin="10,0,0,0" Padding="14,7" Background="#E5E7EB"
                             Foreground="#111827" Click="OnOpenWordbookClick" />
+                    <Button Content="发音评估" Margin="10,0,0,0" Padding="14,7" Background="#E5E7EB"
+                            Foreground="#111827" Click="OnOpenPronounceClick" />
                 </WrapPanel>
 
                 <!-- Phase 2b learning cards: progress / quests / heatmap / timeline -->
@@ -645,5 +647,154 @@
             <TextBlock x:Name="ScenePlayerStatus" Grid.Row="4" Margin="0,10,0,0" TextWrapping="Wrap"
                        Foreground="{StaticResource MutedBrush}" />
         </Grid>
+
+        <!-- ==================== Pronunciation studio view ==================== -->
+        <ScrollViewer x:Name="PronouncePanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                    <TextBlock DockPanel.Dock="Left" Text="发音评估" FontSize="22" FontWeight="Bold" />
+                    <Button DockPanel.Dock="Right" Content="返回主页" HorizontalAlignment="Right"
+                            Padding="12,6" Background="#E5E7EB" Foreground="#111827"
+                            Click="OnBackToHomeClick" />
+                </DockPanel>
+
+                <TextBlock x:Name="PronounceCapsText" Grid.Row="1" Margin="0,0,0,12" TextWrapping="Wrap"
+                           Foreground="{StaticResource MutedBrush}" />
+
+                <StackPanel Grid.Row="2" Margin="0,0,0,12">
+                    <TextBlock Text="朗读目标（大声读出下面这句话）：" Margin="0,0,0,6"
+                               Foreground="{StaticResource MutedBrush}" />
+                    <TextBox x:Name="PronounceReferenceBox" Padding="8,6" FontSize="15" FontWeight="SemiBold"
+                             MinLines="2" MaxLines="3" AcceptsReturn="False" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock Text="难度" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ComboBox x:Name="PronounceDifficultyBox" Width="110">
+                            <ComboBoxItem Content="A2" />
+                            <ComboBoxItem Content="B1" IsSelected="True" />
+                            <ComboBoxItem Content="B2" />
+                            <ComboBoxItem Content="C1" />
+                        </ComboBox>
+                        <Button x:Name="PronouncePlayButton" Content="▶ 播放示范" Margin="14,0,0,0" Padding="14,6"
+                                Background="#E5E7EB" Foreground="#111827" Click="OnPronouncePlayReferenceClick" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Row="3" Margin="0,0,0,12">
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="PronounceRecordButton" Content="🎙 点击录音" Padding="22,10" FontSize="15"
+                                Click="OnPronounceRecordClick" />
+                        <Button x:Name="PronouncePlaybackButton" Content="▶ 试听录音" Margin="12,0,0,0" Padding="14,8"
+                                Background="#E5E7EB" Foreground="#111827" IsEnabled="False"
+                                Click="OnPronouncePlaybackClick" />
+                        <TextBlock x:Name="PronounceRecordStatus" VerticalAlignment="Center" Margin="14,0,0,0"
+                                   FontWeight="SemiBold" Foreground="#B45309" />
+                    </StackPanel>
+                    <TextBlock Text="跟读打字：把你读出来的内容打在下面（免费档本地评分必需；云端评测将使用录音）"
+                               Margin="0,10,0,6" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" />
+                    <TextBox x:Name="PronounceSpokenBox" Padding="8,6" FontSize="15"
+                             MinLines="1" MaxLines="3" AcceptsReturn="False" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button x:Name="PronounceSubmitButton" Content="提交评测" Padding="18,8" IsEnabled="False"
+                                Click="OnPronounceSubmitClick" />
+                        <ProgressBar x:Name="PronounceProgressBar" Height="4" Width="160" Margin="14,0,0,0"
+                                     VerticalAlignment="Center" IsIndeterminate="True" Visibility="Collapsed" />
+                    </StackPanel>
+                </StackPanel>
+
+                <Border x:Name="PronounceResultPanel" Grid.Row="4" Background="#FFFFFF" BorderBrush="#E5E7EB"
+                        BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,12" Visibility="Collapsed">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="总分" VerticalAlignment="Center" Margin="0,0,10,0"
+                                       Foreground="{StaticResource MutedBrush}" />
+                            <TextBlock x:Name="PronounceOverallText" FontSize="34" FontWeight="Bold" />
+                            <TextBlock x:Name="PronounceProviderText" VerticalAlignment="Center" Margin="16,0,0,0"
+                                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="90" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="52" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="准确度" VerticalAlignment="Center" />
+                            <ProgressBar x:Name="PronounceAccuracyBar" Grid.Column="1" Height="10" VerticalAlignment="Center" />
+                            <TextBlock x:Name="PronounceAccuracyScore" Grid.Column="2" VerticalAlignment="Center"
+                                       Margin="8,0,0,0" FontWeight="SemiBold" />
+                        </Grid>
+                        <Grid Margin="0,6,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="90" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="52" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="流利度" VerticalAlignment="Center" />
+                            <ProgressBar x:Name="PronounceFluencyBar" Grid.Column="1" Height="10" VerticalAlignment="Center" />
+                            <TextBlock x:Name="PronounceFluencyScore" Grid.Column="2" VerticalAlignment="Center"
+                                       Margin="8,0,0,0" FontWeight="SemiBold" />
+                        </Grid>
+                        <Grid Margin="0,6,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="90" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="52" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="完整度" VerticalAlignment="Center" />
+                            <ProgressBar x:Name="PronounceCompletenessBar" Grid.Column="1" Height="10" VerticalAlignment="Center" />
+                            <TextBlock x:Name="PronounceCompletenessScore" Grid.Column="2" VerticalAlignment="Center"
+                                       Margin="8,0,0,0" FontWeight="SemiBold" />
+                        </Grid>
+                        <Grid Margin="0,6,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="90" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="52" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="韵律" VerticalAlignment="Center" />
+                            <ProgressBar x:Name="PronounceProsodyBar" Grid.Column="1" Height="10" VerticalAlignment="Center" />
+                            <TextBlock x:Name="PronounceProsodyScore" Grid.Column="2" VerticalAlignment="Center"
+                                       Margin="8,0,0,0" FontWeight="SemiBold" />
+                        </Grid>
+
+                        <TextBlock Text="逐词红绿灯（点击悬停看分）" Margin="0,14,0,6"
+                                   Foreground="{StaticResource MutedBrush}" />
+                        <ItemsControl x:Name="PronounceWordChips">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Margin="0,0,8,8" Padding="10,6" CornerRadius="6"
+                                            Background="{Binding ChipBackground}" ToolTip="{Binding ToolTip}">
+                                        <TextBlock Text="{Binding Display}" FontWeight="SemiBold" />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock x:Name="PronounceWeakPhonemesText" Margin="0,6,0,0" TextWrapping="Wrap"
+                                   Foreground="#B45309" FontWeight="SemiBold" />
+                        <TextBlock x:Name="PronounceTipText" Margin="0,6,0,0" TextWrapping="Wrap"
+                                   Foreground="#065F46" />
+                    </StackPanel>
+                </Border>
+
+                <TextBlock x:Name="PronounceStatusText" Grid.Row="5" Margin="0,4,0,0" TextWrapping="Wrap"
+                           Foreground="{StaticResource MutedBrush}" />
+            </Grid>
+        </ScrollViewer>
     </Grid>
 </Window>

@@ -1,13 +1,16 @@
-//! LinguaPulse Rust desktop client — Phase 2b learning loop.
+//! LinguaPulse Rust desktop client — Phase 2c pronunciation studio.
 //!
 //! Login → home hub (CEFR level + daily pack + learning cards) → lesson
-//! library / dictation studio / word sprint / wordbook / scene trainer.
-//! Dictation submissions upload attempts through /api/sync/upload and push
-//! wrong words into the cloud mistake wordbook; the sprint keeps its
-//! FSRS-lite schedule locally (Flutter parity — the cloud only stores the
-//! wordbook). Scene turns are recorded as "scene:{id}:{turn}" dictation
-//! attempts so the cloud progress replay counts desktop training. TTS runs
-//! on background threads and reports back over an mpsc channel.
+//! library / dictation studio / word sprint / wordbook / scene trainer /
+//! pronunciation studio. Dictation submissions upload attempts through
+//! /api/sync/upload and push wrong words into the cloud mistake wordbook;
+//! the sprint keeps its FSRS-lite schedule locally (Flutter parity — the
+//! cloud only stores the wordbook). Scene turns are recorded as
+//! "scene:{id}:{turn}" dictation attempts so the cloud progress replay
+//! counts desktop training. Pronunciation assessments record through
+//! POST /api/assess/speech (spokenText + optional WAV audio; the server
+//! writes the attempt and re-derives the level). TTS runs on background
+//! threads and reports back over an mpsc channel.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -16,17 +19,22 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use eframe::egui;
 use lingua_pulse::api::{
     ApiClient, AttemptRecord, DailyPracticeItem, DailyPracticeResponse, HistoryResponse, Lesson,
-    LevelResponse, LoginResponse, SceneChoice, SceneDetail, SceneProgressEntry, SceneSummary,
-    ScenesResponse, SyncUploadResponse, WordContextResponse, WordSprintEntry, WordSprintPage,
+    LevelAssessment, LevelResponse, LoginResponse, SceneChoice, SceneDetail, SceneProgressEntry,
+    SceneSummary, ScenesResponse, SpeechAssessRequest, SpeechAssessResponse, SpeechAssessment,
+    SpeechCapabilities, SyncUploadResponse, WordContextResponse, WordSprintEntry, WordSprintPage,
     WordbookEntry,
 };
 use lingua_pulse::audio::AudioEngine;
 use lingua_pulse::diff::{DictationCheckResult, DiffWordStatus, DictationWordDiff};
 use lingua_pulse::secure::{self, StoredSession};
 
+use crate::recorder::SpeechRecorder;
+
 mod home_view;
 mod library_view;
 mod login_view;
+mod pronounce_view;
+mod recorder;
 mod scenes_view;
 mod sprint_view;
 mod studio_view;
@@ -51,6 +59,7 @@ pub enum View {
     Wordbook,
     Scenes,
     ScenePlayer,
+    Pronounce,
 }
 
 /// Which view a wordbook push should report its status to.
@@ -108,6 +117,10 @@ pub enum BackgroundEvent {
     SceneAttemptSynced(Result<SyncUploadResponse, String>),
     /// Wordbook mastery PUT finished (wordbook view).
     WordbookMastered(Result<Vec<WordbookEntry>, String>),
+    /// Pronunciation pipeline capabilities finished loading (studio entry).
+    SpeechCapsLoaded(Result<SpeechCapabilities, String>),
+    /// One pronunciation assessment finished (spokenText + optional audio).
+    SpeechAssessed(Result<SpeechAssessResponse, String>),
 }
 
 /// One persisted local review schedule entry (FSRS-lite).
@@ -185,6 +198,19 @@ pub struct PulseApp {
     pub scene_submitted: bool,
     pub scene_status: String,
 
+    // Pronunciation studio state (Phase 2c).
+    pub speech_caps: Option<SpeechCapabilities>,
+    pub pron_reference: String,
+    pub pron_difficulty: String,
+    pub pron_spoken: String,
+    pub pron_recorder: Option<SpeechRecorder>,
+    pub pron_wav: Vec<u8>,
+    pub pron_assessment: Option<SpeechAssessment>,
+    pub pron_provider_line: String,
+    pub pron_level: Option<LevelAssessment>,
+    pub pron_status: String,
+    pub pron_is_busy: bool,
+
     // Word sprint state.
     pub sprint_entries: Vec<WordSprintEntry>,
     pub sprint_index: usize,
@@ -258,6 +284,17 @@ impl PulseApp {
             scene_check_result: None,
             scene_submitted: false,
             scene_status: String::new(),
+            speech_caps: None,
+            pron_reference: String::new(),
+            pron_difficulty: String::from("B1"),
+            pron_spoken: String::new(),
+            pron_recorder: None,
+            pron_wav: Vec::new(),
+            pron_assessment: None,
+            pron_provider_line: String::new(),
+            pron_level: None,
+            pron_status: String::new(),
+            pron_is_busy: false,
             sprint_entries: Vec::new(),
             sprint_index: 0,
             sprint_page: 1,
@@ -431,6 +468,34 @@ impl PulseApp {
                 .sync_upload(std::slice::from_ref(&attempt))
                 .map_err(|error| error.message);
             let _ = tx.send(BackgroundEvent::SceneAttemptSynced(result));
+        });
+    }
+
+    /// Pronunciation pipeline capabilities (studio view entry).
+    fn spawn_speech_caps(&mut self) {
+        let server = self.api_server.clone();
+        let token = self.api_token.clone();
+        let tx = self.events_tx.clone();
+        self.pron_is_busy = true;
+        self.pron_status = String::from("正在获取评测能力…");
+        std::thread::spawn(move || {
+            let client = build_client(&server, token.as_deref());
+            let result = client.speech_capabilities().map_err(|error| error.message);
+            let _ = tx.send(BackgroundEvent::SpeechCapsLoaded(result));
+        });
+    }
+
+    /// Submits one pronunciation assessment (spokenText + optional WAV audio).
+    fn spawn_speech_assess(&mut self, request: SpeechAssessRequest) {
+        let server = self.api_server.clone();
+        let token = self.api_token.clone();
+        let tx = self.events_tx.clone();
+        self.pron_is_busy = true;
+        self.pron_status = String::from("正在评测…");
+        std::thread::spawn(move || {
+            let client = build_client(&server, token.as_deref());
+            let result = client.assess_speech(&request).map_err(|error| error.message);
+            let _ = tx.send(BackgroundEvent::SpeechAssessed(result));
         });
     }
 
@@ -774,6 +839,47 @@ impl PulseApp {
                     self.wordbook_status = format!("❌ 标记失败：{message}");
                 }
             },
+            BackgroundEvent::SpeechCapsLoaded(result) => {
+                self.pron_is_busy = false;
+                match result {
+                    Ok(caps) => {
+                        self.pron_status = if caps.cloud_available {
+                            format!(
+                                "评测档位 {} · 云端评测（{}）已启用，录音上传可获得逐音素报告",
+                                caps.tier, caps.cloud_provider
+                            )
+                        } else {
+                            format!(
+                                "评测档位 {} · 本地文本评分模式：跟读打字后即可评分",
+                                caps.tier
+                            )
+                        };
+                        self.speech_caps = Some(caps);
+                    }
+                    Err(message) => {
+                        self.pron_status = format!("❌ {message}");
+                    }
+                }
+            }
+            BackgroundEvent::SpeechAssessed(result) => {
+                self.pron_is_busy = false;
+                match result {
+                    Ok(response) => {
+                        self.pron_provider_line = if response.provider == "local" {
+                            String::from("本地文本评分")
+                        } else {
+                            format!("云端评测 · {}", response.provider)
+                        };
+                        self.pron_level = response.level.clone();
+                        self.pron_assessment = Some(response.assessment);
+                        self.pron_status =
+                            String::from("✅ 评测完成，发音 attempt 已同步云端（等级已重推导）");
+                    }
+                    Err(message) => {
+                        self.pron_status = format!("❌ {message}");
+                    }
+                }
+            }
         }
     }
 
@@ -871,6 +977,16 @@ impl PulseApp {
         self.scene_submitted = false;
         self.scene_status.clear();
         self.scenes_status.clear();
+        self.pron_recorder = None;
+        self.pron_wav.clear();
+        self.speech_caps = None;
+        self.pron_assessment = None;
+        self.pron_provider_line.clear();
+        self.pron_level = None;
+        self.pron_reference.clear();
+        self.pron_spoken.clear();
+        self.pron_status.clear();
+        self.pron_is_busy = false;
         self.view = View::Login;
         self.login_status = String::from("已退出登录");
     }
@@ -928,6 +1044,7 @@ impl eframe::App for PulseApp {
                 View::Wordbook => self.draw_wordbook(ui),
                 View::Scenes => self.draw_scenes(ui),
                 View::ScenePlayer => self.draw_scene_player(ui),
+                View::Pronounce => self.draw_pronounce(ui),
             });
     }
 }
