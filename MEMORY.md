@@ -1545,3 +1545,36 @@ copy-to-up.py 第 6 轮全绿，rar sha256 `15c1feef…`，Up/server 3871 文件
 「立即核对」上游审计仍提供动态全量目录。Playwright 验证：中文播音下拉框
 87 选项 16 组、普通话组 17 人、试听 zh-CN-YunxiNeural 200 audio/mpeg。
 门禁第 7 轮全绿，rar sha256 `adc7a4e8…`。
+
+## 6.56 个人四音色体系（2026-12-31）
+
+用户要求个人音色与站点一样按场景设置。个人资料页从单一 preferredVoice 升级为
+四槽位（preferredVoice 默认 / preferredReadingVoice / preferredDialogueVoice /
+preferredChineseVoice），全部选填、留空跟随站点，个人场景覆盖 > 个人默认 >
+站点场景 > 站点默认。
+
+- store.js：USER_VOICE_PATCH_FIELDS 导出（app.js 复用），updateProfile 单循环
+  校验写入（空串清空回站点链；非法字符静默忽略维持旧语义），publicUser 暴露新字段。
+- app.js：PUT profile 四字段同字符集校验（非法 400）；GET settings 返回四字段
+  加载项。tts_proxy.js：云端个人音色覆盖仅在「无场景覆盖」时生效——设置任一
+  场景音色后由客户端解析最终音色，代理不得用个人默认压掉请求音色；preview 试听
+  永远播所选音色。
+- client_core.js：userVoiceSettings 四槽对象 + setUserVoiceSettings /
+  applyUserVoicePayload 替代单值 userVoicePreference（登录/加载/保存/登出同步）；
+  voiceNameForScene 四级链；resolveChineseBrowserVoice 个人中文 > 个人默认(仅zh) >
+  站点中文 > 站点默认(仅zh) > 任意本地 zh 语音。speakProfileVoiceDemo(fieldId)
+  四选框共用，空槽试听播放链路实际会用的音色（仅配置 id，云端试听合法）。
+- body.html + client_account.js：资料页四个音色选框（各带圆形试听键、自定义
+  输入、空槽说明文案），saveProfile 经 readProfileVoiceField 读取四字段。
+
+E2E 验证（8792 种子服务器）：四音色保存/回读 ✓、非法 400 ✓、留空清除 ✓、
+/account 四选框预填（各 87 选项）✓、场景优先级 Emma>个人默认 ✓、个人中文音色
+YunxiNeural 精确命中桩语音「Microsoft Yunxi Online」而非首个 zh 语音晓晓 ✓、
+speakChineseText→speak(zh-CN) ✓、零 console 错误 ✓。测试注意：桩 fake voice
+是普通对象时 Chromium 拒绝赋 utter.voice（TypeError 被 catch）——需分离
+「解析身份断言」与「speak 调用断言」。
+
+**线上确认**：english.docsop.com 站点 chineseVoice=zh-CN-XiaoxiaoNeural 已生效，
+wordsprint 中文播报走站点配置；Chrome 无晓晓本地语音时回退任意 zh 语音是
+speechSynthesis 固有限制（Edge 可精确命中）。门禁第 8 轮全绿，rar sha256
+`00b5bead…`，Up/server 3871 文件。
