@@ -14,9 +14,9 @@ const WORD_SPRINT_MODES = ['smart', 'seq', 'random', 'due'];
 const wordSprintState = {
   group: 'school',
   stage: 'all',
-  // Smart review (default): today's seen words never repeat, already-mastered
-  // words (FSRS not yet due) are skipped, and previously failed words come
-  // first ordered by error rate. Persisted across reloads via lp_ws_mode.
+  // Smart review (default): today's seen words never repeat; the rest of the
+  // queue is a weighted random mix of ~7 new words, 3 previously-failed words
+  // (highest error rate first) and 1 mastered word. Persisted via lp_ws_mode.
   mode: (() => {
     try {
       const saved = localStorage.getItem('lp_ws_mode');
@@ -115,19 +115,18 @@ function wsWasSeenToday(word) {
 }
 
 /**
- * Orders the candidate pool for smart review:
- *   1. words shown today are dropped entirely (no same-day repeats);
- *   2. words FSRS has not yet scheduled for review are dropped (they are
- *      "learned" for the coming days);
- *   3. remaining review candidates come first, ordered by error rate
- *      (lapses / attempts) so the words the user keeps failing lead the queue;
- *   4. never-seen words follow, keeping their catalogue order.
+ * Splits the candidate pool into the three smart-review buckets after
+ * dropping words shown or reviewed today:
+ *   - fresh: never quizzed (no FSRS card), keeps catalogue order;
+ *   - failed: answered wrong at least once (lapses > 0), highest error rate
+ *     (lapses / attempts) first so the words the user keeps failing lead;
+ *   - mastered: answered right every time, most overdue first - FSRS does
+ *     not need them yet, but an occasional refresher keeps them warm.
  */
-function wsSmartOrderItems(items) {
-  const today = new Date().toISOString().slice(0, 10);
-  const cards = typeof loadFsrsCards === 'function' ? loadFsrsCards() : {};
-  const review = [];
+function wsSplitSmartBuckets(items, cards) {
   const fresh = [];
+  const failed = [];
+  const mastered = [];
   for (const item of items) {
     const word = String(item.word || '').toLowerCase();
     if (!word || wsWasSeenToday(word)) continue;
@@ -136,16 +135,70 @@ function wsSmartOrderItems(items) {
       fresh.push(item);
       continue;
     }
-    // FSRS dueDate in the future => the word is considered learned for now.
-    if (String(card.dueDate || '') > today) continue;
     const attempts = (card.repetitions || 0) + (card.lapses || 0);
     const errorRate = attempts > 0 ? (card.lapses || 0) / attempts : 1;
-    review.push({ item, errorRate, lapses: card.lapses || 0 });
+    if ((card.lapses || 0) > 0) {
+      failed.push({ item, errorRate, lapses: card.lapses || 0 });
+    } else {
+      mastered.push({
+        item,
+        dueDate: String(card.dueDate || ''),
+        reviewedAt: String(card.lastReviewedAt || ''),
+      });
+    }
   }
-  review.sort((a, b) =>
+  failed.sort((a, b) =>
     (b.errorRate - a.errorRate) || (b.lapses - a.lapses) ||
     String(a.item.word || '').localeCompare(String(b.item.word || ''), 'en'));
-  return review.map((entry) => entry.item).concat(fresh);
+  mastered.sort((a, b) =>
+    a.dueDate.localeCompare(b.dueDate) || a.reviewedAt.localeCompare(b.reviewedAt) ||
+    String(a.item.word || '').localeCompare(String(b.item.word || ''), 'en'));
+  return {
+    fresh,
+    failed: failed.map((entry) => entry.item),
+    mastered: mastered.map((entry) => entry.item),
+  };
+}
+
+/**
+ * Interleaves the buckets into one queue: every slot draws a bucket with
+ * probability 7/11, 3/11, 1/11 (new : failed : mastered) - the mix lands at
+ * random positions ("不定期") instead of blocked runs. A bucket that runs
+ * dry hands its weight to the others, so a profile without history degrades
+ * to plain catalogue order.
+ */
+function wsInterleaveByWeight(buckets) {
+  const ordered = [];
+  for (;;) {
+    let totalWeight = 0;
+    for (const bucket of buckets) {
+      if (bucket.queue.length) totalWeight += bucket.weight;
+    }
+    if (!totalWeight) break;
+    let roll = Math.random() * totalWeight;
+    let chosen = null;
+    for (const bucket of buckets) {
+      if (!bucket.queue.length) continue;
+      roll -= bucket.weight;
+      if (roll < 0) {
+        chosen = bucket;
+        break;
+      }
+    }
+    if (!chosen) chosen = buckets.find((bucket) => bucket.queue.length);
+    ordered.push(chosen.queue.shift());
+  }
+  return ordered;
+}
+
+function wsSmartOrderItems(items) {
+  const cards = typeof loadFsrsCards === 'function' ? loadFsrsCards() : {};
+  const { fresh, failed, mastered } = wsSplitSmartBuckets(items, cards);
+  return wsInterleaveByWeight([
+    { weight: 7, queue: fresh },
+    { weight: 3, queue: failed },
+    { weight: 1, queue: mastered },
+  ]);
 }
 
 function wsStageLabel(stages) {
@@ -248,8 +301,9 @@ async function fetchWordSprintPage(page, targetIndex) {
     if (wordSprintState.mode === 'smart') {
       // Aggregate the first WORD_SPRINT_SMART_POOL_PAGES pages (the server
       // caps pageSize at 100) into one candidate pool, then order it
-      // client-side: seen-today dropped, learned words dropped, failed words
-      // first. The pool covers the alphabetical head of the word list, so
+      // client-side: seen-today words dropped, the rest mixed ~7:3:1
+      // (new : previously-failed : mastered). The pool covers the
+      // alphabetical head of the word list, so
       // stepping past its end refetches - words learned today then drop out
       // and the next unseen slice rotates in.
       const poolRequests = [];
@@ -328,19 +382,20 @@ function renderWordSprintStats() {
   const pill = $id('wsStatsPill');
   if (!pill) return;
   if (wordSprintState.mode === 'smart') {
-    const today = new Date().toISOString().slice(0, 10);
     const seenCount = Object.keys(wsSeenTodayWords()).length;
     const cards = typeof loadFsrsCards === 'function' ? loadFsrsCards() : {};
-    let reviewCount = 0;
     let freshCount = 0;
+    let failedCount = 0;
+    let masteredCount = 0;
     for (const item of wordSprintState.items) {
       const word = String(item.word || '').toLowerCase();
       const card = cards['vocab:' + word] || cards['wordbook:' + word];
-      if (card && card.lastReviewedAt && String(card.dueDate || '') <= today) reviewCount++;
-      else freshCount++;
+      if (!card || !card.lastReviewedAt) freshCount++;
+      else if ((card.lapses || 0) > 0) failedCount++;
+      else masteredCount++;
     }
     pill.textContent = '智能池 ' + wordSprintState.items.length + ' 词 · 今日已学 ' + seenCount +
-      ' · 待复习 ' + reviewCount + ' · 新词 ' + freshCount;
+      ' · 错词 ' + failedCount + ' · 新词 ' + freshCount + ' · 已会 ' + masteredCount;
     return;
   }
   const cards = typeof loadFsrsCards === 'function' ? loadFsrsCards() : {};
@@ -495,7 +550,7 @@ function renderWordSprintCurrent() {
       // already mastered - the day's smart queue is done.
       if (titleEl) titleEl.textContent = '今日智能复习已完成 ✓';
       if (meaningBox) {
-        meaningBox.innerHTML = '<div class="small muted">今天的词都已学过，已会单词自动跳过。明天会从错误率较高的词继续，或切换「顺序速记 / 随机抽取」现在继续。</div>';
+        meaningBox.innerHTML = '<div class="small muted">今天的词都已学过。下次按「7 新词 : 3 错词 : 1 已会」混合出词，错误率高的词优先，已会的单词也会偶尔回来复习。想现在继续可切换「顺序速记 / 随机抽取」。</div>';
       }
       if (progressEl) progressEl.textContent = '0 / 0';
       if (quizBox) quizBox.hidden = true;
