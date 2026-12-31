@@ -754,6 +754,12 @@ async function speakVoiceSample(voiceName) {
           await audio.play();
           return;
         } catch (playErr) {
+          if (playErr && playErr.name === 'AbortError') {
+            // A newer audition click already paused this audio; it owns the
+            // demo now, so do not fall back (and do not spam a toast).
+            console.warn('voice demo superseded by a newer click:', playErr.message);
+            return;
+          }
           console.warn('voice demo audio blocked, using browser speech:',
             playErr && playErr.message ? playErr.message : playErr);
           toast('浏览器拦截了云端音频播放，已改用本地朗读', 'warn');
@@ -778,8 +784,10 @@ async function speakVoiceSample(voiceName) {
     : (window.speechSynthesis.getVoices() || []).find((v) => /^zh/i.test(v.lang || '')) || null;
   if (local) utter.voice = local;
   utter.onerror = (event) => {
-    console.warn('browser speech failed:', event && event.error ? event.error : event);
-    toast('浏览器本地语音朗读失败：' + (event && event.error ? event.error : 'unknown'), 'warn', 4500);
+    const reason = event && event.error ? event.error : 'unknown';
+    if (reason === 'interrupted' || reason === 'canceled') return; // superseded by a newer demo click
+    console.warn('browser speech failed:', reason);
+    toast('浏览器本地语音朗读失败：' + reason, 'warn', 4500);
   };
   window.speechSynthesis.speak(utter);
 }
