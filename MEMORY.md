@@ -1691,3 +1691,35 @@ lp_onboarded 标志持久化后刷新不再弹 ✓；桌面同样封顶且按钮
 教训：改 CSS 后必须重启 E2E 服务器——bundle 启动时构建，旧进程出旧
 CSS（首轮 overflow 仍显示 hidden 即此因）。门禁第 13 轮全绿，rar
 sha256 `5d7e8f6d…`。
+
+## 6.62 MySQL 四音色持久化 + 原生客户端全端中英语音分离（2027-01-01）
+
+用户第二条开发线（工作区 23 文件 +397/-57），由门禁第 13 轮 npm test 验证
+（cloud.test.js SCHEMA_VERSION=11 断言绿）后整体提交。
+
+**server**：迁移 v11（users_preferred_voices）为 users 表补四音色列——
+6.56 个人四音色的 MySQL 对应实现（幂等 SHOW COLUMNS 守卫；mysql_store
+publicUser/mapUserRow/updateProfile 与 JSON 存储同字符集校验回写；测试
+同步 v11）。mysql_store getUserSecurityStats 修复 24h 失败窗口——created_at
+是 ISO 字符串却与 DATE_SUB(NOW()) 比较，时区/格式错位，改为 JS 算 cutoff
+传参。app.js：saveFriendLinks 补 await（三处友情链接变更加漏）、
+queryStories 改 {limit,offset} 签名、resolveAssetPath 加 realpathSync 防
+符号链接逃逸资产根。tts_proxy：公开播报限速改 getClientIp（X-Forwarded-For
+感知——反代下原 socket 地址会把全体访客压进同一个桶）。http_helpers：API
+JSON 响应加 Cache-Control: no-store。
+
+**原生客户端全端中英语音分离**（对齐 web 6.60）：中文→晓晓、英文→配置
+英文音色。Flutter IO/Web 加 _resolveVoiceForText，Kokoro 离线引擎（仅
+英文）对中文跳过落到系统 TTS，Windows SAPI 传 zh-CN/en-US culture，Web
+端有 token 时即使未显式启用 Edge TTS 也可走云代理；Android 系统 TTS 支持
+language 参数 + 回调 runOnUiThread 化（finishUtterance）+ manifest 查询
+TTS_SERVICE；iOS AppDelegate 完整实现 AVSpeechSynthesizer MethodChannel
+（speak/stop/language，主队列回调——此前 iOS 无原生实现）；Rust/WPF 同款
+resolve_voice_for_text；三端登出均 best-effort 调 /api/auth/logout 撤销
+会话。WPF 音色校验抽函数且 preview 也校验、窗口关闭释放 recorder/
+mediaPlayer、补切四个缺失面板。Flutter：counter push 独立定时器（原先误
+cancel 全量同步定时器）、notifyListeners 入 finally、自定义练习最少 3
+字符、场景页 dispose 音频服务、设置序列化不再把 apiKey/secondaryKey 落盘。
+
+杂项：android/.gitignore 忽略 .kotlin/ 会话缓存。commit `git log` 见
+feat 提交；改动已在门禁第 13 轮（rar sha256 `5d7e8f6d…`）整体验证。
