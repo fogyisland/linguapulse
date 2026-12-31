@@ -743,14 +743,29 @@ async function speakVoiceSample(voiceName) {
     });
     if (res.ok) {
       const blob = await res.blob();
-      const audio = new Audio(URL.createObjectURL(blob));
-      voiceDemoAudio = audio;
-      await audio.play();
-      return;
+      const type = String(res.headers.get('content-type') || '');
+      if (!/^audio\//i.test(type)) {
+        console.warn('voice demo proxy returned non-audio payload:', type);
+        toast('云端语音返回异常，已改用浏览器本地朗读', 'warn');
+      } else {
+        const audio = new Audio(URL.createObjectURL(blob));
+        voiceDemoAudio = audio;
+        try {
+          await audio.play();
+          return;
+        } catch (playErr) {
+          console.warn('voice demo audio blocked, using browser speech:',
+            playErr && playErr.message ? playErr.message : playErr);
+          toast('浏览器拦截了云端音频播放，已改用本地朗读', 'warn');
+        }
+      }
+    } else {
+      console.warn('voice demo proxy unavailable, using browser speech:', res.status);
+      toast('云端语音暂不可用（HTTP ' + res.status + '），已改用浏览器本地朗读', 'warn', 4500);
     }
-    console.warn('voice demo proxy unavailable, using browser speech:', res.status);
   } catch (err) {
     console.warn('voice demo proxy failed, using browser speech:', err && err.message ? err.message : err);
+    toast('云端语音请求失败，已改用浏览器本地朗读', 'warn', 4500);
   }
   if (!('speechSynthesis' in window)) {
     toast('当前环境无法播放试听音频', 'warn');
@@ -762,6 +777,10 @@ async function speakVoiceSample(voiceName) {
     ? findBrowserVoiceByName(voice)
     : (window.speechSynthesis.getVoices() || []).find((v) => /^zh/i.test(v.lang || '')) || null;
   if (local) utter.voice = local;
+  utter.onerror = (event) => {
+    console.warn('browser speech failed:', event && event.error ? event.error : event);
+    toast('浏览器本地语音朗读失败：' + (event && event.error ? event.error : 'unknown'), 'warn', 4500);
+  };
   window.speechSynthesis.speak(utter);
 }
 
