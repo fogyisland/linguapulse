@@ -1455,3 +1455,33 @@ speechSynthesis onerror 全部可见提示。
 SHA-256 全量比对脚本 D:\Temp\opencode\audit_up_server.py）、生产机到
 Edge-TTS 上游的出网连通性、浏览器 console 的 CSP/网络报错。
 
+
+## 6.52 音色试听改圆形播放键 + 打包排除 TTS 缓存（2026-12-31）
+
+**生产无声根因实锤**：远程探针 english.docsop.com 证实线上 bundle 仍是旧哈希
+`app-02bff3f6c4e1.js`，三个修复标记（可见 toast/非音频守卫/竞态守卫）全部 false
+——生产未部署修复，云 TTS 本身是通的。部署后判据：bundle 哈希 ≠ 02bff3f6c4e1。
+
+**试听按钮重设计（3e5bae2）**：用户指出「试听」文字按钮不像播放控件。改为
+28px 圆形品牌蓝播放键（Apple Music 风格）：
+- client_core.js：`voiceDemoButtonHtml()` 生成 play/stop 双 SVG 按钮；
+  `voiceDemoButton` 追踪请求按钮，cloud 播放 onended、本地朗读 utter.onend、
+  stopVoiceDemo 三路都清 `.is-playing`（竞态 AbortError 路径不标记，不会卡图标）
+- client_admin_content.js：admin 三个音色字段改用该 helper，按钮+提示文字同排
+  （`.voice-demo-row`）；body.html：profile 音色选择器旁静态同款按钮
+- styles.css：`.voice-demo-btn`（var(--brand-solid) 圆形，:active 缩放，
+  focus-visible 环）+ `.is-playing` 切换 play→stop 图标；aria-label/title=试听
+- Playwright 验证：admin 4 键 + profile 1 键全部 28×28、播放中出现 is-playing、
+  onended 自动还原、零 console 错误；截图确认视觉。
+
+**打包排除运行时 TTS 缓存（0206807）**：copy-to-up.py 之前会把本地测试音频
+（data/tts-cache 4 文件）镜像进包；robocopy /MIR 覆盖部署会清掉生产缓存。
+加入 EXCLUDED_RUNTIME_DIRS=("tts-cache",)：/XD 排除 + 便携回退 + remove_
+forbidden_artifacts 清理 + assert_clean_mirror 构建期强校验。缓存键含
+model+voice+format+speed+input，生产缓存按音色自动再生，目录服务器按需重建。
+
+**全路径压测（部署前最后一轮）**：E2E 服务器上 T1 英文音色/T2 中文音色
+（zh-CN-XiaoxiaoNeural）均 200 audio/mpeg；T3 三连击（80ms×3）零旧式失败；
+T4 强制 502 弹「云端语音暂不可用（HTTP 502）」toast；T5 零 JS 错误（唯一 error
+为 T4 注入 502 的浏览器网络日志，预期）。copy-to-up.py 四轮全绿，rar sha256
+`539c7185…`（4217 条目，55 key files），Up/server 3871 文件。
