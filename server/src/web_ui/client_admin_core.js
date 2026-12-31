@@ -547,7 +547,7 @@ function adminDispatchAnnouncementsAction(action, arg, arg2) {
   return false;
 }
 
-function adminDispatchContentAction(action, arg, element) {
+function adminDispatchContentAction(action, arg, arg2, element) {
   if (action === 'applyAdminContentFilters') { applyAdminContentFilters(); return true; }
   if (action === 'resetAdminContentFilters') { resetAdminContentFilters(); return true; }
   if (action === 'openAdminStory') { openAdminStory(arg); return true; }
@@ -562,6 +562,13 @@ function adminDispatchContentAction(action, arg, element) {
   if (action === 'saveAdminAbout') { saveAdminAbout(); return true; }
   if (action === 'uploadAdminDonationQr') { uploadAdminDonationQr(); return true; }
   if (action === 'removeAdminDonationQr') { removeAdminDonationQr(); return true; }
+  if (action === 'openAdminDonationCreator') { openAdminDonationCreator(); return true; }
+  if (action === 'saveAdminDonationCreate') { saveAdminDonationCreate(); return true; }
+  if (action === 'applyAdminDonationFilters') { applyAdminDonationFilters(); return true; }
+  if (action === 'resetAdminDonationFilters') { resetAdminDonationFilters(); return true; }
+  if (action === 'adminDonationPage') { adminDonationPage(Number(arg) || 0); return true; }
+  if (action === 'setAdminDonationStatus') { setAdminDonationStatus(arg, arg2); return true; }
+  if (action === 'deleteAdminDonation') { deleteAdminDonation(arg); return true; }
   return false;
 }
 
@@ -602,7 +609,7 @@ function adminDispatchAction(action, arg, arg2, element) {
   if (adminDispatchTrackingAction(action, arg, arg2, element)) return;
   if (adminDispatchLogsAction(action, arg, arg2, element)) return;
   if (adminDispatchAnnouncementsAction(action, arg, arg2)) return;
-  if (adminDispatchContentAction(action, arg, element)) return;
+  if (adminDispatchContentAction(action, arg, arg2, element)) return;
   if (adminDispatchReleasesAction(action, arg, arg2)) return;
   if (adminDispatchSpeechAction(action)) return;
   if (adminDispatchLinksAction(action, arg, arg2)) return;
