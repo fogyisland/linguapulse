@@ -9,53 +9,57 @@
    DOM hooks stay intact.
    ========================================================================== */
 :root {
-  --bg: #f5f6f8;
+  /* Apple HIG light palette — apple.com canvas, SF text hierarchy,
+     iOS system colors. */
+  --bg: #f5f5f7;
   --surface: #ffffff;
-  --surface-2: #f1f3f6;
-  --surface-3: #e8ecf1;
-  --border: #e3e6ec;
-  --border-strong: #cdd3de;
-  --ink: #101828;
-  --muted: #5d6779;
-  --blue: #2456d8;
-  --blue-strong: #1c46b8;
-  --accent-soft: #eaf0fd;
-  --indigo: #5348c8;
-  --emerald: #0f8a63;
-  --amber: #b25e09;
-  --coral: #c9373f;
-  --sky: #0b7fa8;
-  --accent: #e3a008;
+  --surface-2: #f5f5f7;
+  --surface-3: #e8e8ed;
+  --border: #d2d2d7;
+  --border-strong: #a1a1a6;
+  --ink: #1d1d1f;
+  --muted: #6e6e73;
+  --blue: #0071e3;
+  --blue-strong: #0068cc;
+  --accent-soft: #e8f1fd;
+  --indigo: #5856d8;
+  --emerald: #248a3d;
+  --amber: #b25000;
+  --coral: #d70015;
+  --sky: #0071a4;
+  --accent: #ffcc00;
   --accent-ink: #3d2a00;
-  --brand-solid: #2456d8;
-  --brand-solid-deep: #1c46b8;
-  --studio: #0e1726;
-  --studio-2: #14233a;
-  --surface-inverse: #0f1726;
-  --surface-inverse-2: #152136;
+  --brand-solid: #0071e3;
+  --brand-solid-deep: #0068cc;
+  --studio: #101012;
+  --studio-2: #1d1d1f;
+  --surface-inverse: #1d1d1f;
+  --surface-inverse-2: #2c2c2e;
   --border-inverse: rgba(255, 255, 255, 0.1);
-  --ink-inverse: #f8fafc;
-  --muted-inverse: #a8b3c7;
-  --lv-a2: #0f8a63;
-  --lv-b1: #2456d8;
-  --lv-b2: #b25e09;
-  --lv-c1: #5b4bc4;
-  --ok-bg: #e9f6f0;      --ok-ink: #0c6b4c;      --ok-border: #bfe3d3;
-  --warn-bg: #fdf3e2;    --warn-ink: #8a4b08;    --warn-border: #efd6ac;
-  --bad-bg: #fceceb;     --bad-ink: #a52a30;     --bad-border: #f0c4c5;
-  --info-bg: #eaf0fd;    --info-ink: #1e46b3;    --info-border: #c5d5f6;
-  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
-  --shadow-md: 0 12px 32px -12px rgba(16, 24, 40, 0.16), 0 2px 6px rgba(16, 24, 40, 0.05);
-  --shadow-soft: 0 1px 2px rgba(16, 24, 40, 0.04);
-  --shadow-pop: 0 16px 40px -12px rgba(16, 24, 40, 0.16), 0 4px 12px rgba(16, 24, 40, 0.06);
-  --ring: rgba(36, 86, 216, 0.18);
-  --focus-ring: 0 0 0 3px rgba(36, 86, 216, 0.18);
+  --ink-inverse: #f5f5f7;
+  --muted-inverse: #86868b;
+  --lv-a2: #248a3d;
+  --lv-b1: #0071e3;
+  --lv-b2: #b25000;
+  --lv-c1: #5856d8;
+  --ok-bg: #e9f9ef;      --ok-ink: #248a3d;      --ok-border: #b7e5c3;
+  --warn-bg: #fff5e6;    --warn-ink: #b25000;    --warn-border: #f0d9b0;
+  --bad-bg: #feeced;     --bad-ink: #d70015;     --bad-border: #f5c6c8;
+  --info-bg: #eaf3ff;    --info-ink: #0068cc;    --info-border: #c6dcf7;
+  /* Apple shadow grading — diffuse strokes of elevation
+     (Puppertino p-shadow 1/2/3 recipes). */
+  --shadow-sm: 0 1px 1px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 2px 12px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.06);
+  --ring: rgba(0, 113, 227, 0.28);
+  --focus-ring: 0 0 0 4px rgba(0, 113, 227, 0.25);
   /* Flat aliases for legacy gradient/glow recipes kept for compatibility. */
-  --grad-brand: #2456d8;
-  --grad-aurora: #2456d8;
-  --grad-warm: #b25e09;
-  --glow-blue: 0 1px 2px rgba(16, 24, 40, 0.06);
-  --font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --grad-brand: #0071e3;
+  --grad-aurora: #0071e3;
+  --grad-warm: #b25000;
+  --glow-blue: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
   /* Type scale — every UI-copy token stays at or above 12px. */
   --fs-xs: 12px;
@@ -67,12 +71,12 @@
   --fs-2xl: 24px;
   --fs-3xl: 32px;
   /* Radius scale — small, consistent corners; pills only for status dots. */
-  --radius: 14px;
-  --radius-xs: 6px;
-  --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  --radius: 16px;
+  --radius-xs: 8px;
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
   --radius-pill: 999px;
   /* Spacing scale */
   --space-1: 4px;
@@ -87,54 +91,57 @@
   --z-nav: 40;
   --z-overlay: 90;
   --z-skip: 100;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* iOS sheet-motion easing. */
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
   color-scheme: light;
 }
 [data-theme="dark"] {
-  --bg: #0a0e15;
-  --surface: #111720;
-  --surface-2: #171f2b;
-  --surface-3: #1d2736;
-  --border: #232d3d;
-  --border-strong: #344156;
-  --ink: #e8edf5;
-  --muted: #98a4b6;
-  --blue: #7fa2ff;
-  --blue-strong: #9bb6ff;
-  --accent-soft: rgba(127, 162, 255, 0.12);
-  --indigo: #a5b4fc;
-  --emerald: #34c38f;
-  --amber: #e0a84b;
-  --coral: #f2777e;
-  --sky: #5db7d9;
-  --accent: #e6b450;
+  /* Apple dark — pure-black canvas (apple.com), iOS elevated grays for
+     surfaces (#1c1c1e / #2c2c2e / #3a3a3c), iOS system colors. */
+  --bg: #000000;
+  --surface: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --surface-3: #3a3a3c;
+  --border: #38383a;
+  --border-strong: #48484a;
+  --ink: #f5f5f7;
+  --muted: #86868b;
+  --blue: #0a84ff;
+  --blue-strong: #409cff;
+  --accent-soft: rgba(10, 132, 255, 0.14);
+  --indigo: #5e5ce6;
+  --emerald: #30d158;
+  --amber: #ff9f0a;
+  --coral: #ff453a;
+  --sky: #64d2ff;
+  --accent: #ffd60a;
   --accent-ink: #2a1e00;
-  --brand-solid: #3d6df0;
-  --brand-solid-deep: #2a55cc;
-  --studio: #0b111d;
-  --studio-2: #121c2e;
-  --surface-inverse: #111a2a;
-  --surface-inverse-2: #172338;
+  --brand-solid: #0071e3;
+  --brand-solid-deep: #0068cc;
+  --studio: #0d0d0f;
+  --studio-2: #1d1d1f;
+  --surface-inverse: #1c1c1e;
+  --surface-inverse-2: #2c2c2e;
   --border-inverse: rgba(255, 255, 255, 0.1);
-  --ink-inverse: #f8fafc;
-  --muted-inverse: #a8b3c7;
-  --lv-a2: #3fc79a;
-  --lv-b1: #86a7ff;
-  --lv-b2: #e0a84b;
-  --lv-c1: #b3a4fc;
-  --ok-bg: #102b22;      --ok-ink: #6ee7b7;      --ok-border: #1f4d3f;
-  --warn-bg: #2e2410;    --warn-ink: #f2c56b;    --warn-border: #4a3a18;
-  --bad-bg: #30161a;     --bad-ink: #f8a5a9;     --bad-border: #55252b;
-  --info-bg: #182340;    --info-ink: #c7d5ff;    --info-border: #2f3f74;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 16px 36px -12px rgba(0, 0, 0, 0.65), 0 2px 6px rgba(0, 0, 0, 0.4);
-  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-pop: 0 20px 48px -14px rgba(0, 0, 0, 0.7), 0 4px 12px rgba(0, 0, 0, 0.45);
-  --ring: rgba(127, 162, 255, 0.22);
-  --focus-ring: 0 0 0 3px rgba(127, 162, 255, 0.22);
-  --grad-brand: #3d6df0;
-  --grad-aurora: #3d6df0;
-  --grad-warm: #b25e09;
+  --ink-inverse: #f5f5f7;
+  --muted-inverse: #86868b;
+  --lv-a2: #30d158;
+  --lv-b1: #0a84ff;
+  --lv-b2: #ff9f0a;
+  --lv-c1: #bf5af2;
+  --ok-bg: #0d2b1f;      --ok-ink: #30d158;      --ok-border: #1e4a34;
+  --warn-bg: #3a2607;    --warn-ink: #ff9f0a;    --warn-border: #5c3f0e;
+  --bad-bg: #3a1519;     --bad-ink: #ff453a;     --bad-border: #5c2a2e;
+  --info-bg: #0e2740;    --info-ink: #7fb3ff;    --info-border: #25466f;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.45);
+  --ring: rgba(10, 132, 255, 0.35);
+  --focus-ring: 0 0 0 4px rgba(10, 132, 255, 0.32);
+  --grad-brand: #0071e3;
+  --grad-aurora: #0071e3;
+  --grad-warm: #ff9f0a;
   --glow-blue: 0 1px 2px rgba(0, 0, 0, 0.4);
   color-scheme: dark;
 }
@@ -4265,3 +4272,134 @@ a.btn-primary, a.btn-outline, a.btn-ghost {
 .scene-shadow-title { font-weight: 800; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
 .scene-completion { margin-top: 12px; text-align: left; }
 
+
+/* ==========================================================================
+   Apple design language layer (HIG re-theme)
+   Grounded in Apple's Human Interface Guidelines values researched from
+   open-source references (Puppertino HIG framework: iOS system palette,
+   p-shadow grading, saturate(180%)+blur(20px) vibrancy recipe).
+   Appended last so it wins the cascade at equal specificity.
+   ========================================================================== */
+
+/* ---------- Typography: SF Display tracking ---------- */
+h1, h2, h3, h4, h5 { letter-spacing: -0.022em; }
+
+/* ---------- Buttons: iOS capsules (flat fill, spring press) ---------- */
+button {
+  border-radius: 980px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  box-shadow: none;
+}
+button:active { transform: scale(0.96); }
+.btn-primary {
+  background: var(--brand-solid);
+  box-shadow: none;
+}
+.btn-primary:hover {
+  filter: brightness(1.09);
+  transform: none;
+  box-shadow: 0 4px 14px rgba(0, 113, 227, 0.32);
+}
+.btn-primary:active { transform: scale(0.96); box-shadow: none; }
+.btn-dark {
+  background: rgba(120, 120, 128, 0.22);
+  border: none;
+  box-shadow: none;
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+.btn-dark:hover { filter: brightness(1.06); transform: none; box-shadow: none; }
+.btn-dark:active { transform: scale(0.96); box-shadow: none; }
+
+/* ---------- Cards: hairline border, continuous corners ---------- */
+.card {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow-soft);
+}
+.card:hover {
+  border-color: color-mix(in srgb, var(--border-strong) 60%, var(--border));
+  box-shadow: var(--shadow-md);
+}
+
+/* ---------- Topbar: macOS nav vibrancy ---------- */
+.topbar {
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--border);
+  box-shadow: none;
+}
+
+/* ---------- Nav tabs: iOS segmented control ---------- */
+.nav-tabs {
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(120, 120, 128, 0.14);
+  border: none;
+}
+[data-theme="dark"] .nav-tabs { background: rgba(120, 120, 128, 0.24); }
+.nav-tab {
+  border-radius: 9px;
+  font-weight: 600;
+}
+.nav-tab.active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
+}
+
+/* ---------- Bottom tab bar: iOS tint ---------- */
+.bottom-tab.active { color: var(--blue); }
+
+/* ---------- Inputs: rounded Apple fields ---------- */
+input, textarea, select { border-radius: var(--radius-sm); }
+input:focus, textarea:focus, select:focus {
+  border-color: var(--blue);
+  box-shadow: var(--focus-ring);
+}
+
+/* ---------- Chips: Apple pills ---------- */
+.chip { border-radius: 980px; font-weight: 600; }
+
+/* ---------- Hero: Apple-blue glow on graphite ---------- */
+.hero {
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.07) 1px, transparent 1.4px),
+    radial-gradient(760px 340px at 8% -30%, rgba(0, 113, 227, 0.35), transparent 62%),
+    linear-gradient(135deg, var(--studio), var(--studio-2));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+
+/* ---------- Modal panels: iOS sheet ---------- */
+.onboard-modal {
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: var(--shadow-pop);
+}
+
+/* ---------- Focus: Apple 4px ring ---------- */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* ---------- Scrollbars: macOS overlay style ---------- */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted) 38%, transparent);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--muted) 60%, transparent);
+  background-clip: padding-box;
+  border: 3px solid transparent;
+}
+
+/* ---------- Selection: Apple blue tint ---------- */
+::selection { background: rgba(0, 113, 227, 0.22); }

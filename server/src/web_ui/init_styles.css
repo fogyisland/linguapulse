@@ -1,51 +1,53 @@
-/* LinguaPulse first-run installer (/init) — full-screen five-step wizard. */
+/* LinguaPulse first-run installer (/init) — full-screen five-step wizard.
+   Apple HIG palette shared with the portal (apple.com canvas, SF text
+   hierarchy, iOS system colors). */
 :root {
-  --bg: #f5f0e6;
+  --bg: #f5f5f7;
   --surface: #ffffff;
-  --surface-2: #efe8d8;
-  --border: #e3d9c4;
-  --border-strong: #c9bca0;
-  --ink: #17202e;
-  --muted: #6d6a5f;
-  --blue: #2b5bff;
-  --blue-deep: #1b3ed6;
-  --emerald: #0e9f6e;
-  --amber: #b26a00;
-  --coral: #dc2626;
-  --ok-bg: #e3f7ec;
-  --ok-ink: #0b7a4b;
-  --warn-bg: #fff3dd;
-  --warn-ink: #a55a00;
-  --bad-bg: #fdecec;
-  --bad-ink: #b91c1c;
-  --side-bg: #121b2e;
-  --side-ink: #e7ecf6;
-  --side-muted: #93a0b8;
+  --surface-2: #f5f5f7;
+  --border: #d2d2d7;
+  --border-strong: #a1a1a6;
+  --ink: #1d1d1f;
+  --muted: #6e6e73;
+  --blue: #0071e3;
+  --blue-deep: #0068cc;
+  --emerald: #248a3d;
+  --amber: #b25000;
+  --coral: #d70015;
+  --ok-bg: #e9f9ef;
+  --ok-ink: #248a3d;
+  --warn-bg: #fff5e6;
+  --warn-ink: #b25000;
+  --bad-bg: #feeced;
+  --bad-ink: #d70015;
+  --side-bg: #1d1d1f;
+  --side-ink: #f5f5f7;
+  --side-muted: #86868b;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
-  --radius: 14px;
+  --radius: 16px;
 }
 [data-theme='dark'] {
-  --bg: #0d1420;
-  --surface: #162030;
-  --surface-2: #1d2a40;
-  --border: #283750;
-  --border-strong: #3a4d6d;
-  --ink: #e8eef7;
-  --muted: #9aa8be;
-  --ok-bg: #103325;
-  --ok-ink: #5fe0a4;
-  --warn-bg: #3b2b10;
-  --warn-ink: #ffc76b;
-  --bad-bg: #3a1618;
-  --bad-ink: #ff8f8f;
-  --side-bg: #0a101a;
+  --bg: #000000;
+  --surface: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --border: #38383a;
+  --border-strong: #48484a;
+  --ink: #f5f5f7;
+  --muted: #86868b;
+  --ok-bg: #0d2b1f;
+  --ok-ink: #30d158;
+  --warn-bg: #3a2607;
+  --warn-ink: #ff9f0a;
+  --bad-bg: #3a1519;
+  --bad-ink: #ff453a;
+  --side-bg: #101012;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
   background: var(--bg);
   color: var(--ink);
-  font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei UI', sans-serif;
   font-size: 15px;
   line-height: 1.55;
   min-height: 100vh;
@@ -67,9 +69,9 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .init-brand { display: flex; align-items: center; gap: 12px; }
 .init-logo {
   width: 42px; height: 42px; border-radius: 12px;
-  background: linear-gradient(140deg, #3b6bff, #7c5cf0);
+  background: linear-gradient(140deg, #0a84ff, #bf5af2);
   display: grid; place-items: center;
-  font-weight: 800; font-size: 20px; color: #fff;
+  font-weight: 700; font-size: 20px; color: #fff;
 }
 .init-brand strong { display: block; font-size: 17px; letter-spacing: 0.2px; }
 .init-brand small { display: block; color: var(--side-muted); font-size: 12px; }
@@ -114,7 +116,7 @@ code { font-family: var(--mono); font-size: 0.92em; }
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 22px;
-  box-shadow: 0 1px 0 rgba(23, 32, 46, 0.04), 0 10px 30px rgba(23, 32, 46, 0.06);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 2px 12px rgba(0, 0, 0, 0.06);
 }
 .init-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
 .init-grid-full { grid-column: 1 / -1; }
@@ -129,7 +131,7 @@ code { font-family: var(--mono); font-size: 0.92em; }
 }
 .init-field input:focus, .init-field select:focus {
   border-color: var(--blue);
-  box-shadow: 0 0 0 3px rgba(43, 91, 255, 0.16);
+  box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.25);
 }
 .init-field input:disabled, .init-field select:disabled { opacity: 0.55; }
 .init-input-row { display: flex; gap: 8px; }
@@ -144,7 +146,7 @@ code { font-family: var(--mono); font-size: 0.92em; }
   font-weight: 600; font-size: 14px;
 }
 .init-seg input { accent-color: var(--blue); }
-.init-seg:has(input:checked) { border-color: var(--blue); background: rgba(43, 91, 255, 0.08); color: var(--blue); }
+.init-seg:has(input:checked) { border-color: var(--blue); background: rgba(0, 113, 227, 0.08); color: var(--blue); }
 .init-check { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; cursor: pointer; }
 .init-check input { margin-top: 3px; accent-color: var(--blue); }
 .init-callout {
@@ -224,19 +226,18 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .init-actions-spacer { flex: 1 1 auto; }
 .init-btn {
   display: inline-flex; align-items: center; justify-content: center;
-  min-height: 42px; padding: 0 18px;
-  border-radius: 11px; border: 1px solid transparent;
-  font-family: inherit; font-size: 14px; font-weight: 700;
+  min-height: 42px; padding: 0 20px;
+  border-radius: 980px; border: 1px solid transparent;
+  font-family: inherit; font-size: 14px; font-weight: 600;
   cursor: pointer; text-decoration: none; white-space: nowrap;
-  transition: transform 0.08s, filter 0.15s, background 0.15s;
+  transition: transform 0.12s cubic-bezier(0.32, 0.72, 0, 1), filter 0.15s, background 0.15s;
 }
-.init-btn:active { transform: translateY(1px); }
+.init-btn:active { transform: scale(0.96); }
 .init-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .init-btn-primary {
   background: var(--blue); color: #fff;
-  box-shadow: 0 3px 0 var(--blue-deep);
 }
-.init-btn-primary:hover:not(:disabled) { filter: brightness(1.06); }
+.init-btn-primary:hover:not(:disabled) { filter: brightness(1.09); }
 .init-btn-secondary {
   background: var(--surface); color: var(--ink); border-color: var(--border-strong);
 }

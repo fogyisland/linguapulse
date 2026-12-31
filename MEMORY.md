@@ -1265,3 +1265,45 @@ checklist 2c 全勾（新增 2d 绘本条目）；git rm --cached 清掉 Tests b
 
 **下一步**：2d 绘本阅读器（/api/resources/stories 已有，先盘点端点形状与 Flutter 端实现）；
 生产部署四件套仍待用户操作。
+
+## 6.47 Web 门户 Apple 设计语言重设计（server/src/web_ui）
+
+**设计依据（GitHub 开源参考实证）**：Puppertino（codedgar/Puppertino，基于 Apple HIG 的
+CSS 框架）dist/css/color_palette.css + shadows.js——iOS 系统色板（light/dark 双套：
+blue rgb(0,122,255)/rgb(10,132,255)、green/red/orange/indigo/purple 全系）、p-shadow
+1/2/3 分级阴影、vibrancy 配方 `saturate(180%) blur(20px)`。apple.com 官网画布/文字色
+（#f5f5f7 / #1d1d1f / #6e6e73 / #0071e3 CTA 蓝）与 iOS 暗色灰阶（#1c1c1e/#2c2c2e/#3a3a3c）
+组合成最终 token 集。
+
+**改造策略（最小风险最大化效果）**：站点本就 token 驱动（149 变量 / 1573 处 var 引用），
+故只动两层——①重写 `styles.css` 的 `:root` 与 `[data-theme="dark"]` token 值；
+②文件末尾追加「Apple design language layer」组件精修层（等特异性后写胜出，约 150 行）。
+HTML 零改动 → hidden-elements 审计与全部 DOM 测试不受影响。
+
+**亮色 token（apple.com 光谱）**：bg #f5f5f7、surface #fff、border #d2d2d7、ink #1d1d1f、
+muted #6e6e73、brand #0071e3、ok/warn/bad/info 用 iOS 语义色可读变体
+（#248a3d/#b25000/#d70015/#0068cc）；暗色：bg #000000（apple.com 纯黑）+ iOS 灰阶卡片、
+ink #f5f5f7、muted #86868b、blue #0a84ff、语义色 iOS dark（#30d158/#ff9f0a/#ff453a）。
+字体栈 SF 优先：`-apple-system, BlinkMacSystemFont, "SF Pro Text", …, "Segoe UI", PingFang SC…`。
+
+**组件精修层要点**：按钮→iOS 胶囊（radius 980px、weight 600、去掉 Duolingo 式
+`0 4px 0` 3D 底影、hover brightness(1.09)+蓝光晕、active scale(0.96)）；卡片→1px 细线
++18px 圆角+柔和投影；topbar→macOS 毛玻璃（bg 72% 透明 + saturate(180%) blur(20px)）；
+nav-tabs→iOS 分段控件（rgba(120,120,128,.14) 槽 + active 白胶囊+浮起阴影，暗色 .24）；
+chip→胶囊；输入框→radius-sm + 蓝色 4px 焦点环；滚动条→macOS overlay 细样式；
+::selection 蓝色淡染；hero→石墨黑 + Apple 蓝辉光（原品牌蓝辉光重着色）；
+--ease→iOS sheet 曲线 cubic-bezier(0.32,0.72,0,1)。`init_styles.css`（/init 向导）同步
+token 化（原米色暖调→Apple 灰白）、胶囊按钮、4px 焦点环、侧栏石墨化。
+
+**踩坑**：①PS 反引号/$() 嵌套表达式解析失败——复杂统计拆成独立变量语句；
+②Playwright `add_init_script` 传箭头函数字符串不会自调用（localStorage 静默不生效，
+门户新手引导 overlay 挡住截图点击）——必须传裸语句；③文件注释含乱码字符导致
+edit 精确匹配失败——拆段避开乱码行；④E2E 库已初始化时 /init 重定向回门户，
+截到的是 onboarding modal（恰好验证弹窗 Apple 化）。
+
+**验证**：Playwright 截图（light/dark 门户 + stories 绘本馆 + onboarding 弹窗）人工核验
+通过、0 控制台错误；copy-to-up.py 全绿（npm 94/94 + MySQL 6/6），server.rar 重建
+sha256 98043fd0…c2bc 与 key files 55 校验通过。commit 待推送。
+
+**注意**：init_styles.css 的终端日志区（#101827 系列）保留原深色（Console.app 风格，
+与 Apple 语义不冲突）；admin 区全部经 token 继承自动 Apple 化。
