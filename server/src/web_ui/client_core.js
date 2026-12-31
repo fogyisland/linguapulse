@@ -781,11 +781,52 @@ function speakChineseText(text) {
   if (!content || typeof window === 'undefined') return;
   stopChineseNarration();
   const voiceId = configuredChineseVoiceId();
-  if (state.token && voiceId && /^[A-Za-z0-9-]{1,64}$/.test(voiceId)) {
-    speakChineseViaCloud(content, voiceId, chineseNarrationSeq);
+  const seq = chineseNarrationSeq;
+  const validVoiceId = voiceId && /^[A-Za-z0-9-]{1,64}$/.test(voiceId);
+  if (state.token && validVoiceId) {
+    // Signed in: arbitrary Chinese text goes through the authenticated
+    // proxy with the full personal->site voice chain.
+    speakChineseViaCloud(content, voiceId, seq);
+    return;
+  }
+  if (validVoiceId) {
+    // Signed out: the public narration endpoint serves the site's own
+    // whitelisted prompt phrases with the site-configured neural voice,
+    // so guests hear the real configured voice too (e.g. Xiaoxiao on
+    // browsers that ship no such local voice).
+    speakChineseViaPublicNarration(content, seq);
     return;
   }
   speakChineseLocally(content);
+}
+
+/**
+ * Guest path: fetch the whitelisted phrase from the public narration
+ * endpoint (voice resolved server-side from the site config). Non-whitelisted
+ * text gets a 403 and falls back to local speech.
+ */
+async function speakChineseViaPublicNarration(content, seq) {
+  try {
+    // `referrerPolicy: 'strict-origin'` keeps the Referer header present on
+    // every fetch so the server's same-host guard always accepts portal
+    // pages, regardless of any page-level referrer policy.
+    const res = await fetch('/api/narration/zh?text=' + encodeURIComponent(content), {
+      referrerPolicy: 'strict-origin',
+    });
+    if (seq !== chineseNarrationSeq) return; // superseded by a newer narration
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const blob = await res.blob();
+    const type = String(res.headers.get('content-type') || '');
+    if (!/^audio\//i.test(type)) throw new Error('non-audio payload: ' + type);
+    const audio = new Audio(URL.createObjectURL(blob));
+    chineseNarrationAudio = audio;
+    await audio.play();
+  } catch (err) {
+    if (err && err.name === 'AbortError') return; // a newer narration owns playback
+    console.warn('public narration failed, using browser speech:',
+      err && err.message ? err.message : err);
+    if (seq === chineseNarrationSeq) speakChineseLocally(content);
+  }
 }
 
 /**

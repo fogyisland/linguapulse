@@ -34,7 +34,7 @@ import {
   getSpeechConfig,
   parseSpeechRequest,
 } from './speech_assessment.js';
-import { handleTtsSpeech } from './tts_proxy.js';
+import { handleTtsSpeech, handleNarrationRequest } from './tts_proxy.js';
 import { listAsrModels } from './asr_models.js';
 import { listTtsModels } from './tts_models.js';
 import { readVoiceCatalog, refreshVoiceCatalog, startVoiceCatalogScheduler } from './voice_catalog.js';
@@ -272,6 +272,17 @@ export function createApp(initialStore, options = {}) {
       // forwards to the self-hosted openai-edge-tts upstream.
       if (pathName === '/v1/audio/speech') {
         return handleTtsSpeech(req, res, { store, url });
+      }
+
+      // Public Chinese narration for signed-out visitors: whitelisted portal
+      // phrases only, voice from the site configuration, same disk cache.
+      // (Method mismatches are answered 405 inside the handler.)
+      if (pathName === '/api/narration/zh') {
+        return handleNarrationRequest(req, res, {
+          url,
+          resolveNarrationVoice: async () =>
+            (await resolvePublicSiteInfo(store, init)).chineseVoice,
+        });
       }
 
       if (req.method === 'GET' && pathName === '/v1/models') {

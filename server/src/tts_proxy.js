@@ -40,6 +40,9 @@ const DEFAULT_PIPER_TIMEOUT_MS = 15000;
 const DEFAULT_RATE_LIMIT_PER_MINUTE = 120;
 const PIPER_FALLBACK_FORMATS = new Set(['mp3', 'wav']);
 const DEFAULT_VOICE = 'en-US-AriaNeural';
+/** Chinese fallback for the public narration endpoint when the site has no
+ *  中文播音音色 configured (mirrors the client's last-resort expectation). */
+const DEFAULT_CHINESE_VOICE = 'zh-CN-XiaoxiaoNeural';
 const MAX_INPUT_CHARACTERS = 4096;
 const MAX_REQUEST_BODY_BYTES = 64 * 1024;
 const MAX_UPSTREAM_ERROR_CHARS = 300;
@@ -224,6 +227,150 @@ export async function handleTtsSpeech(req, res, { store, url }) {
         : {}),
       ...(error?.upstreamDetail ? { detail: error.upstreamDetail } : {}),
     });
+  }
+}
+
+/** Fixed Chinese prompt strings the portal itself narrates (word sprint and
+ *  future prompts). The public narration endpoint only ever synthesizes
+ *  these, so an anonymous caller can never drive arbitrary-text Microsoft
+ *  synthesis. Extend this set together with new client narration phrases. */
+const CHINESE_NARRATION_PHRASES = new Set([
+  '请选择正确的英文单词',
+]);
+const NARRATION_MAX_TEXT_LENGTH = 200;
+
+/**
+ * Same-host guard for the public narration endpoint: the portal's own
+ * fetches always carry a Referer (or Origin) matching the serving host,
+ * while third-party hotlinking does not. Absent or foreign referers are
+ * rejected; the client requests with `referrerPolicy: 'strict-origin'` so
+ * the header is present regardless of page-level policy.
+ */
+function isSameHostReferer(req) {
+  const host = String(req.headers.host || '').toLowerCase().trim();
+  if (!host) return false;
+  const raw = String(req.headers.referer || req.headers.origin || '').trim();
+  if (!raw) return false;
+  try {
+    const refHost = new URL(raw).host.toLowerCase();
+    return refHost === host || refHost.split(':')[0] === host.split(':')[0];
+  } catch (error) {
+    return false;
+  }
+}
+
+/**
+ * Handles `GET /api/narration/zh?text=...` - public narration for signed-out
+ * visitors. Unlike `/v1/audio/speech` (arbitrary text, requires a caller
+ * identity) it only serves whitelisted portal phrases, with the voice coming
+ * from the site configuration - never from the caller. Audio reuses the same
+ * disk cache as the main proxy, so each phrase is synthesized once.
+ *
+ * @param {import('node:http').IncomingMessage} req
+ * @param {import('node:http').ServerResponse} res
+ * @param {{ url: URL, resolveNarrationVoice?: () => Promise<string|undefined> }} context
+ */
+export async function handleNarrationRequest(req, res, { url, resolveNarrationVoice }) {
+  if (req.method !== 'GET') {
+    sendJsonResponse(res, 405, { error: 'Method not allowed' }, { Allow: 'GET' });
+    return;
+  }
+
+  // Same-host guard: the portal's own pages always send a Referer/Origin
+  // matching the serving host; third-party hotlinking and direct scripts do
+  // not. Checked before anything else so foreign callers get no work done.
+  if (!isSameHostReferer(req)) {
+    sendJsonResponse(res, 403, {
+      error: 'public narration is restricted to same-site portal pages',
+    });
+    return;
+  }
+
+  const text = String(url.searchParams.get('text') || '').trim();
+  if (!text || text.length > NARRATION_MAX_TEXT_LENGTH) {
+    sendJsonResponse(res, 400, { error: 'text is required (max 200 chars)' });
+    return;
+  }
+  if (!CHINESE_NARRATION_PHRASES.has(text)) {
+    sendJsonResponse(res, 403, {
+      error: 'text is not whitelisted for public narration',
+    });
+    return;
+  }
+
+  // Public endpoint: throttle by client IP as well, so one host cannot
+  // hammer the synthesizer (limit same generous per-minute window).
+  const ip = req.socket?.remoteAddress || 'unknown';
+  const rateLimit = checkRateLimit(`narration:${ip}`);
+  if (!rateLimit.allowed) {
+    sendJsonResponse(
+      res,
+      429,
+      { error: 'Too many TTS requests, please retry later' },
+      { 'Retry-After': String(rateLimit.retryAfterSeconds) },
+    );
+    return;
+  }
+
+  let voice = DEFAULT_CHINESE_VOICE;
+  if (typeof resolveNarrationVoice === 'function') {
+    try {
+      const resolved = await resolveNarrationVoice();
+      if (typeof resolved === 'string' && VOICE_PATTERN.test(resolved.trim())) {
+        voice = resolved.trim();
+      }
+    } catch (error) {
+      console.error(
+        '[edge-tts] Narration voice resolution failed:',
+        error?.message || error,
+      );
+    }
+  }
+
+  const payload = {
+    model: 'tts-1',
+    input: text,
+    voice,
+    response_format: 'mp3',
+    speed: 1.05,
+  };
+  const cacheConfig = getCacheConfig();
+  const cacheKey = buildCacheKey(payload);
+
+  if (cacheConfig.maxBytes > 0) {
+    const cached = readCachedAudio(cacheConfig, cacheKey, payload.response_format);
+    if (cached) {
+      sendAudioResponse(
+        res,
+        cached,
+        detectAudioContentType(cached, ALLOWED_FORMATS.get(payload.response_format)),
+        'hit',
+      );
+      return;
+    }
+  }
+
+  try {
+    const upstream = await fetchSpeechAudio(payload);
+    if (cacheConfig.maxBytes > 0) {
+      writeCachedAudio(cacheConfig, cacheKey, payload.response_format, upstream.audio);
+    }
+    const contentType = upstream.contentType.startsWith('audio/')
+      ? upstream.contentType
+      : detectAudioContentType(
+          upstream.audio,
+          ALLOWED_FORMATS.get(payload.response_format),
+        );
+    sendAudioResponse(
+      res,
+      upstream.audio,
+      contentType,
+      'miss',
+      upstream.engine ? { 'X-Edge-Tts-Engine': upstream.engine } : {},
+    );
+  } catch (error) {
+    logUpstreamFailure(error);
+    sendJsonResponse(res, 502, { error: 'Edge TTS upstream unavailable' });
   }
 }
 
