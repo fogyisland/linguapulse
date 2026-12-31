@@ -9,10 +9,22 @@
  *     passages, common phrases, and associative related words.
  */
 
+const WORD_SPRINT_MODES = ['smart', 'seq', 'random', 'due'];
+
 const wordSprintState = {
   group: 'school',
   stage: 'all',
-  mode: 'seq',
+  // Smart review (default): today's seen words never repeat, already-mastered
+  // words (FSRS not yet due) are skipped, and previously failed words come
+  // first ordered by error rate. Persisted across reloads via lp_ws_mode.
+  mode: (() => {
+    try {
+      const saved = localStorage.getItem('lp_ws_mode');
+      return WORD_SPRINT_MODES.includes(saved) ? saved : 'smart';
+    } catch {
+      return 'smart';
+    }
+  })(),
   letter: '',
   query: '',
   page: 1,
@@ -53,6 +65,87 @@ function wsCurrentEntry() {
   if (!wordSprintState.items.length) return null;
   const idx = Math.max(0, Math.min(wordSprintState.index, wordSprintState.items.length - 1));
   return wordSprintState.items[idx] || null;
+}
+
+/* ---------- Smart review: no same-day repeats, failed words first ---------- */
+
+const WS_SEEN_STORAGE_KEY = 'lp_ws_seen_v1';
+
+/** Reads the day-scoped set of words already shown today. The entry resets
+ *  itself when the calendar day changes, so "today" never leaks across days. */
+function wsSeenTodayWords() {
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const raw = JSON.parse(localStorage.getItem(WS_SEEN_STORAGE_KEY) || 'null');
+    if (raw && raw.day === today && raw.words && typeof raw.words === 'object') {
+      return raw.words;
+    }
+  } catch (err) {
+    console.warn('word sprint seen-set read failed:', err && err.message ? err.message : err);
+  }
+  return {};
+}
+
+/** Marks a word as shown today so smart review will not repeat it. */
+function wsMarkSeenToday(word) {
+  const key = String(word || '').trim().toLowerCase();
+  if (!key) return;
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const words = wsSeenTodayWords();
+    if (!words[key]) {
+      words[key] = 1;
+      localStorage.setItem(WS_SEEN_STORAGE_KEY, JSON.stringify({ day: today, words }));
+    }
+  } catch (err) {
+    console.warn('word sprint seen-set write failed:', err && err.message ? err.message : err);
+  }
+}
+
+/** True when the word was already shown today (or scheduled by FSRS today). */
+function wsWasSeenToday(word) {
+  const key = String(word || '').trim().toLowerCase();
+  if (!key) return false;
+  if (wsSeenTodayWords()[key]) return true;
+  if (typeof loadFsrsCards === 'function') {
+    const card = loadFsrsCards()['vocab:' + key] || loadFsrsCards()['wordbook:' + key];
+    if (card && card.lastReviewedAt === new Date().toISOString().slice(0, 10)) return true;
+  }
+  return false;
+}
+
+/**
+ * Orders the candidate pool for smart review:
+ *   1. words shown today are dropped entirely (no same-day repeats);
+ *   2. words FSRS has not yet scheduled for review are dropped (they are
+ *      "learned" for the coming days);
+ *   3. remaining review candidates come first, ordered by error rate
+ *      (lapses / attempts) so the words the user keeps failing lead the queue;
+ *   4. never-seen words follow, keeping their catalogue order.
+ */
+function wsSmartOrderItems(items) {
+  const today = new Date().toISOString().slice(0, 10);
+  const cards = typeof loadFsrsCards === 'function' ? loadFsrsCards() : {};
+  const review = [];
+  const fresh = [];
+  for (const item of items) {
+    const word = String(item.word || '').toLowerCase();
+    if (!word || wsWasSeenToday(word)) continue;
+    const card = cards['vocab:' + word] || cards['wordbook:' + word];
+    if (!card || !card.lastReviewedAt) {
+      fresh.push(item);
+      continue;
+    }
+    // FSRS dueDate in the future => the word is considered learned for now.
+    if (String(card.dueDate || '') > today) continue;
+    const attempts = (card.repetitions || 0) + (card.lapses || 0);
+    const errorRate = attempts > 0 ? (card.lapses || 0) / attempts : 1;
+    review.push({ item, errorRate, lapses: card.lapses || 0 });
+  }
+  review.sort((a, b) =>
+    (b.errorRate - a.errorRate) || (b.lapses - a.lapses) ||
+    String(a.item.word || '').localeCompare(String(b.item.word || ''), 'en'));
+  return review.map((entry) => entry.item).concat(fresh);
 }
 
 function wsStageLabel(stages) {
@@ -125,6 +218,7 @@ function loadWordSprint(force, group) {
     const search = $id('wsSearchInput');
     if (search) search.value = '';
   }
+  wsSyncModeButtons();
   if (wordSprintState.loadedOnce && !force && !groupChanged) {
     renderWordSprintCurrent();
     return;
@@ -132,6 +226,11 @@ function loadWordSprint(force, group) {
   wordSprintState.loadedOnce = true;
   fetchWordSprintPage(1, 0);
 }
+
+/** How many pages (server caps pageSize at 100) the smart mode aggregates
+ *  into its client-ordered candidate pool. 10 pages ≈ 1000 words, enough to
+ *  cover several days of due reviews plus fresh words. */
+const WORD_SPRINT_SMART_POOL_PAGES = 10;
 
 async function fetchWordSprintPage(page, targetIndex) {
   if (wordSprintState.loading) return;
@@ -144,22 +243,65 @@ async function fetchWordSprintPage(page, targetIndex) {
   if (wordSprintState.query) params.set('q', wordSprintState.query);
 
   try {
-    const data = await api('/api/wordlists/all/entries?' + params.toString());
-    wordSprintState.page = Number(data && data.page) || page;
-    wordSprintState.total = Number(data && data.total) || 0;
-    wordSprintState.letters = Array.isArray(data && data.letters) ? data.letters : [];
-    let items = Array.isArray(data && data.items) ? data.items : [];
-
-    if (wordSprintState.mode === 'due' && typeof loadFsrsCards === 'function') {
-      const today = new Date().toISOString().slice(0, 10);
-      const cards = loadFsrsCards();
-      const due = items.filter((item) => {
-        const key = 'wordbook:' + String(item.word || '').toLowerCase();
-        const c = cards[key] || cards['vocab:' + String(item.word || '').toLowerCase()];
-        return !c || !c.dueDate || c.dueDate <= today;
-      });
-      if (due.length) items = due;
+    let data;
+    let items;
+    if (wordSprintState.mode === 'smart') {
+      // Aggregate the first WORD_SPRINT_SMART_POOL_PAGES pages (the server
+      // caps pageSize at 100) into one candidate pool, then order it
+      // client-side: seen-today dropped, learned words dropped, failed words
+      // first. The pool covers the alphabetical head of the word list, so
+      // stepping past its end refetches - words learned today then drop out
+      // and the next unseen slice rotates in.
+      const poolRequests = [];
+      for (let poolPage = 1; poolPage <= WORD_SPRINT_SMART_POOL_PAGES; poolPage++) {
+        const poolParams = new URLSearchParams(params);
+        poolParams.set('page', String(poolPage));
+        poolParams.set('pageSize', '100');
+        poolRequests.push(
+          api('/api/wordlists/all/entries?' + poolParams.toString()).catch((err) => {
+            console.warn('word sprint smart page fetch failed:',
+              err && err.message ? err.message : err);
+            return null;
+          }),
+        );
+      }
+      const poolPages = await Promise.all(poolRequests);
+      const merged = [];
+      const mergedWords = new Set();
+      for (const result of poolPages) {
+        if (!result) continue;
+        if (!data) data = result;
+        for (const item of (Array.isArray(result.items) ? result.items : [])) {
+          const word = String(item.word || '').toLowerCase();
+          if (word && !mergedWords.has(word)) {
+            mergedWords.add(word);
+            merged.push(item);
+          }
+        }
+      }
+      if (!data) throw new Error('词库加载失败');
+      wordSprintState.page = 1;
+      wordSprintState.smartExhausted = merged.length > 0;
+      items = wsSmartOrderItems(merged);
+      // The progress label uses this as the ordered candidate count.
+      wordSprintState.total = items.length;
+    } else {
+      data = await api('/api/wordlists/all/entries?' + params.toString());
+      wordSprintState.page = Number(data && data.page) || page;
+      wordSprintState.total = Number(data && data.total) || 0;
+      items = Array.isArray(data && data.items) ? data.items : [];
+      if (wordSprintState.mode === 'due' && typeof loadFsrsCards === 'function') {
+        const today = new Date().toISOString().slice(0, 10);
+        const cards = loadFsrsCards();
+        const due = items.filter((item) => {
+          const key = 'wordbook:' + String(item.word || '').toLowerCase();
+          const c = cards[key] || cards['vocab:' + String(item.word || '').toLowerCase()];
+          return !c || !c.dueDate || c.dueDate <= today;
+        });
+        if (due.length) items = due;
+      }
     }
+    wordSprintState.letters = Array.isArray(data && data.letters) ? data.letters : [];
 
     wordSprintState.items = items;
     if (targetIndex === 'last') {
@@ -185,6 +327,22 @@ async function fetchWordSprintPage(page, targetIndex) {
 function renderWordSprintStats() {
   const pill = $id('wsStatsPill');
   if (!pill) return;
+  if (wordSprintState.mode === 'smart') {
+    const today = new Date().toISOString().slice(0, 10);
+    const seenCount = Object.keys(wsSeenTodayWords()).length;
+    const cards = typeof loadFsrsCards === 'function' ? loadFsrsCards() : {};
+    let reviewCount = 0;
+    let freshCount = 0;
+    for (const item of wordSprintState.items) {
+      const word = String(item.word || '').toLowerCase();
+      const card = cards['vocab:' + word] || cards['wordbook:' + word];
+      if (card && card.lastReviewedAt && String(card.dueDate || '') <= today) reviewCount++;
+      else freshCount++;
+    }
+    pill.textContent = '智能池 ' + wordSprintState.items.length + ' 词 · 今日已学 ' + seenCount +
+      ' · 待复习 ' + reviewCount + ' · 新词 ' + freshCount;
+    return;
+  }
   const cards = typeof loadFsrsCards === 'function' ? loadFsrsCards() : {};
   const reviewedCount = Object.keys(cards).filter((k) => k.startsWith('wordbook:') || k.startsWith('vocab:')).length;
   pill.textContent = '当前词池 ' + wordSprintState.total + ' 词 · 已调度 ' + reviewedCount + ' 词';
@@ -332,6 +490,18 @@ function renderWordSprintCurrent() {
   if (quizFbEl) quizFbEl.textContent = '';
 
   if (!entry) {
+    if (wordSprintState.mode === 'smart' && wordSprintState.smartExhausted) {
+      // The candidate pool existed but every word in it was learned today or
+      // already mastered - the day's smart queue is done.
+      if (titleEl) titleEl.textContent = '今日智能复习已完成 ✓';
+      if (meaningBox) {
+        meaningBox.innerHTML = '<div class="small muted">今天的词都已学过，已会单词自动跳过。明天会从错误率较高的词继续，或切换「顺序速记 / 随机抽取」现在继续。</div>';
+      }
+      if (progressEl) progressEl.textContent = '0 / 0';
+      if (quizBox) quizBox.hidden = true;
+      if (promptHint) promptHint.hidden = true;
+      return;
+    }
     if (titleEl) titleEl.textContent = '暂无匹配单词';
     if (phoneticsEl) phoneticsEl.innerHTML = '';
     if (meaningBox) meaningBox.innerHTML = '<div class="small muted">请更换筛选条件或关键词。</div>';
@@ -344,6 +514,9 @@ function renderWordSprintCurrent() {
   const globalIdx = (wordSprintState.page - 1) * wordSprintState.pageSize + wordSprintState.index + 1;
   if (stageBadge) stageBadge.textContent = wsStageLabel(entry.stages);
   if (progressEl) progressEl.textContent = globalIdx + ' / ' + wordSprintState.total;
+  // Showing a word counts as "heard today" for smart review dedup, even if
+  // the user never answers its quiz.
+  if (wordSprintState.mode === 'smart') wsMarkSeenToday(entry.word);
 
   if (fsrsBadge && typeof loadFsrsCards === 'function') {
     const cards = loadFsrsCards();
@@ -630,14 +803,26 @@ function setWordSprintStage(stage) {
   fetchWordSprintPage(1, 0);
 }
 
-function setWordSprintMode(mode) {
-  wordSprintState.mode = mode || 'seq';
+/** Keeps the mode segment buttons in sync with the persisted state (the
+ *  static HTML marks smart as active, but the saved preference wins). */
+function wsSyncModeButtons() {
   const seg = $id('wsModeSeg');
   if (seg && seg.querySelectorAll) {
     for (const btn of seg.querySelectorAll('button')) {
       btn.classList.toggle('active', btn.dataset.mode === wordSprintState.mode);
     }
   }
+}
+
+function setWordSprintMode(mode) {
+  wordSprintState.mode = WORD_SPRINT_MODES.includes(mode) ? mode : 'smart';
+  try {
+    localStorage.setItem('lp_ws_mode', wordSprintState.mode);
+  } catch (err) {
+    console.warn('word sprint mode persist failed:', err && err.message ? err.message : err);
+  }
+  wordSprintState.smartExhausted = false;
+  wsSyncModeButtons();
   fetchWordSprintPage(1, 0);
 }
 
@@ -672,6 +857,12 @@ function stepWordSprint(delta) {
   }
   const next = wordSprintState.index + (Number(delta) || 0);
   if (next >= wordSprintState.items.length) {
+    if (wordSprintState.mode === 'smart') {
+      // Pool exhausted: refetching drops the words seen today and rotates in
+      // the next unseen slice, so the queue never dead-ends.
+      fetchWordSprintPage(1, 0);
+      return;
+    }
     const totalPages = Math.max(1, Math.ceil(wordSprintState.total / wordSprintState.pageSize));
     if (wordSprintState.page < totalPages) {
       fetchWordSprintPage(wordSprintState.page + 1, 0);
