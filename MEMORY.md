@@ -1723,3 +1723,28 @@ cancel 全量同步定时器）、notifyListeners 入 finally、自定义练习�
 
 杂项：android/.gitignore 忽略 .kotlin/ 会话缓存。commit `git log` 见
 feat 提交；改动已在门禁第 13 轮（rar sha256 `5d7e8f6d…`）整体验证。
+
+## 6.63 速记智能复习模式——单日不重复、错词优先（2027-01-01）
+
+用户反馈速记每次从头重复。新默认模式「智能复习」(smart)（与顺序/随机/
+FSRS 到期并列，持久化 lp_ws_mode）：
+
+- fetchWordSprintPage 并行聚合 10 页（server pageSize 上限 100）成约
+  1000 词候选池，客户端 wsSmartOrderItems 排序：1) 当日已见/已调度词
+  全部排除（含答错的——单日绝不重复）；2) FSRS 未到期词排除（第 2-7 天
+  已会自动跳过）；3) 到期复习候选按错误率降序（lapses/(repetitions+
+  lapses)，lapses 决胜）——错误率高的词排最前；4) 新词按词库序垫后。
+- 当日已见记录 lp_ws_seen_v1（UTC 日界自动滚动），页面展示即标记——
+  只浏览未答题也算「听过」。步进到池尾自动重抓：当日词出局、下一批
+  未学词轮入；池内全部学完显示「今日智能复习已完成 ✓」。
+- 统计胶囊显示智能池/今日已学/待复习/新词四项；模式选择持久化且进 tab
+  时同步按钮（静态 HTML 默认不再覆盖保存的偏好）。
+
+E2E（真词库 + 桩 FSRS 卡 9 项）：smart 默认 ✓；展示词标记 seen ✓；高错
+误率词领先全对到期词 ✓；未到期与今日已调度词排除 ✓；全池已见显示完成
+态 ✓；模式持久化双向 ✓。测试教训：FSRS 模块全部用 UTC 日串，测试时钟
+必须 gmtime（本地日期卡会静默变成「未来卡」）；探针词必须取自池内
+（3911 词字母序前 1000 才刚过 b 区）。开发插曲：第一次 edit 失败重做时
+漏掉 WORD_SPRINT_SMART_POOL_PAGES 常量声明，TDZ ReferenceError 被 catch
+吞成「词库加载失败」——修复后忘了重启 E2E 服务器又踩一次旧 bundle。
+门禁第 14 轮全绿，rar sha256 `d710db53…`。
