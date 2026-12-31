@@ -182,7 +182,12 @@ function speakCurrent(rate) {
   const voice = resolveEnglishVoice(
     typeof voiceNameForScene === 'function' ? voiceNameForScene(scene) : '',
   );
-  if (voice) utter.voice = voice;
+  if (voice) {
+    utter.voice = voice;
+    // Keep the lang tag in sync with the assigned voice (a zh voice reading
+    // English content must not advertise en-US to the engine).
+    if (voice.lang) utter.lang = voice.lang;
+  }
   utter.onstart = () => {
     state.isSpeaking = true;
     $id('playBtn').innerHTML = lpIcon('stop', 12) + ' 停止';

@@ -1454,7 +1454,12 @@ function playStorySentence(index) {
   utter.lang = 'en-US';
   utter.rate = resourceState.stories.rate || 0.95;
   const voice = pickStoryVoice();
-  if (voice) utter.voice = voice;
+  if (voice) {
+    utter.voice = voice;
+    // Keep the lang tag in sync with the assigned voice: a zh voice reading
+    // English (personal preference) must not advertise en-US to the engine.
+    if (voice.lang) utter.lang = voice.lang;
+  }
   utter.onboundary = (e) => {
     if (typeof e.charIndex !== 'number') return;
     document.querySelectorAll('#storyPageText .story-word').forEach((span) => {
@@ -1496,7 +1501,10 @@ function playStoryAll() {
     const utter = new SpeechSynthesisUtterance(s.text);
     utter.lang = 'en-US';
     utter.rate = resourceState.stories.rate || 0.95;
-    if (voice) utter.voice = voice;
+    if (voice) {
+      utter.voice = voice;
+      if (voice.lang) utter.lang = voice.lang; // keep lang in sync with the voice
+    }
     utter.onstart = () => {
       if (s !== story.sentences[resourceState.stories.sentenceIdx]) {
         resourceState.stories.sentenceIdx = story.sentences.indexOf(s);
