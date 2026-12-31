@@ -1535,3 +1535,13 @@ onend/onerror 清理与试听播放器一致。wsSpeakZh 委托 speakChineseText
 **回归验证**：站点保存 zh-CN-XiaoxiaoNeural 持久化且 site-info 下发 ✓；
 speech/donation checkbox 垂直居中于文字旁 ✓；试听 200 ✓；零 console 错误 ✓；
 copy-to-up.py 第 6 轮全绿，rar sha256 `15c1feef…`，Up/server 3871 文件。
+
+## 6.55 内置音色清单扩充 zh-CN 全员（2026-12-31）
+
+用户反馈中文播音音色只有固定几个人可选：内置静态清单（上游目录未核对时的
+兜底）的中文普通话组仅精选 6 人。扩充为 Edge TTS 全部 17 个 zh-CN 音色
+（晓晓+多语言变体/晓涵/晓墨+多语言/晓柔/晓睿/童声晓双晓悠/晓伊/晓甄/云健/
+云希/云夏/云扬/云野/云哲，含性别风格标注）；方言 2 人与粤语台湾 6 组不变。
+「立即核对」上游审计仍提供动态全量目录。Playwright 验证：中文播音下拉框
+87 选项 16 组、普通话组 17 人、试听 zh-CN-YunxiNeural 200 audio/mpeg。
+门禁第 7 轮全绿，rar sha256 `adc7a4e8…`。
