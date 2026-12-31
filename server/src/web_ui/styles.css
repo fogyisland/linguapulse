@@ -1570,6 +1570,15 @@ button.flow-step:hover { color: var(--ink); border-color: var(--border-strong); 
   background: var(--surface); color: var(--ink);
   border: 1.5px solid var(--border); box-shadow: 0 24px 48px -18px rgba(15, 23, 42, 0.45);
   padding: 22px 24px; animation: panel-in 0.24s var(--ease);
+  /* Mobile guard: the wizard pages (5 track cards, 7 option cards) are taller
+     than a phone viewport; without a height cap the centered grid clipped the
+     top progress dots AND the bottom nav buttons off-screen with no way to
+     scroll, bricking the whole first-visit flow. Cap + inner scroll instead
+     (same pattern as .story-edit-modal below). */
+  max-height: 88vh;
+  max-height: 88dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .onboard-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .onboard-dots { display: flex; gap: 6px; }
@@ -2610,7 +2619,10 @@ button.flow-step:hover { transform: none; border-color: var(--border-strong); }
   padding: 20px;
 }
 .onboard-modal {
-  position: relative; overflow: hidden;
+  /* x: hidden clips the decorative layers at the rounded corners; y: auto is
+     REQUIRED - the phone wizard pages overflow the viewport and without a
+     scrollable y axis the bottom buttons are unreachable (first-visit bricking). */
+  position: relative; overflow: hidden auto;
   max-width: 600px; border-radius: 14px; padding: 24px 26px 22px;
   background: var(--surface); color: var(--ink);
   border: 1px solid var(--border);
