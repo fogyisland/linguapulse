@@ -665,11 +665,19 @@ function voiceSceneForLesson(lesson) {
 
 /** Configured TTS voice id for a playback scene. Precedence: the signed-in
     user's scene override, their personal default, then the site scene voice
-    and finally the site default. */
+    and finally the site default. The personal default is language-scoped:
+    a zh voice set as the default belongs to the Chinese narration chain
+    (users often pick a Chinese speaker as their default intending the
+    中文播报) and must not read English scenes, mirroring how the Chinese
+    chain ignores non-zh defaults. Explicit scene overrides are honored
+    as-is - a user who deliberately assigns a zh voice to a scene keeps it. */
 function voiceNameForScene(scene) {
   const key = scene === 'dialogue' ? 'dialogueVoice' : 'readingVoice';
+  const personalDefault = /^zh/i.test(userVoiceSettings.defaultVoice)
+    ? ''
+    : userVoiceSettings.defaultVoice;
   return userVoiceSettings[key]
-    || userVoiceSettings.defaultVoice
+    || personalDefault
     || siteVoiceSettings[key]
     || siteVoiceSettings.defaultVoice
     || '';
