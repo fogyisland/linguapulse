@@ -1619,3 +1619,29 @@ preferredChineseVoice 覆盖 → 请求带 Yunxi ✓；游客本地播报零云�
 
 线上 site.chineseVoice=zh-CN-XiaoxiaoNeural 已配置，本改动部署后登录用户
 即刻听到真晓晓。门禁第 10 轮全绿，rar sha256 `3bffa846…`。
+
+## 6.59 游客云端播报 + 同源 Referer 防护（2026-12-31）
+
+用户决策「游客也可以直接播放」。新增 GET /api/narration/zh 公开播报端点，
+游客中文播报不再只走浏览器本地（Chrome 无晓晓只能听回退语音）：
+
+- tts_proxy.js：handleNarrationRequest 只服务白名单语句
+  （CHINESE_NARRATION_PHRASES，当前为单词冲刺提示语），音色由服务端从站点
+  配置解析（resolvePublicSiteInfo→chineseVoice，兜底 zh-CN-XiaoxiaoNeural），
+  匿名调用者无法驱动任意文本合成、也无法指定音色。isSameHostReferer 同源
+  校验（Referer/Origin host 与 Host 头比对，host 比对忽略端口以兼容反代），
+  缺失/异站 403，杜绝第三方热链与脚本直刷；复用共享磁盘缓存（键含
+  voice+text）+ 现有 IP 限速桶；method 405 / 超长 400 / 非白名单 403。
+- app.js：路由接线（不限 method，handler 内答 405）。
+- client_core.js：speakChineseText 三分支——登录→鉴权代理全链；游客有配置
+  音色→公开端点；无配置或失败→本地 speechSynthesis。游客 fetch 加
+  referrerPolicy:'strict-origin' 保证 Referer 始终携带。
+
+E2E（种子服务器 10 项全过）：同站 Referer 200 audio（重复=hit，且缓存跨
+服务器重启持久）；无 Referer 403；异站 Referer 403；非白名单 403→浏览器回
+退本地；超长 400；POST 405；游客浏览器白名单短语恰好 1 次 narration 请求
+零 speechSynthesis；登录个人覆盖（Yunxi）仍走鉴权代理不变。
+
+教训：首轮种子服务器 ReferenceError 崩溃——DEFAULT_CHINESE_VOICE 常量是在
+服务器启动后才补的（node --check 只查语法不查未定义引用），改完必须重启
+再测。门禁第 11 轮全绿，rar sha256 `b396f362…`。
