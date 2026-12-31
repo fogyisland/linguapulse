@@ -1358,3 +1358,37 @@ unwrap_or 链会被 -D warnings 拦，改 if/else）。
 
 **收尾状态**：服务器未动 → copy-to-up.py 本轮不跑（规则限"涉及 server"，Apple
 改造轮已同步 Up/）；checklist 2d 已勾选；commit 待推送。
+
+## 6.49 Phase 3 设置/关于双端落地（v0.7.0）+ 工具链坑
+
+**桌面合理子集定案**：注册（POST /api/auth/register，成功即自动登录）+ 改密
+（POST /api/users/me/password，**响应带新 token 必须立即替换存储**）+ Edge TTS
+voice/speed（GET /api/voice-catalog **需登录**、PUT /api/users/me/profile
+preferredVoice 字段与 portal 共用 + 本地持久化：Rust 走 keyring StoredPrefs、
+WPF 走 %APPDATA%/LinguaPulse/prefs.json，损坏降级默认）+ 语音能力卡
+（/api/speech/capabilities）。ASR 本地模型下载是 Flutter 专属，桌面端不做；
+每日任务/成就已在 2b home hub。about/捐赠走公开 GET /api/about +
+/api/donations/summary，离线降级本地文案。
+
+**/api/voice-catalog 鉴权坑**：端点在 server authed 区段（"any signed-in user"），
+guest 调用 401——第一版 Rust api.rs 用无鉴权 GET 导致 live_smoke FAIL；修为
+authed_get 后 43/43 OK。冒烟与 WPF SettingsLiveSmokeTests 均把目录检查放进
+登录后段。E2E seed 未跑每日审计时 catalog=null（客户端 fallback FALLBACK_VOICES
+六音色生效，voices=0 是正常状态）。
+
+**TTS voice/speed 贯通**：cache key 必须 voice+speed 双维度（Rust
+cache_key(id,voice)、WPF cacheKey 含 speed 两位小数 InvariantCulture），temp
+文件名含 voice；否则换音色后命中旧缓存静默失效。语速走 /v1/audio/speech speed
+参数（WPF SynthesizeSpeechAsync 本就带 speed 形参）。
+
+**🔴 本机 cargo 工具链坑（重要）**：mingw ld（WinLibs gcc 16.2.0）链接 proc-macro
+dylib 时对中文用户名路径（C:\Users\徐鹏\.rustup\...）报"cannot find <存在的 rlib>"
+——UTF-8 路径被 ANSI fopen 消化失败。cargo build（lib/bin）能过但 --example /
+部分 unit 稳定复现。**解法：一律 cargo +stable-x86_64-pc-windows-msvc ...**（MSVC
+Build Tools 在 D:\VisualStudio 纯 ASCII 路径；Dec 30 起成功产物 .pdb/.exp 均为
+MSVC linker 输出，说明此前成功构建实际走的就是 msvc）。另：会话中出现过
+.cargo/config.gnu-leftover.bak 列出后消失的现象——本机有同步/清理进程在动文件。
+
+**版本四处同步**：0.6.0→0.7.0（csproj/XAML 标签/Cargo.toml/login_view）。
+**收尾状态**：未涉 server（零改动），不跑 copy-to-up.py；checklist 3.1/3.2 已勾、
+3.3 打包待做；commit 7890df3 已推送；E2E 服务器已停。
