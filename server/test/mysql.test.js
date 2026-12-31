@@ -1282,6 +1282,7 @@ test('mysql: accounts, auth, sync, settings, progress, lessons, admin cascade', 
     await store.pool.query('DROP TABLE announcements');
     await store.pool.query('DROP TABLE learning_events');
     await store.pool.query('ALTER TABLE users DROP COLUMN plan');
+    await store.pool.query('ALTER TABLE users DROP COLUMN preferred_voice, DROP COLUMN preferred_reading_voice, DROP COLUMN preferred_dialogue_voice, DROP COLUMN preferred_chinese_voice');
     const pendingSystem = await jsonFetch(`${base}/api/admin/system`, {
       headers: adminHeaders,
     });
@@ -1290,7 +1291,7 @@ test('mysql: accounts, auth, sync, settings, progress, lessons, admin cascade', 
     assert.equal(pendingSystem.body.schema.upToDate, false);
     assert.deepEqual(
       pendingSystem.body.schema.pending.map((migration) => migration.version),
-      [4, 5, 6, 7, 8, 9, 10],
+      [4, 5, 6, 7, 8, 9, 10, 11],
     );
 
     // Non-admin callers cannot trigger an architecture upgrade.
@@ -1310,7 +1311,7 @@ test('mysql: accounts, auth, sync, settings, progress, lessons, admin cascade', 
     assert.equal(upgrade.body.toVersion, SCHEMA_VERSION);
     assert.deepEqual(
       upgrade.body.applied.map((migration) => migration.version),
-      [4, 5, 6, 7, 8, 9, 10],
+      [4, 5, 6, 7, 8, 9, 10, 11],
     );
     assert.equal(upgrade.body.schema.currentVersion, SCHEMA_VERSION);
     assert.equal(upgrade.body.schema.upToDate, true);

@@ -1042,6 +1042,13 @@ impl ApiClient {
         Self::parse(response, "登录")
     }
 
+    pub fn logout(&self) {
+        if self.token.is_none() {
+            return;
+        }
+        let _ = self.authed_send("POST", "/api/auth/logout", &serde_json::json!({}), "退出登录");
+    }
+
     pub fn lessons(&self) -> Result<Vec<Lesson>, ApiError> {
         let mut request = self.agent.get(&self.url("/api/lessons"));
         if let Some(token) = &self.token {

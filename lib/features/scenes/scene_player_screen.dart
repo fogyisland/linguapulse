@@ -84,7 +84,7 @@ class _ScenePlayerScreenState extends State<ScenePlayerScreen> {
   @override
   void dispose() {
     _recordTimer?.cancel();
-    _audioService.stop();
+    _audioService.dispose();
     _recorder.dispose();
     super.dispose();
   }

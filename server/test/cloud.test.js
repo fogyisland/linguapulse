@@ -2648,7 +2648,7 @@ test('learning records, event tracking, admin analytics & MCP endpoint', async (
     return { status: res.status, body, headers: res.headers };
   };
   try {
-    assert.equal(SCHEMA_VERSION, 10);
+    assert.equal(SCHEMA_VERSION, 11);
     const adminReg = await reqJson('POST', '/api/auth/register', {
       username: 'trackadmin',
       password: 'AdminPass123',

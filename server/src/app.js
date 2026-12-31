@@ -512,7 +512,7 @@ export function createApp(initialStore, options = {}) {
             category: l.category || '课程',
           }));
 
-        const storyQuery = await store.queryStories({ q: word, page: 1, pageSize: 12 });
+        const storyQuery = await store.queryStories({ q: word, limit: 12, offset: 0 });
         const storyList = Array.isArray(storyQuery && storyQuery.items) ? storyQuery.items : [];
         const articles = [];
         for (const summary of storyList) {
@@ -2390,7 +2390,7 @@ export function createApp(initialStore, options = {}) {
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
           };
-          saveFriendLinks(store, [...current, link]);
+          await saveFriendLinks(store, [...current, link]);
           await recordAdminAudit(
             store,
             authUser,
@@ -2421,7 +2421,7 @@ export function createApp(initialStore, options = {}) {
           };
           const next = current.slice();
           next[index] = updated;
-          saveFriendLinks(store, next);
+          await saveFriendLinks(store, next);
           await recordAdminAudit(
             store,
             authUser,
@@ -2439,7 +2439,7 @@ export function createApp(initialStore, options = {}) {
           if (!existing) {
             return sendJson(res, 404, { error: '友情链接不存在' });
           }
-          saveFriendLinks(
+          await saveFriendLinks(
             store,
             current.filter((item) => item.id !== linkId),
           );
@@ -3310,11 +3310,29 @@ function resolveAssetPath(pathName) {
     if (!resolved.startsWith(donationRoot + path.sep)) {
       return { forbidden: true, resolved: '' };
     }
+    try {
+      const realRoot = fs.realpathSync(donationRoot);
+      const realTarget = fs.realpathSync(resolved);
+      if (!realTarget.startsWith(realRoot + path.sep) && realTarget !== realRoot) {
+        return { forbidden: true, resolved: '' };
+      }
+    } catch {
+      // File may not exist yet; caller handles ENOENT.
+    }
     return { resolved };
   }
   const resolved = path.resolve(assetsRoot, relative);
   if (!resolved.startsWith(assetsRoot + path.sep) && resolved !== assetsRoot) {
     return { forbidden: true, resolved: '' };
+  }
+  try {
+    const realRoot = fs.realpathSync(assetsRoot);
+    const realTarget = fs.realpathSync(resolved);
+    if (!realTarget.startsWith(realRoot + path.sep) && realTarget !== realRoot) {
+      return { forbidden: true, resolved: '' };
+    }
+  } catch {
+    // File may not exist yet; caller handles ENOENT.
   }
   return { resolved };
 }
@@ -3923,7 +3941,7 @@ async function listFriendLinks(store) {
 
 /** Persists the friend-link list inside site settings (shallow-merged). */
 function saveFriendLinks(store, items) {
-  store.saveSiteSettings({ friendLinks: items });
+  return store.saveSiteSettings({ friendLinks: items });
 }
 
 /** Stable sort by sortOrder ascending; ties keep insertion order. */

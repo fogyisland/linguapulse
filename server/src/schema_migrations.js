@@ -79,6 +79,13 @@ export const SCHEMA_MIGRATIONS = Object.freeze([
     description:
       '创建 user_wordbooks 表，按用户存储门户听写生词本的云端副本（JSON 载荷），登录设备间按词合并：错误次数取大、最近时间取新、已掌握状态取任一端。',
   }),
+  Object.freeze({
+    version: 11,
+    id: 'users_preferred_voices',
+    title: '个人朗读音色偏好',
+    description:
+      '为 users 表补充 preferred_voice、preferred_reading_voice、preferred_dialogue_voice、preferred_chinese_voice 字段，与 JSON 存储保持一致。',
+  }),
 ]);
 
 /** Latest architecture version understood by this server release. */

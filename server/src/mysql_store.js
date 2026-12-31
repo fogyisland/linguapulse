@@ -360,6 +360,9 @@ export class MysqlStore {
       case 10:
         await this.ensureUserWordbooksTable(executor);
         return;
+      case 11:
+        await this.ensureUserVoiceColumns(executor);
+        return;
       default:
         throw new Error(`未知的架构迁移版本：v${version}`);
     }
@@ -377,6 +380,26 @@ export class MysqlStore {
     await executor.query(
       'ALTER TABLE users ADD COLUMN token_expires_at VARCHAR(32) NULL AFTER tokens',
     );
+  }
+
+  async ensureUserVoiceColumns(executor = this.pool) {
+    const cols = [
+      ['preferred_voice', 'daily_goal_xp'],
+      ['preferred_reading_voice', 'preferred_voice'],
+      ['preferred_dialogue_voice', 'preferred_reading_voice'],
+      ['preferred_chinese_voice', 'preferred_dialogue_voice'],
+    ];
+    for (const [col, afterCol] of cols) {
+      const [existing] = await executor.query(
+        'SHOW COLUMNS FROM users LIKE ?',
+        [col],
+      );
+      if (existing.length === 0) {
+        await executor.query(
+          `ALTER TABLE users ADD COLUMN ${col} VARCHAR(64) NOT NULL DEFAULT '' AFTER ${afterCol}`,
+        );
+      }
+    }
   }
 
   /**
@@ -897,6 +920,10 @@ export class MysqlStore {
       plan: user.plan || 'free',
       targetLevel: user.targetLevel || 'B1',
       dailyGoalXp: user.dailyGoalXp ?? 50,
+      preferredVoice: user.preferredVoice || '',
+      preferredReadingVoice: user.preferredReadingVoice || '',
+      preferredDialogueVoice: user.preferredDialogueVoice || '',
+      preferredChineseVoice: user.preferredChineseVoice || '',
       createdAt: user.createdAt,
       lastLoginAt: user.lastLoginAt || null,
     };
@@ -919,11 +946,39 @@ export class MysqlStore {
       const goal = Number(patch.dailyGoalXp);
       if (Number.isFinite(goal)) user.dailyGoalXp = Math.min(500, Math.max(10, Math.round(goal)));
     }
+    for (const field of [
+      'preferredVoice',
+      'preferredReadingVoice',
+      'preferredDialogueVoice',
+      'preferredChineseVoice',
+    ]) {
+      if (typeof patch[field] === 'string') {
+        const voice = patch[field].trim();
+        if (voice === '' || /^[A-Za-z0-9-]{1,64}$/.test(voice)) {
+          user[field] = voice;
+        }
+      }
+    }
     const updatedAt = new Date().toISOString();
     await this.pool.query(
       `UPDATE users SET display_name = ?, email = ?, avatar_color = ?,
-       target_level = ?, daily_goal_xp = ?, updated_at = ? WHERE id = ?`,
-      [user.displayName, user.email, user.avatarColor, user.targetLevel, user.dailyGoalXp, updatedAt, userId],
+       target_level = ?, daily_goal_xp = ?,
+       preferred_voice = ?, preferred_reading_voice = ?,
+       preferred_dialogue_voice = ?, preferred_chinese_voice = ?,
+       updated_at = ? WHERE id = ?`,
+      [
+        user.displayName,
+        user.email,
+        user.avatarColor,
+        user.targetLevel,
+        user.dailyGoalXp,
+        user.preferredVoice || '',
+        user.preferredReadingVoice || '',
+        user.preferredDialogueVoice || '',
+        user.preferredChineseVoice || '',
+        updatedAt,
+        userId,
+      ],
     );
     return this.publicUser(user);
   }
@@ -1272,15 +1327,17 @@ export class MysqlStore {
    */
   async getUserSecurityStats(userId, { windowHours = 24, maxIps = 8 } = {}) {
     try {
+      const hours = Number.isFinite(Number(windowHours)) && Number(windowHours) > 0 ? Number(windowHours) : 24;
+      const cutoffIso = new Date(Date.now() - hours * 3600 * 1000).toISOString();
       const [[stats]] = await this.pool.query(
         `SELECT COUNT(*) AS total,
           SUM(event = 'login' AND status = 'success') AS login_success,
           SUM(event = 'login' AND status <> 'success') AS login_failed,
           SUM(event = 'register' AND status <> 'success') AS register_failed,
           SUM(event IN ('login','register') AND status <> 'success'
-              AND created_at >= DATE_SUB(NOW(), INTERVAL ? HOUR)) AS last24_failed
+              AND created_at >= ?) AS last24_failed
          FROM auth_logs WHERE user_id = ?`,
-        [windowHours, userId],
+        [cutoffIso, userId],
       );
       const [ipRows] = await this.pool.query(
         `SELECT ip, MAX(created_at) AS last_at, COUNT(*) AS count
@@ -2752,6 +2809,10 @@ function mapUserRow(r) {
     avatarColor: r.avatar_color || '#2563eb',
     targetLevel: r.target_level || 'B1',
     dailyGoalXp: Number(r.daily_goal_xp ?? 50),
+    preferredVoice: r.preferred_voice || '',
+    preferredReadingVoice: r.preferred_reading_voice || '',
+    preferredDialogueVoice: r.preferred_dialogue_voice || '',
+    preferredChineseVoice: r.preferred_chinese_voice || '',
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     lastLoginAt: r.last_login_at || null,

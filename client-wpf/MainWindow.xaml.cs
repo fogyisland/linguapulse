@@ -38,7 +38,13 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Closed += (_, _) => apiClient.Dispose();
+        Closed += (_, _) =>
+        {
+            recordTimer.Stop();
+            mediaPlayer.Close();
+            speechRecorder.Dispose();
+            apiClient.Dispose();
+        };
         mediaPlayer.MediaEnded += OnMediaEnded;
         recordTimer.Tick += OnRecordTimerTick;
         Loaded += OnWindowLoaded;
@@ -73,6 +79,10 @@ public partial class MainWindow : Window
         ScenesPanel.Visibility = view == ScenesPanel ? Visibility.Visible : Visibility.Collapsed;
         ScenePlayerPanel.Visibility = view == ScenePlayerPanel ? Visibility.Visible : Visibility.Collapsed;
         PronouncePanel.Visibility = view == PronouncePanel ? Visibility.Visible : Visibility.Collapsed;
+        StoriesPanel.Visibility = view == StoriesPanel ? Visibility.Visible : Visibility.Collapsed;
+        StoryReaderPanel.Visibility = view == StoryReaderPanel ? Visibility.Visible : Visibility.Collapsed;
+        SettingsPanel.Visibility = view == SettingsPanel ? Visibility.Visible : Visibility.Collapsed;
+        AboutPanel.Visibility = view == AboutPanel ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static bool TryGetDifficultyFilter(ComboBox comboBox, out string difficulty)
@@ -299,6 +309,7 @@ public partial class MainWindow : Window
 
     private void OnLogoutClick(object sender, RoutedEventArgs e)
     {
+        _ = apiClient.LogoutAsync();
         tokenStore.Clear();
         apiClient.Configure(apiClient.BaseUrl, null);
         allLessons = [];
@@ -346,16 +357,32 @@ public partial class MainWindow : Window
     /// by the dictation studio, the word sprint pronunciation button and the
     /// settings voice preview. Honors the personal voice/speed from settings.
     /// </summary>
+    private static string ResolveVoiceForText(string text, string configuredVoice)
+    {
+        bool isChinese = text.Any(c => c >= '\u4e00' && c <= '\u9fff');
+        bool isZhVoice = configuredVoice.StartsWith("zh-", StringComparison.OrdinalIgnoreCase);
+        if (isChinese && !isZhVoice)
+        {
+            return "zh-CN-XiaoxiaoNeural";
+        }
+        if (!isChinese && isZhVoice)
+        {
+            return DictationVoice;
+        }
+        return configuredVoice;
+    }
+
     private async Task<string> GetAudioForTextAsync(string text, string cacheId)
     {
+        string resolvedVoice = ResolveVoiceForText(text, ttsVoice);
         string safeId = SanitizeCacheId(cacheId);
-        string safeVoice = SanitizeCacheId(ttsVoice);
+        string safeVoice = SanitizeCacheId(resolvedVoice);
         string cacheKey = safeId + "|" + safeVoice + "|" + ttsSpeed.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
         if (audioCache.TryGetValue(cacheKey, out string? cachedPath) && File.Exists(cachedPath))
         {
             return cachedPath;
         }
-        byte[] audio = await apiClient.SynthesizeSpeechAsync(text, ttsVoice, speed: ttsSpeed).ConfigureAwait(true);
+        byte[] audio = await apiClient.SynthesizeSpeechAsync(text, resolvedVoice, speed: ttsSpeed).ConfigureAwait(true);
         string tempPath = Path.Combine(Path.GetTempPath(), $"lingua_pulse_{safeId}_{safeVoice}.mp3");
         File.WriteAllBytes(tempPath, audio);
         audioCache[cacheKey] = tempPath;

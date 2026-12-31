@@ -27,6 +27,7 @@ import {
   isPiperConfigured,
   synthesizePiperSpeech,
 } from './piper_tts.js';
+import { getClientIp } from './http_helpers.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SERVER_ROOT = path.resolve(__dirname, '..');
@@ -300,7 +301,7 @@ export async function handleNarrationRequest(req, res, { url, resolveNarrationVo
 
   // Public endpoint: throttle by client IP as well, so one host cannot
   // hammer the synthesizer (limit same generous per-minute window).
-  const ip = req.socket?.remoteAddress || 'unknown';
+  const ip = getClientIp(req);
   const rateLimit = checkRateLimit(`narration:${ip}`);
   if (!rateLimit.allowed) {
     sendJsonResponse(

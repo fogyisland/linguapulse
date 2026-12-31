@@ -126,6 +126,24 @@ class SpeechAudioService {
     }
   }
 
+  static bool _containsChinese(String text) =>
+      RegExp(r'[\u4e00-\u9fff]').hasMatch(text);
+
+  static EdgeTtsConfig _resolveVoiceForText(
+    String text,
+    EdgeTtsConfig config,
+  ) {
+    final isChinese = _containsChinese(text);
+    final isZhVoice = config.voice.toLowerCase().startsWith('zh-');
+    if (isChinese && !isZhVoice) {
+      return config.copyWith(voice: 'zh-CN-XiaoxiaoNeural');
+    }
+    if (!isChinese && isZhVoice) {
+      return config.copyWith(voice: 'en-US-AriaNeural');
+    }
+    return config;
+  }
+
   Future<void> speakText({
     required String text,
     double speed = 1.0,
@@ -136,13 +154,14 @@ class SpeechAudioService {
     String? ttsModelDirPath,
   }) async {
     await stop();
-    if (edgeTtsConfig != null &&
-        edgeTtsConfig.enabled &&
-        edgeTtsConfig.isConfigured) {
+    final bool canUseEdgeProxy = edgeTtsConfig != null &&
+        edgeTtsConfig.isConfigured &&
+        (edgeTtsConfig.enabled || (authToken?.isNotEmpty ?? false));
+    if (canUseEdgeProxy) {
       try {
         final audio = await synthesizeFromEdgePort(
           text: text,
-          config: edgeTtsConfig,
+          config: _resolveVoiceForText(text, edgeTtsConfig),
           speed: speed,
           authToken: authToken,
         );

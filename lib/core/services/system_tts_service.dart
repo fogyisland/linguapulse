@@ -16,12 +16,17 @@ class SystemTtsService {
   /// audio; any failure (missing plugin, no English voice, engine error,
   /// uninitialized binding in plain unit tests, 30s watchdog timeout)
   /// returns `false` so the caller can fall back.
-  Future<bool> speak(String text, {double speed = 1.0}) async {
+  Future<bool> speak(
+    String text, {
+    double speed = 1.0,
+    String language = 'en-US',
+  }) async {
     try {
       final bool? played = await _channel
           .invokeMethod<bool>('speak', <String, dynamic>{
         'text': text,
         'speed': speed,
+        'language': language,
       }).timeout(const Duration(seconds: 30));
       return played ?? false;
     } on MissingPluginException catch (error) {

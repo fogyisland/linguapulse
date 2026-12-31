@@ -264,13 +264,16 @@ public partial class MainWindow
         }
     }
 
+    private static bool IsValidVoiceName(string voice) =>
+        voice.Length <= 64 && voice.All(c => char.IsAsciiLetterOrDigit(c) || c == '-');
+
     private async void OnSaveVoiceClick(object sender, RoutedEventArgs e)
     {
         string custom = SettingsVoiceCustomBox.Text.Trim();
         string voice = custom.Length > 0
             ? custom
             : selectedVoice;
-        if (voice.Length > 64 || voice.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-'))
+        if (!IsValidVoiceName(voice))
         {
             SettingsStatusText.Text = "❌ 音色名称仅限字母、数字与连字符";
             return;
@@ -297,7 +300,13 @@ public partial class MainWindow
 
     private async void OnPreviewVoiceClick(object sender, RoutedEventArgs e)
     {
-        ttsVoice = EffectiveVoice();
+        string candidate = EffectiveVoice();
+        if (!IsValidVoiceName(candidate))
+        {
+            SettingsStatusText.Text = "❌ 音色名称仅限字母、数字与连字符";
+            return;
+        }
+        ttsVoice = candidate;
         SaveTtsPrefs();
         SettingsPreviewButton.IsEnabled = false;
         try

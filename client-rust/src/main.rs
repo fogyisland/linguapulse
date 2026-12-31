@@ -462,11 +462,23 @@ impl PulseApp {
         });
     }
 
+    fn resolve_voice_for_text(text: &str, configured_voice: &str) -> String {
+        let is_chinese = text.chars().any(|c| ('\u{4E00}'..='\u{9FFF}').contains(&c));
+        let is_zh_voice = configured_voice.to_ascii_lowercase().starts_with("zh-");
+        if is_chinese && !is_zh_voice {
+            return String::from("zh-CN-XiaoxiaoNeural");
+        }
+        if !is_chinese && is_zh_voice {
+            return String::from(DICTATION_VOICE);
+        }
+        configured_voice.to_owned()
+    }
+
     fn spawn_audio_fetch(&mut self, cache_id: String, text: String) {
         let server = self.api_server.clone();
         let token = self.api_token.clone();
         let tx = self.events_tx.clone();
-        let voice = self.tts_voice.clone();
+        let voice = Self::resolve_voice_for_text(&text, &self.tts_voice);
         let speed = self.tts_speed;
         self.is_synthesizing = Some(cache_id.clone());
         self.play_status = String::from("正在合成语音…");
@@ -1366,6 +1378,15 @@ impl PulseApp {
     }
 
     pub fn logout(&mut self) {
+        if let (Some(server), Some(token)) = (
+            ApiClient::normalize_server_url(&self.server_url),
+            self.api_token.as_deref(),
+        ) {
+            let client = build_client(&server, Some(token));
+            std::thread::spawn(move || {
+                client.logout();
+            });
+        }
         secure::clear_session();
         self.api_token = None;
         self.user_display.clear();

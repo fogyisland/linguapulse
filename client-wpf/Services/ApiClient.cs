@@ -58,6 +58,22 @@ public sealed class ApiClient : IDisposable
         return await ReadJsonOrThrowAsync<LoginResponse>(response, "登录").ConfigureAwait(false);
     }
 
+    public async Task LogoutAsync(CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(BaseUrl) || string.IsNullOrEmpty(Token))
+        {
+            return;
+        }
+        try
+        {
+            using HttpResponseMessage _ = await PostJsonAsync("/api/auth/logout", new { }, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception error) when (error is HttpRequestException or TaskCanceledException or InvalidOperationException)
+        {
+            // Best-effort revocation; local logout always completes.
+        }
+    }
+
     public async Task<List<Lesson>> GetLessonsAsync(CancellationToken cancellationToken = default)
     {
         using HttpResponseMessage response = await GetAsync("/api/lessons", cancellationToken);

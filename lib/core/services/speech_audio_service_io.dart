@@ -155,6 +155,24 @@ class SpeechAudioService {
   /// Edge-TTS proxy; otherwise (or on failure) the offline voice is used. When
   /// [localTtsEngine] and [ttsModelDirPath] are provided the on-device Kokoro
   /// neural voice takes priority over the platform system TTS engine.
+  static bool _containsChinese(String text) =>
+      RegExp(r'[\u4e00-\u9fff]').hasMatch(text);
+
+  static EdgeTtsConfig _resolveVoiceForText(
+    String text,
+    EdgeTtsConfig config,
+  ) {
+    final isChinese = _containsChinese(text);
+    final isZhVoice = config.voice.toLowerCase().startsWith('zh-');
+    if (isChinese && !isZhVoice) {
+      return config.copyWith(voice: 'zh-CN-XiaoxiaoNeural');
+    }
+    if (!isChinese && isZhVoice) {
+      return config.copyWith(voice: 'en-US-AriaNeural');
+    }
+    return config;
+  }
+
   Future<void> speakText({
     required String text,
     double speed = 1.0,
@@ -168,6 +186,7 @@ class SpeechAudioService {
     _isPlaying = true;
 
     try {
+      final bool isChinese = _containsChinese(text);
       // Cloud voice is available when explicitly enabled in the settings OR
       // when the user is signed in to a cloud account (the server accepts the
       // account token as credentials), so a fresh install only needs a login
@@ -179,7 +198,7 @@ class SpeechAudioService {
         try {
           final synth = await synthesizeFromEdgePort(
             text: text,
-            config: edgeTtsConfig,
+            config: _resolveVoiceForText(text, edgeTtsConfig),
             speed: speed,
             authToken: authToken,
           );
@@ -196,8 +215,9 @@ class SpeechAudioService {
       }
 
       // On-device neural voice (Kokoro via sherpa-onnx) once the offline
-      // model is downloaded; fails silently into the system-TTS branches.
-      if (localTtsEngine != null && ttsModelDirPath != null) {
+      // model is downloaded; Kokoro is English-only, so skip it for Chinese
+      // text so Chinese falls through to the Chinese system TTS engine.
+      if (!isChinese && localTtsEngine != null && ttsModelDirPath != null) {
         try {
           final tempDir = await getTemporaryDirectory();
           final wav = await localTtsEngine.synthesizeFromModelDir(
@@ -219,11 +239,12 @@ class SpeechAudioService {
       if (!kIsWeb && Platform.isWindows) {
         final b64 = base64Encode(utf8.encode(text));
         final rate = ((speed - 1.0) * 10).round().clamp(-5, 5);
+        final cultureName = isChinese ? 'zh-CN' : 'en-US';
         final script = '''
 Add-Type -AssemblyName System.Speech
 \$synth = New-Object System.Speech.Synthesis.SpeechSynthesizer
 try {
-  \$culture = [System.Globalization.CultureInfo]::GetCultureInfo('en-US')
+  \$culture = [System.Globalization.CultureInfo]::GetCultureInfo('$cultureName')
   \$synth.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::NotSet, [System.Speech.Synthesis.VoiceAge]::NotSet, 0, \$culture)
 } catch {}
 \$synth.Rate = $rate
@@ -246,7 +267,11 @@ try {
         // Real offline voice through the platform system TTS engine; falls
         // back to a silent wait when the engine is unavailable (e.g. missing
         // English voice data) so dictation timing still works.
-        final bool spoken = await _systemTts.speak(text, speed: speed);
+        final bool spoken = await _systemTts.speak(
+          text,
+          speed: speed,
+          language: isChinese ? 'zh-CN' : 'en-US',
+        );
         if (!spoken) {
           final durationMs = (2600 / speed).round();
           await Future<void>.delayed(Duration(milliseconds: durationMs));

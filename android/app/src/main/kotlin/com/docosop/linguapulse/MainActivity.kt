@@ -18,6 +18,7 @@ class MainActivity : FlutterActivity() {
     private class SpeakRequest(
         val text: String,
         val speed: Double,
+        val language: String,
         val result: MethodChannel.Result,
     )
 
@@ -37,6 +38,7 @@ class MainActivity : FlutterActivity() {
                 "speak" -> handleSpeak(
                     call.argument<String>("text").orEmpty(),
                     call.argument<Double>("speed") ?: 1.0,
+                    call.argument<String>("language") ?: "en-US",
                     result,
                 )
                 "stop" -> {
@@ -48,7 +50,12 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun handleSpeak(text: String, speed: Double, result: MethodChannel.Result) {
+    private fun handleSpeak(
+        text: String,
+        speed: Double,
+        language: String,
+        result: MethodChannel.Result,
+    ) {
         if (text.isBlank()) {
             result.error("empty_text", "TTS input text is empty", null)
             return
@@ -59,7 +66,7 @@ class MainActivity : FlutterActivity() {
             // (re)create one for this request, answering any superseded queued
             // request so no MethodChannel.Result is ever left unanswered.
             pendingInitRequest?.result?.success(false)
-            pendingInitRequest = SpeakRequest(text, speed, result)
+            pendingInitRequest = SpeakRequest(text, speed, language, result)
             if (isInitFailed) {
                 isInitFailed = false
                 isTtsReady = false
@@ -71,10 +78,10 @@ class MainActivity : FlutterActivity() {
         if (!isTtsReady) {
             // Engine is initializing; only the newest request stays pending.
             pendingInitRequest?.result?.success(false)
-            pendingInitRequest = SpeakRequest(text, speed, result)
+            pendingInitRequest = SpeakRequest(text, speed, language, result)
             return
         }
-        startUtterance(engine, SpeakRequest(text, speed, result))
+        startUtterance(engine, SpeakRequest(text, speed, language, result))
     }
 
     private fun onTtsInit(status: Int) {
@@ -122,6 +129,12 @@ class MainActivity : FlutterActivity() {
         // with `false` so the Dart side falls back instead of hanging.
         pendingUtteranceResult?.success(false)
         pendingUtteranceResult = request.result
+        val targetLocale = if (request.language.startsWith("zh", ignoreCase = true)) {
+            Locale.SIMPLIFIED_CHINESE
+        } else {
+            Locale.US
+        }
+        engine.language = targetLocale
         engine.setSpeechRate(request.speed.toFloat().coerceIn(0.5f, 2.0f))
         val utteranceId = "linguapulse-${System.currentTimeMillis()}"
         val params = Bundle().apply {
@@ -131,27 +144,30 @@ class MainActivity : FlutterActivity() {
             override fun onStart(utteranceId: String?) = Unit
 
             override fun onDone(utteranceId: String?) {
-                pendingUtteranceResult?.success(true)
-                pendingUtteranceResult = null
+                finishUtterance(true)
             }
 
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
-                pendingUtteranceResult?.success(false)
-                pendingUtteranceResult = null
+                finishUtterance(false)
             }
 
             override fun onError(utteranceId: String?, errorCode: Int) {
-                pendingUtteranceResult?.success(false)
-                pendingUtteranceResult = null
+                finishUtterance(false)
             }
 
             override fun onStop(utteranceId: String?, interrupted: Boolean) {
-                pendingUtteranceResult?.success(false)
-                pendingUtteranceResult = null
+                finishUtterance(false)
             }
         })
         engine.speak(request.text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
+    }
+
+    private fun finishUtterance(success: Boolean) {
+        runOnUiThread {
+            pendingUtteranceResult?.success(success)
+            pendingUtteranceResult = null
+        }
     }
 
     private fun stopTts() {

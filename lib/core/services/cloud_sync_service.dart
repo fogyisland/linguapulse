@@ -95,6 +95,24 @@ class CloudSyncService {
     );
   }
 
+  Future<void> logout(CloudSyncConfig config) async {
+    if (!config.isLoggedIn) return;
+    try {
+      await _client
+          .post(
+            _uri(config.baseUrl, '/api/auth/logout'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ${config.token}',
+            },
+            body: '{}',
+          )
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      // Best-effort revocation; local logout always succeeds offline.
+    }
+  }
+
   Future<({CloudSyncConfig config, UserLevelAssessment level})> login({
     required String baseUrl,
     required String username,

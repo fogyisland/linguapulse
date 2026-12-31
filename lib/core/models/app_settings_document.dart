@@ -141,11 +141,8 @@ class AppSettingsDocument {
     return doc;
   }
 
-  static Map<String, dynamic> _providerToJson(CloudProviderConfig config) => {
-        ...config.toPublicJson(),
-        'apiKey': config.apiKey,
-        'secondaryKey': config.secondaryKey,
-      };
+  static Map<String, dynamic> _providerToJson(CloudProviderConfig config) =>
+      config.toPublicJson();
 
   static CloudProviderConfig _providerFromJson(
     CloudProviderType type,
@@ -167,10 +164,8 @@ class AppSettingsDocument {
     );
   }
 
-  static Map<String, dynamic> _edgeTtsToJson(EdgeTtsConfig config) => {
-        ...config.toPublicJson(),
-        'apiKey': config.apiKey,
-      };
+  static Map<String, dynamic> _edgeTtsToJson(EdgeTtsConfig config) =>
+      config.toPublicJson();
 
   static String? _asString(Object? value) => value is String ? value : null;
 

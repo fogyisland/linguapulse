@@ -90,6 +90,7 @@ class AppState extends ChangeNotifier {
   DateTime? _lastCloudSyncAt;
   String? _lastCloudSyncError;
   Timer? _syncTimer;
+  Timer? _counterPushTimer;
   Timer? _settingsPushTimer;
 
   /// Timestamp of the last local settings change, shared with the cloud for
@@ -506,7 +507,7 @@ class AppState extends ChangeNotifier {
     String category = '自定义练习',
   }) async {
     final trimmed = text.trim();
-    if (trimmed.isEmpty) return;
+    if (trimmed.length < 3) return;
     final lesson = LessonSentence(
       id: 'custom_${DateTime.now().microsecondsSinceEpoch}',
       text: trimmed,
@@ -623,7 +624,10 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> logoutCloudAccount() async {
+    _syncTimer?.cancel();
+    _counterPushTimer?.cancel();
     _settingsPushTimer?.cancel();
+    final previous = _cloudSyncConfig;
     _cloudSyncConfig = CloudSyncConfig(baseUrl: _cloudSyncConfig.baseUrl);
     _cloudLevel = null;
     _cloudLessons = const [];
@@ -633,6 +637,9 @@ class AppState extends ChangeNotifier {
     await _configRepo.saveCloudSyncConfig(_cloudSyncConfig);
     await _configRepo.saveCachedCloudLevel(null);
     notifyListeners();
+    if (previous.isLoggedIn) {
+      unawaited(_cloudSync.logout(previous));
+    }
   }
 
   Future<UserLevelAssessment?> refreshCloudLevel() async {
@@ -865,14 +872,13 @@ class AppState extends ChangeNotifier {
 
       _lastCloudSyncAt = DateTime.now();
       _lastCloudSyncError = null;
-      notifyListeners();
       return pack;
     } catch (error) {
       _lastCloudSyncError = error.toString();
-      notifyListeners();
       rethrow;
     } finally {
       _isDownloadingDaily = false;
+      notifyListeners();
     }
   }
 
@@ -1119,8 +1125,8 @@ class AppState extends ChangeNotifier {
   /// Debounced push of non-derivable counters.
   void _scheduleCounterPush() {
     if (!_cloudSyncConfig.isLoggedIn) return;
-    _syncTimer?.cancel();
-    _syncTimer = Timer(const Duration(milliseconds: 900), () {
+    _counterPushTimer?.cancel();
+    _counterPushTimer = Timer(const Duration(milliseconds: 900), () {
       unawaited(pushCloudCounters().catchError((_) => null));
     });
   }
@@ -1188,6 +1194,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _syncTimer?.cancel();
+    _counterPushTimer?.cancel();
     _settingsPushTimer?.cancel();
     _asrModels.removeListener(_onAsrModelChanged);
     if (_ownsAsrModels) {
