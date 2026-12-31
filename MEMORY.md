@@ -1419,3 +1419,16 @@ desktopTablet 双入口 split-per-abi 重打包（lingua_pulse-release.jks 正�
 **git 推送**：本机代理 127.0.0.1:10808 挂起时用 `git -c http.proxy= -c
 https.proxy= push` 单次绕过（不动全局配置），commit 8232e05 已推。
 
+
+
+**Up/ 分发目录刷新（6.50 续）**：四端品牌蓝统一后重打全部 Flutter 发布包并
+同步 Up/（沿用既有文件命名）：Up/android/lingua_pulse-android-phone.apk 与
+Up/android pad/lingua_pulse-android-pad.apk（各 138.5 MB 通用 fat 包，
+androidMobile / desktopTablet 入口）；Up/windows/ 用 robocopy /MIR 镜像
+flutter build windows 产物（runner exe 未重链接属正常增量——Dart 代码在
+data/app.so，已确认为 15:49 新构建且与源 SHA-256 一致）；
+Up/lingua_pulse-windows-x64.zip 用 python zipfile 重建（22 文件 20.6 MB，
+顶层 lingua_pulse-windows-x64/ 结构、正斜杠条目名与旧包一致，testzip 通过）。
+Up/server 未动（本会话 server 零改动）。split-per-abi 三 ABI 包仍在
+build/releases/{android_mobile,android_tablet}/。
+
