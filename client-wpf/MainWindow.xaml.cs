@@ -311,6 +311,7 @@ public partial class MainWindow : Window
         sprintPage = 1;
         ResetSceneState();
         ResetPronounceState();
+        ResetStoryState();
         LessonsList.ItemsSource = null;
         DailyPracticeList.ItemsSource = null;
         WordbookList.ItemsSource = null;

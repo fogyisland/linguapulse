@@ -3,8 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-        <SolidColorBrush x:Key="BrandBrush" Color="#2563EB" />
-        <SolidColorBrush x:Key="MutedBrush" Color="#6B7280" />
+        <SolidColorBrush x:Key="BrandBrush" Color="#0071E3" />
+        <SolidColorBrush x:Key="MutedBrush" Color="#6E6E73" />
         <Style TargetType="Button">
             <Setter Property="Padding" Value="16,6" />
             <Setter Property="Background" Value="{StaticResource BrandBrush}" />

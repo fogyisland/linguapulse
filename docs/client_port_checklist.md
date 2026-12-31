@@ -148,9 +148,21 @@ POST /api/assess/speech      （发音评估）
       （newest-first mode=pronunciation）
 - [x] 单测：Rust +5（WAV 头/重采样/base64 标准向量/评分染色）→ 20/20
 
-#### 2d · 绘本阅读器（/api/resources/stories 已有）
+#### 2d · 绘本阅读器（/api/resources/stories 已有）✅ 本会话完成
 
-- [ ] 绘本阅读器
+- [x] WPF（v0.6.0，十视图）：绘本阅读馆（搜索 + iOS 分段控件难度筛选 + 主题下拉 +
+      细线卡片目录）+ 阅读器（emoji 封面色块按级别染色、17px 大字号逐页排版、
+      中文释义开关、逐句 🔊 TTS 朗读走 GetAudioForTextAsync 共享缓存）——
+      Apple 极简 typography-first：无图片解码、零上传零本地重算
+      （MainWindow 新增 .Stories.cs partial + SegmentItem 分段样式，App 品牌蓝改 #0071E3）
+- [x] Rust（v0.6.0，九视图 egui）：同 scope——api.rs 新增 stories/story_detail +
+      Story* 模型族（rename_all=camelCase）+ get_with_query；
+      stories_view.rs 目录+阅读器（分段 pill、逐句朗读 request_audio_play）
+- [x] E2E 冒烟（voice_e2e seed 8792）：Rust live_smoke +5 项（目录形状/列表精简/
+      级别筛选/详情页序/id 防穿越）SMOKE OK；WPF xunit live smoke
+      （StoriesLiveSmokeTests 4 项，服务器不在则自动 skip）12/12 通过
+- [x] 设计决策：桌面端阅读器不渲染插画页（双端一致）——emoji 封面 + 纯排版阅读流，
+      抛弃图片解码/缓存负担；服务端零改动（/api/resources/stories 公开端点直接复用）
 
 ### Phase 3 — 完整对齐
 

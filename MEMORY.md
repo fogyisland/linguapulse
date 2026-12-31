@@ -1307,3 +1307,54 @@ sha256 98043fd0…c2bc 与 key files 55 校验通过。commit 待推送。
 
 **注意**：init_styles.css 的终端日志区（#101827 系列）保留原深色（Console.app 风格，
 与 Apple 语义不冲突）；admin 区全部经 token 继承自动 Apple 化。
+
+## 6.48 Phase 2d 绘本阅读器双端落地（WPF + Rust，Apple 极简）
+
+**设计定位（延续门户 Apple 重设计 + 抛弃负担）**：typography-first 阅读流——桌面端
+双端一致**不渲染插画页**，emoji 封面按级别染色（A2 绿 #248A3D / B1 蓝 #0071E3 /
+B2 橙 #B25000 / C1 靛 #5856D8）+ 大字号逐页排版（Rust 17px egui / WPF 17px），零图片
+解码依赖（Rust 不引 image/egui_extras，WPF 不做远程 BitmapImage），零上传零本地重算；
+服务端零改动（/api/resources/stories 公开端点直接复用）。组件语言：iOS 分段控件
+（灰槽 #78788029 + checked 白胶囊 DropShadow 0.12/6/1）、细线卡片 #D2D2D7 1px、
+App.xaml 品牌蓝 #2563EB→#0071E3、Muted #6B7280→#6E6E73。
+
+**camelCase 大坑（本阶段最重要教训）**：服务器 stories 端点返回 camelCase
+（titleZh/coverEmoji/sentenceCount/wordCount/readingMinutes/hasImages/pageCount），
+serde **不会**自动转换命名——Rust 结构体字段 sentence_count 默认只匹配
+"sentence_count"，静默走 #[serde(default)] 得 0。必须 #[serde(rename_all="camelCase")]
+（api.rs 全库惯例）。SceneSummary 的 turn_count 能裸过是因为 /api/scenes 服务端
+恰好发 snake_case——两端命名约定不统一，新模型一律显式 rename_all。live_smoke
+首跑立即抓到（pages=0/minutes=0 FAIL）——冒烟价值实证。
+
+**payload 分层**：列表项带 sentenceCount/wordCount/readingMinutes(=max(1,ceil(words/90))/
+hasImages/firstImage/coverImage 但 sentences:undefined（保小）；详情 { story:{…} }
+信封 + sentences[].{text,translation,image}（image 字段存在但双端都不用）。
+
+**WPF 实现**：MainWindow.Stories.cs partial（ StoriesPanel 目录 + StoryReaderPanel
+阅读器，两个 ScrollViewer 平级视图）。iOS 分段控件 = RadioButton + SegmentItem
+ControlTemplate（Window.Resources）；level 筛选RadioButton Tag 传值——注意
+IsChecked="True" 会在 XAML 解析期触发 Checked，guard storiesCache==null 跳过；
+topic ComboBox 首项哨兵「全部主题」+ suppressTopicReload 防重填递归；
+SelectionChanged 打开详情后**立即清空选中**（同一本书可反复重开）；
+朗读复用 GetAudioForTextAsync（cache id story_{id}_{n}）+ 共享 mediaPlayer 字段；
+登出 ResetStoryState()。TestedWarningsAsErrors=true 下全部零警告。
+
+**Rust 实现**：api.rs get_with_query（公开/带 token 共用一径）+ stories/story_detail
+（id 白名单校验拒 '/' 与空白，防路径穿越）；stories_view.rs 双态（目录/阅读器）；
+筛选变更 = frame 前后快照对比触发单次重载（level pill + ComboBox 同帧合并）；
+逐句朗读复用 request_audio_play（cache id story:{id}:{n}）。
+
+**E2E 冒烟（voice_e2e seed 8792）**：Rust live_smoke 2c 36 项 + 2d 5 项（目录形状
+total=604/topics=16、列表精简 pages=11/minutes=1、A2 级筛选 hits=60、详情页序
+pages=11/words=79、id 防穿越）SMOKE OK exit 0；WPF 新增 StoriesLiveSmokeTests
+（4 live 测试 + TcpClient probe——服务器不在则静默 skip，保证离线 dotnet test 绿）
+12/12。版本双端 0.5.0→0.6.0（csproj/Cargo.toml/login_view/WPF 标签四处同步）。
+
+**踩坑**：①PowerShell Select-String 管道会吞 cargo 退出码——$LASTEXITCODE 要在
+cargo 命令后立即取；②IReadOnlyList<string> 无 IndexOf 实例方法（CS1929，改
+List<string>）；③#[derive(Debug)] on 信封结构要求内层也 Debug——StoryDetailResponse
+去掉 Debug 即可；④egui ComboBox selected_text 需 owned String（clippy then_some
+unwrap_or 链会被 -D warnings 拦，改 if/else）。
+
+**收尾状态**：服务器未动 → copy-to-up.py 本轮不跑（规则限"涉及 server"，Apple
+改造轮已同步 Up/）；checklist 2d 已勾选；commit 待推送。

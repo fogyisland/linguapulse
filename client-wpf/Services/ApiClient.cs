@@ -171,6 +171,46 @@ public sealed class ApiClient : IDisposable
     }
 
     /// <summary>
+    /// Loads the graded picture-book catalog with filters applied (public
+    /// endpoint; empty filters are omitted from the query string).
+    /// </summary>
+    public async Task<StoriesResponse> GetStoriesAsync(string level = "", string topic = "", string query = "", int limit = 60, int offset = 0, CancellationToken cancellationToken = default)
+    {
+        List<string> parts = [$"limit={limit}", $"offset={offset}"];
+        if (level.Length > 0)
+        {
+            parts.Add("level=" + Uri.EscapeDataString(level));
+        }
+        if (topic.Length > 0)
+        {
+            parts.Add("topic=" + Uri.EscapeDataString(topic));
+        }
+        if (query.Trim().Length > 0)
+        {
+            parts.Add("q=" + Uri.EscapeDataString(query.Trim()));
+        }
+        string path = "/api/resources/stories?" + string.Join('&', parts);
+        using HttpResponseMessage response = await GetAsync(path, cancellationToken);
+        return await ReadJsonOrThrowAsync<StoriesResponse>(response, "获取绘本目录").ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Opens one full picture book with pages in order. Story ids come from
+    /// the catalog, so anything that could escape the URL path is rejected.
+    /// </summary>
+    public async Task<StoryDetail> GetStoryDetailAsync(string storyId, CancellationToken cancellationToken = default)
+    {
+        string clean = storyId.Trim();
+        if (clean.Length == 0 || clean.Contains('/') || clean.Any(char.IsWhiteSpace))
+        {
+            throw new InvalidOperationException($"绘本 ID 无效：{storyId}");
+        }
+        using HttpResponseMessage response = await GetAsync($"/api/resources/stories/{Uri.EscapeDataString(clean)}", cancellationToken);
+        StoryDetailResponse envelope = await ReadJsonOrThrowAsync<StoryDetailResponse>(response, "获取绘本详情").ConfigureAwait(false);
+        return envelope.Story;
+    }
+
+    /// <summary>
     /// Synthesizes speech through the server Edge-TTS proxy. MP3 is the only
     /// format both the built-in Edge path and typical upstreams produce, and
     /// it plays natively through WPF MediaPlayer / rodio (minimp3).

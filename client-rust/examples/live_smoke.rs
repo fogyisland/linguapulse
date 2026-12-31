@@ -6,7 +6,8 @@
 //! Covers: URL normalization → login → lesson list → Edge-TTS MP3 synthesis
 //! → dictation diff → Phase 2 level/daily/sprint/wordbook/sync → Phase 2b
 //! scene catalog/detail/progress replay + history home cards → Phase 2c
-//! speech capabilities + local pronunciation assessment + level re-derive.
+//! speech capabilities + local pronunciation assessment + level re-derive →
+//! Phase 2d story catalog/detail/filters (public, guest client).
 //! Exit code 0 = all critical steps green.
 
 use lingua_pulse::api::{self, ApiClient};
@@ -618,6 +619,99 @@ fn main() -> std::process::ExitCode {
         }
         Err(error) => {
             check(&mut failures, "Speech assessment local scores", false, &error.message);
+        }
+    }
+
+    // ---- Phase 2d: graded picture books (public catalog + reader) ----
+    match guest.stories("", "", "", 60, 0) {
+        Ok(catalog) => {
+            check(
+                &mut failures,
+                "Story catalog loads with facets",
+                catalog.total > 0 && !catalog.items.is_empty(),
+                &format!(
+                    "total={} items={} topics={}",
+                    catalog.total,
+                    catalog.items.len(),
+                    catalog.topics.len()
+                ),
+            );
+            check(
+                &mut failures,
+                "Story list payload stays lean",
+                catalog
+                    .items
+                    .iter()
+                    .all(|story| story.sentence_count > 0 && story.reading_minutes >= 1),
+                &format!(
+                    "first=\"{}\" pages={} minutes={}",
+                    catalog.items.first().map(|story| story.title.as_str()).unwrap_or("?"),
+                    catalog.items.first().map(|story| story.sentence_count).unwrap_or(0),
+                    catalog.items.first().map(|story| story.reading_minutes).unwrap_or(0),
+                ),
+            );
+            match catalog.items.first() {
+                Some(first) => {
+                    let level = first.level.clone();
+                    let story_id = first.id.clone();
+                    match guest.stories(&level, "", "", 60, 0) {
+                        Ok(filtered) => check(
+                            &mut failures,
+                            "Story level filter narrows the shelf",
+                            !filtered.items.is_empty()
+                                && filtered.items.iter().all(|story| story.level == level),
+                            &format!("level={level} hits={}", filtered.items.len()),
+                        ),
+                        Err(error) => check(
+                            &mut failures,
+                            "Story level filter narrows the shelf",
+                            false,
+                            &error.message,
+                        ),
+                    }
+                    match guest.story_detail(&story_id) {
+                        Ok(story) => check(
+                            &mut failures,
+                            "Story reader payload carries pages",
+                            story.sentences.len() == first.sentence_count as usize
+                                && story
+                                    .sentences
+                                    .iter()
+                                    .all(|page| !page.text.is_empty()),
+                            &format!(
+                                "\"{}\" pages={} words={} minutes={}",
+                                story.title,
+                                story.sentences.len(),
+                                story.word_count,
+                                story.reading_minutes,
+                            ),
+                        ),
+                        Err(error) => check(
+                            &mut failures,
+                            "Story reader payload carries pages",
+                            false,
+                            &error.message,
+                        ),
+                    }
+                }
+                None => {
+                    check(&mut failures, "Story level filter narrows the shelf", false, "no items");
+                    check(&mut failures, "Story reader payload carries pages", false, "no items");
+                }
+            }
+            check(
+                &mut failures,
+                "Story id traversal is rejected",
+                guest.story_detail("a/b").is_err() && guest.story_detail("bad id").is_err(),
+                "path separators and whitespace refused client-side",
+            );
+        }
+        Err(error) => {
+            check(&mut failures, "Story catalog loads with facets", false, &error.message);
+            check(&mut failures, "Story list payload stays lean", false, "-");
+            check(&mut failures, "Story level filter narrows the shelf", false, "-");
+            check(&mut failures, "Story reader payload carries pages", false, "-");
+            check(&mut failures, "Story id traversal is rejected", false, "-");
         }
     }
 

@@ -21,8 +21,8 @@ use lingua_pulse::api::{
     ApiClient, AttemptRecord, DailyPracticeItem, DailyPracticeResponse, HistoryResponse, Lesson,
     LevelAssessment, LevelResponse, LoginResponse, SceneChoice, SceneDetail, SceneProgressEntry,
     SceneSummary, ScenesResponse, SpeechAssessRequest, SpeechAssessResponse, SpeechAssessment,
-    SpeechCapabilities, SyncUploadResponse, WordContextResponse, WordSprintEntry, WordSprintPage,
-    WordbookEntry,
+    SpeechCapabilities, StoriesResponse, StoryDetail, StoryListItem, SyncUploadResponse,
+    WordContextResponse, WordSprintEntry, WordSprintPage, WordbookEntry,
 };
 use lingua_pulse::audio::AudioEngine;
 use lingua_pulse::diff::{DictationCheckResult, DiffWordStatus, DictationWordDiff};
@@ -37,6 +37,7 @@ mod pronounce_view;
 mod recorder;
 mod scenes_view;
 mod sprint_view;
+mod stories_view;
 mod studio_view;
 mod wordbook_view;
 
@@ -60,6 +61,7 @@ pub enum View {
     Scenes,
     ScenePlayer,
     Pronounce,
+    Stories,
 }
 
 /// Which view a wordbook push should report its status to.
@@ -121,6 +123,10 @@ pub enum BackgroundEvent {
     SpeechCapsLoaded(Result<SpeechCapabilities, String>),
     /// One pronunciation assessment finished (spokenText + optional audio).
     SpeechAssessed(Result<SpeechAssessResponse, String>),
+    /// Graded story catalog finished loading (reader library).
+    StoriesLoaded(Result<StoriesResponse, String>),
+    /// One full picture book finished loading (reader page).
+    StoryOpened(Result<StoryDetail, String>),
 }
 
 /// One persisted local review schedule entry (FSRS-lite).
@@ -211,6 +217,18 @@ pub struct PulseApp {
     pub pron_status: String,
     pub pron_is_busy: bool,
 
+    // Story reader state (Phase 2d).
+    pub stories: Vec<StoryListItem>,
+    pub stories_topics: Vec<String>,
+    pub stories_total: usize,
+    pub stories_level: String,
+    pub stories_topic: String,
+    pub stories_search: String,
+    pub stories_status: String,
+    pub stories_loading: bool,
+    pub active_story: Option<StoryDetail>,
+    pub story_show_translation: bool,
+
     // Word sprint state.
     pub sprint_entries: Vec<WordSprintEntry>,
     pub sprint_index: usize,
@@ -295,6 +313,16 @@ impl PulseApp {
             pron_level: None,
             pron_status: String::new(),
             pron_is_busy: false,
+            stories: Vec::new(),
+            stories_topics: Vec::new(),
+            stories_total: 0,
+            stories_level: String::new(),
+            stories_topic: String::new(),
+            stories_search: String::new(),
+            stories_status: String::new(),
+            stories_loading: false,
+            active_story: None,
+            story_show_translation: true,
             sprint_entries: Vec::new(),
             sprint_index: 0,
             sprint_page: 1,
@@ -496,6 +524,39 @@ impl PulseApp {
             let client = build_client(&server, token.as_deref());
             let result = client.assess_speech(&request).map_err(|error| error.message);
             let _ = tx.send(BackgroundEvent::SpeechAssessed(result));
+        });
+    }
+
+    /// Loads the graded story catalog with the current filters applied.
+    fn spawn_stories(&mut self) {
+        let server = self.api_server.clone();
+        let token = self.api_token.clone();
+        let tx = self.events_tx.clone();
+        let level = self.stories_level.clone();
+        let topic = self.stories_topic.clone();
+        let needle = self.stories_search.trim().to_owned();
+        self.stories_loading = true;
+        self.stories_status = String::from("正在加载绘本目录…");
+        std::thread::spawn(move || {
+            let client = build_client(&server, token.as_deref());
+            let result = client
+                .stories(&level, &topic, &needle, 60, 0)
+                .map_err(|error| error.message);
+            let _ = tx.send(BackgroundEvent::StoriesLoaded(result));
+        });
+    }
+
+    /// Opens one picture book (all pages) in the reader.
+    fn spawn_story_open(&mut self, story_id: String) {
+        let server = self.api_server.clone();
+        let token = self.api_token.clone();
+        let tx = self.events_tx.clone();
+        self.stories_loading = true;
+        self.stories_status = format!("正在打开绘本 {story_id}…");
+        std::thread::spawn(move || {
+            let client = build_client(&server, token.as_deref());
+            let result = client.story_detail(&story_id).map_err(|error| error.message);
+            let _ = tx.send(BackgroundEvent::StoryOpened(result));
         });
     }
 
@@ -880,6 +941,33 @@ impl PulseApp {
                     }
                 }
             }
+            BackgroundEvent::StoriesLoaded(result) => {
+                self.stories_loading = false;
+                match result {
+                    Ok(body) => {
+                        self.stories_total = body.total as usize;
+                        self.stories_topics = body.topics;
+                        self.stories = body.items;
+                        self.stories_status =
+                            format!("共 {} 本绘本 · 当前展示 {} 本", self.stories_total, self.stories.len());
+                    }
+                    Err(message) => {
+                        self.stories_status = format!("❌ {message}");
+                    }
+                }
+            }
+            BackgroundEvent::StoryOpened(result) => {
+                self.stories_loading = false;
+                match result {
+                    Ok(story) => {
+                        self.stories_status.clear();
+                        self.active_story = Some(story);
+                    }
+                    Err(message) => {
+                        self.stories_status = format!("❌ {message}");
+                    }
+                }
+            }
         }
     }
 
@@ -987,6 +1075,16 @@ impl PulseApp {
         self.pron_spoken.clear();
         self.pron_status.clear();
         self.pron_is_busy = false;
+        self.stories.clear();
+        self.stories_topics.clear();
+        self.stories_total = 0;
+        self.stories_level.clear();
+        self.stories_topic.clear();
+        self.stories_search.clear();
+        self.stories_status.clear();
+        self.stories_loading = false;
+        self.active_story = None;
+        self.story_show_translation = true;
         self.view = View::Login;
         self.login_status = String::from("已退出登录");
     }
@@ -1045,6 +1143,7 @@ impl eframe::App for PulseApp {
                 View::Scenes => self.draw_scenes(ui),
                 View::ScenePlayer => self.draw_scene_player(ui),
                 View::Pronounce => self.draw_pronounce(ui),
+                View::Stories => self.draw_stories(ui),
             });
     }
 }

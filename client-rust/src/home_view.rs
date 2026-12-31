@@ -155,6 +155,12 @@ impl PulseApp {
                     self.spawn_speech_caps();
                 }
             }
+            if ui.button("绘本").clicked() {
+                self.view = View::Stories;
+                if self.stories.is_empty() && !self.stories_loading {
+                    self.spawn_stories();
+                }
+            }
         });
 
         self.draw_home_cards(ui);

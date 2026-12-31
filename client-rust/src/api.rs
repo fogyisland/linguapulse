@@ -745,6 +745,82 @@ pub struct SpeechAssessResponse {
     pub fallback_reason: String,
 }
 
+/// One graded picture book in the cloud catalog (list payload; the reader
+/// fetches full sentences separately). Mirrors buildStoryListItemFields.
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoryListItem {
+    pub id: String,
+    pub title: String,
+    #[serde(default)]
+    pub title_zh: String,
+    pub level: String,
+    #[serde(default)]
+    pub topic: String,
+    #[serde(default)]
+    pub cover_emoji: String,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub sentence_count: u32,
+    #[serde(default)]
+    pub word_count: u32,
+    #[serde(default)]
+    pub reading_minutes: u32,
+    #[serde(default)]
+    pub has_images: bool,
+}
+
+/// Catalog query result: filtered page plus the distinct topic facets.
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoriesResponse {
+    #[serde(default)]
+    pub total: u32,
+    #[serde(default)]
+    pub topics: Vec<String>,
+    #[serde(default)]
+    pub items: Vec<StoryListItem>,
+}
+
+/// One illustrated page: English line + Chinese gloss (+ optional image ref).
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StorySentence {
+    pub text: String,
+    #[serde(default)]
+    pub translation: String,
+}
+
+/// Full picture book (reader payload; sentences in page order).
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoryDetail {
+    pub id: String,
+    pub title: String,
+    #[serde(default)]
+    pub title_zh: String,
+    pub level: String,
+    #[serde(default)]
+    pub topic: String,
+    #[serde(default)]
+    pub cover_emoji: String,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub sentences: Vec<StorySentence>,
+    #[serde(default)]
+    pub word_count: u32,
+    #[serde(default)]
+    pub reading_minutes: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StoryDetailResponse {
+    story: StoryDetail,
+}
+
 /// Generic server error body: { "error": "..." }.
 #[derive(Debug, Deserialize)]
 struct ErrorResponse {
@@ -1001,6 +1077,67 @@ impl ApiClient {
             .map_err(|error| ApiError { message: format!("序列化评测请求失败：{error}") })?;
         let response = self.authed_send("POST", "/api/assess/speech", &payload, "发音评测")?;
         Self::parse(response, "发音评测")
+    }
+
+    /// Shared GET with optional URL query parameters (ureq percent-encodes
+    /// each pair; empty values are skipped). Auth header attached when a
+    /// session exists so both public and member resources share one path.
+    fn get_with_query(
+        &self,
+        path: &str,
+        query: &[(&str, &str)],
+        operation: &str,
+    ) -> Result<ureq::Response, ApiError> {
+        let mut request = self.agent.get(&self.url(path));
+        if let Some(token) = &self.token {
+            request = request.set("Authorization", &format!("Bearer {token}"));
+        }
+        for (key, value) in query {
+            if !value.is_empty() {
+                request = request.query(key, value);
+            }
+        }
+        request
+            .call()
+            .map_err(|error| Self::describe(operation, error))
+    }
+
+    /// Graded picture-book catalog (GET /api/resources/stories; public).
+    /// Filters are ANDed server-side; empty filters are omitted client-side.
+    pub fn stories(
+        &self,
+        level: &str,
+        topic: &str,
+        needle: &str,
+        limit: usize,
+        offset: usize,
+    ) -> Result<StoriesResponse, ApiError> {
+        let response = self.get_with_query(
+            "/api/resources/stories",
+            &[
+                ("level", level),
+                ("topic", topic),
+                ("q", needle),
+                ("limit", &limit.to_string()),
+                ("offset", &offset.to_string()),
+            ],
+            "获取绘本目录",
+        )?;
+        Self::parse(response, "获取绘本目录")
+    }
+
+    /// One full picture book with pages in order (GET /api/resources/stories
+    /// /{id}; public). Ids are opaque tokens from the catalog, so anything
+    /// carrying path separators is rejected before it can build a URL.
+    pub fn story_detail(&self, id: &str) -> Result<StoryDetail, ApiError> {
+        const OPERATION: &str = "获取绘本详情";
+        let clean = id.trim();
+        if clean.is_empty() || clean.contains('/') || clean.chars().any(char::is_whitespace) {
+            return Err(ApiError::new(format!("绘本 ID 无效：{id}")));
+        }
+        let response = self.authed_get(&format!("/api/resources/stories/{clean}"), OPERATION)?;
+        let wrapper: StoryDetailResponse = Self::parse(response, OPERATION)?;
+        Ok(wrapper.story)
     }
 
     /// Synthesizes speech through the server Edge-TTS proxy. MP3 is the only

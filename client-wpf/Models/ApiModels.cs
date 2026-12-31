@@ -802,3 +802,105 @@ public sealed class SpeechAssessResponse
     [JsonPropertyName("fallbackReason")]
     public string FallbackReason { get; set; } = string.Empty;
 }
+
+/// <summary>One graded picture book in the catalog (list payload; pages are
+/// fetched separately by the reader).</summary>
+public sealed class StoryListItem
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = string.Empty;
+
+    [JsonPropertyName("title")]
+    public string Title { get; set; } = string.Empty;
+
+    [JsonPropertyName("titleZh")]
+    public string TitleZh { get; set; } = string.Empty;
+
+    [JsonPropertyName("level")]
+    public string Level { get; set; } = string.Empty;
+
+    [JsonPropertyName("topic")]
+    public string Topic { get; set; } = string.Empty;
+
+    [JsonPropertyName("coverEmoji")]
+    public string CoverEmoji { get; set; } = string.Empty;
+
+    [JsonPropertyName("summary")]
+    public string Summary { get; set; } = string.Empty;
+
+    [JsonPropertyName("sentenceCount")]
+    public int SentenceCount { get; set; }
+
+    [JsonPropertyName("wordCount")]
+    public int WordCount { get; set; }
+
+    [JsonPropertyName("readingMinutes")]
+    public int ReadingMinutes { get; set; }
+
+    [JsonPropertyName("hasImages")]
+    public bool HasImages { get; set; }
+}
+
+/// <summary>Payload of GET /api/resources/stories.</summary>
+public sealed class StoriesResponse
+{
+    [JsonPropertyName("total")]
+    public int Total { get; set; }
+
+    [JsonPropertyName("topics")]
+    public List<string> Topics { get; set; } = [];
+
+    [JsonPropertyName("items")]
+    public List<StoryListItem> Items { get; set; } = [];
+}
+
+/// <summary>One illustrated page: English line plus Chinese gloss.</summary>
+public sealed class StorySentence
+{
+    [JsonPropertyName("text")]
+    public string Text { get; set; } = string.Empty;
+
+    [JsonPropertyName("translation")]
+    public string Translation { get; set; } = string.Empty;
+}
+
+/// <summary>Full picture book (reader payload).</summary>
+public sealed class StoryDetail
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = string.Empty;
+
+    [JsonPropertyName("title")]
+    public string Title { get; set; } = string.Empty;
+
+    [JsonPropertyName("titleZh")]
+    public string TitleZh { get; set; } = string.Empty;
+
+    [JsonPropertyName("level")]
+    public string Level { get; set; } = string.Empty;
+
+    [JsonPropertyName("topic")]
+    public string Topic { get; set; } = string.Empty;
+
+    [JsonPropertyName("coverEmoji")]
+    public string CoverEmoji { get; set; } = string.Empty;
+
+    [JsonPropertyName("summary")]
+    public string Summary { get; set; } = string.Empty;
+
+    [JsonPropertyName("sentences")]
+    public List<StorySentence> Sentences { get; set; } = [];
+
+    [JsonPropertyName("wordCount")]
+    public int WordCount { get; set; }
+
+    [JsonPropertyName("readingMinutes")]
+    public int ReadingMinutes { get; set; }
+}
+
+/// <summary>Envelope of GET /api/resources/stories/{id}.</summary>
+public sealed class StoryDetailResponse
+{
+    [JsonPropertyName("story")]
+    public StoryDetail Story { get; set; } = new();
+}
