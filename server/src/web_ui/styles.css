@@ -502,6 +502,17 @@ button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
 .btn-outline:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--border-strong); }
 .btn-ghost { background: transparent; color: var(--muted); }
 .btn-ghost:hover { color: var(--ink); background: var(--surface-2); }
+/* Compact circular audition button beside every voice picker (Apple-style
+   play/stop toggle; .is-playing is set by client_core.js while audio runs). */
+.voice-demo-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: 0 0 auto; border-radius: 50%; border: none; background: var(--brand-solid); cursor: pointer; padding: 0; transition: opacity .15s ease, transform .12s ease; }
+.voice-demo-btn:hover { opacity: .82; }
+.voice-demo-btn:active { transform: scale(.92); }
+.voice-demo-btn:focus-visible { outline: 2px solid var(--brand-solid); outline-offset: 2px; }
+.voice-demo-btn svg { width: 13px; height: 13px; fill: #fff; display: block; }
+.voice-demo-btn .ico-stop { display: none; }
+.voice-demo-btn.is-playing .ico-play { display: none; }
+.voice-demo-btn.is-playing .ico-stop { display: block; }
+.voice-demo-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; min-height: 28px; }
 .btn-amber { background: var(--accent); color: var(--accent-ink); box-shadow: 0 4px 0 #c9931f; }
 .btn-amber:hover { filter: brightness(1.04); transform: translateY(-1px); }
 .btn-amber:active { transform: translateY(3px); box-shadow: 0 1px 0 #c9931f; }

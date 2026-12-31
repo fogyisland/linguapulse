@@ -691,6 +691,25 @@ function findBrowserVoiceByName(voiceName) {
 
 /* ---------- Voice demo preview (admin site voices + personal profile) ---------- */
 let voiceDemoAudio = null;
+let voiceDemoButton = null; // the audition button that requested the current demo
+
+const VOICE_DEMO_ICONS = {
+  play: '<svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
+  stop: '<svg class="ico-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>',
+};
+
+/** Compact circular audition button shown beside every voice picker. */
+function voiceDemoButtonHtml(handlerName, args) {
+  return (
+    '<button type="button" class="voice-demo-btn" data-lp-click="' + handlerName +
+    '" data-lp-args="' + lpJsonArgs(args) + '" aria-label="试听" title="试听">' +
+    VOICE_DEMO_ICONS.play + VOICE_DEMO_ICONS.stop + '</button>'
+  );
+}
+
+function clearVoiceDemoPlayingState() {
+  document.querySelectorAll('.voice-demo-btn.is-playing').forEach((btn) => btn.classList.remove('is-playing'));
+}
 
 /** Picks a demo sentence matching the voice's language. */
 function voiceDemoSampleText(voiceName) {
@@ -706,6 +725,7 @@ function stopVoiceDemo() {
     }
     voiceDemoAudio = null;
   }
+  clearVoiceDemoPlayingState();
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 
@@ -752,6 +772,12 @@ async function speakVoiceSample(voiceName) {
         voiceDemoAudio = audio;
         try {
           await audio.play();
+          const playingButton = voiceDemoButton;
+          voiceDemoButton = null;
+          if (playingButton) {
+            playingButton.classList.add('is-playing');
+            audio.onended = () => playingButton.classList.remove('is-playing');
+          }
           return;
         } catch (playErr) {
           if (playErr && playErr.name === 'AbortError') {
@@ -777,18 +803,24 @@ async function speakVoiceSample(voiceName) {
     toast('当前环境无法播放试听音频', 'warn');
     return;
   }
+  const playingButton = voiceDemoButton;
+  voiceDemoButton = null;
   const utter = new SpeechSynthesisUtterance(text);
   utter.lang = /^zh-/i.test(voice) ? 'zh-CN' : 'en-US';
   const local = /^en/i.test(utter.lang)
     ? findBrowserVoiceByName(voice)
     : (window.speechSynthesis.getVoices() || []).find((v) => /^zh/i.test(v.lang || '')) || null;
   if (local) utter.voice = local;
+  const clearPlaying = () => { if (playingButton) playingButton.classList.remove('is-playing'); };
+  utter.onend = clearPlaying;
   utter.onerror = (event) => {
+    clearPlaying();
     const reason = event && event.error ? event.error : 'unknown';
     if (reason === 'interrupted' || reason === 'canceled') return; // superseded by a newer demo click
     console.warn('browser speech failed:', reason);
     toast('浏览器本地语音朗读失败：' + reason, 'warn', 4500);
   };
+  if (playingButton) playingButton.classList.add('is-playing');
   window.speechSynthesis.speak(utter);
 }
 
@@ -800,6 +832,10 @@ function speakAdminVoiceDemo(fieldId) {
   if (voice === ADMIN_VOICE_CUSTOM_VALUE) {
     voice = input ? String(input.value || '').trim() : '';
   }
+  voiceDemoButton = Array.from(document.querySelectorAll('[data-lp-click="speakAdminVoiceDemo"]'))
+    .find((btn) => {
+      try { return (JSON.parse(btn.dataset.lpArgs || '[]')[0]) === fieldId; } catch (err) { return false; }
+    }) || null;
   speakVoiceSample(voice);
 }
 
@@ -815,6 +851,7 @@ function speakProfileVoiceDemo() {
     // "Follow site default": audition the site default voice instead.
     voice = String(siteVoiceSettings.defaultVoice || '').trim();
   }
+  voiceDemoButton = document.querySelector('[data-lp-click="speakProfileVoiceDemo"]');
   speakVoiceSample(voice);
 }
 

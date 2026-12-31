@@ -1452,7 +1452,7 @@ AI 工具接入（MCP）
               <label>朗读音色（个人偏好，所有课程朗读与对话生效）</label>
               <div class="row au-gap-8">
                 <select id="profilePreferredVoice" style="flex:1;"></select>
-                <button class="btn-ghost btn-sm" type="button" data-lp-click="speakProfileVoiceDemo">试听</button>
+                <button class="voice-demo-btn" type="button" data-lp-click="speakProfileVoiceDemo" aria-label="试听" title="试听"><svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="ico-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button>
               </div>
               <input id="profilePreferredVoiceCustom" type="text" maxlength="64" hidden
                 placeholder="自定义 Edge TTS 音色名称，例如 en-US-GuyNeural" />

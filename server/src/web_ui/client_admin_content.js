@@ -587,13 +587,8 @@ function adminVoiceFieldHtml(fieldId, label, value, options) {
     'aria-label="' + esc(label) + '（自定义音色名）" value="' + esc(normalized) + '"' +
     (isCustom ? '' : ' hidden') + ' />',
   );
-  parts.push(
-    '<button type="button" class="btn-ghost btn-sm" data-lp-click="speakAdminVoiceDemo" data-lp-args="' +
-    lpJsonArgs([fieldId]) + '">试听</button>',
-  );
-  if (hint) {
-    parts.push('<span class="small muted">' + esc(hint) + '</span>');
-  }
+  parts.push('<span class="voice-demo-row">' + voiceDemoButtonHtml('speakAdminVoiceDemo', [fieldId]) +
+    (hint ? '<span class="small muted">' + esc(hint) + '</span>' : '') + '</span>');
   parts.push('</label>');
   return parts.join('');
 }
