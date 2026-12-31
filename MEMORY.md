@@ -1158,3 +1158,54 @@
   发音评估、绘本阅读器待做。
 - **下一步**：Phase 2b——home 全卡片族（成就/热图/周报/每日任务/记忆强度）+ 场景训练器；
   之后发音评估（录音上传）与绘本阅读器；english.docsop.com 生产部署仍待用户操作。
+
+## 6.45 Phase 2b：home 全卡片族 + 场景训练器（WPF+Rust v0.4.0）
+
+**范围拍板**：2b = 场景训练器（目录+播放器）+ home 2b 卡片族（学习数据/每日任务/热图/时间线）。
+数据面全部云端化：卡片只渲染不重算，数据源 `GET /api/users/me/history`（attempts + progress，
+progress 由 progress_engine.js 派生：streakDays/totalXp/todayXp/dailyGoalXp/leagueName/leagueRank/
+xpToPromote/comboCount/dailyQuests[3 条]/activityByDate/lastActiveDate）。
+
+**关键决策（场景进度通道）**：桌面端无录音，场景训练走「听写式跟读」——用户从 3 个乱序回应中选一句
+（slot 0 = best 是最佳表达，选择后显示质量反馈），再对所选句做 TTS 跟读 + 打字校验（LCS diff），
+attempt 上报 `mode=dictation, sentenceId=scene:{id}:{turn}`。服务端 `summarizeSceneProgress` 重放
+只认 `scene:` 前缀、与 mode 无关 → 桌面端完整接入场景进度（turnsDone/completed/avgScore），
+与 Flutter 录音路径同轨。
+
+**服务端形状实证**（server/src/scenes.js + scene_data_*.js）：
+- `/api/scenes` → `{scenes:[{id,level,category,title,titleZh,minutes,turnCount}], levels, total, aiCoach}`（免登录）
+- `/api/scenes/{id}` → `{scene:{...intro:{en,zh}, roles, tips[], keyPhrases[{en,zh}], turns[{system:{en,zh}, choices[{en,zh,quality,feedback}], speechTip}]}}`
+- choices 顺序 best→ok→weak（slot 0 为 shadowing line）；`scene:{id}:{turn}` sentenceId 命名空间
+- `/api/scenes/progress` → `{progress:{[sceneId]:{sceneId,level,turnCount,bestByTurn,turnsDone,completed,avgScore,lastAt}}}`（**按去重 turn 计数**：重复提交同一 turn 不 +1，只更新 best/avg）
+- activityByDate 键 = attempt.localDate（WPF 本地日期 / Rust UTC 日期，dayKeyOf 优先 localDate）
+
+**WPF（v0.4.0，八视图）**：
+- MainWindow.xaml.cs：ShowView 改 FrameworkElement（HomePanel 变 ScrollViewer）；LoadHomeAsync 并发
+  level+daily+history 三请求；logout 清 scene/history 状态
+- 新 partial：MainWindow.Scenes.cs（目录筛选/进度徽标/播放器 turn 流转/attempt 上报）
+  + MainWindow.Home.cs（卡片渲染、84 格热图五档绿色 #EBEDF0→#216E39、时间线行格式化）
+- XAML：主页加学习数据卡/热图 ItemsControl(WrapPanel)/时间线 + ScenesPanel + ScenePlayerPanel
+  （NPC 台词框/三回应按钮 Tag=choiceIndex/跟读面板/校验 chips）
+- ApiModels.cs + ApiClient.cs：History/Scenes/Scene 模型族 + 4 个新端点方法
+
+**Rust（v0.4.0，七视图）**：
+- api.rs：history/scenes/scene_progress/scene_detail + Scene* 模型族（serde camelCase）；
+  civil_from_days 改 pub + 新增 pub days_from_civil（热图 84 格 UTC 日期基准，与 attempt localDate 一致）
+- main.rs：View 加 Scenes/ScenePlayer；BackgroundEvent 加 ScenesLoaded/SceneDetailLoaded/
+  SceneAttemptSynced，HomeLoaded 改三元组并 **Box 装箱**（clippy large_enum_variant，464B vs 248B）；
+  WordbookTarget 加 Scene；spawn_home 串行三请求
+- scenes_view.rs：目录 ComboBox 筛选 + 播放器（xorshift 乱序 [0,1,2]、跟读面板、
+  AttemptRecord::dictation 上报 scene: 前缀）；home_view.rs 卡片族（heatmap_cells/timeline_lines，
+  ISO 截 [5..16] 显 MM-dd HH:mm 零解析依赖）
+
+**E2E 冒烟（重跑幂等设计）**：probe = 目录最后一个场景（c1-ciso-drill，冒烟互不干扰）+ 动态选第一个
+未练 turn（turnIndex = turns_before.min(turns-1)），断言 `turns_done == (before+1).min(turnCount)` 且
+completed == (expected==turnCount) → 每跑一次 +1 直至完成，可无限重跑。WPF 31/31 + Rust 31/31 SMOKE OK。
+踩坑：首次 Rust 断言 turns_before+1 FAIL——同一 turn 重复提交不涨 turnsDone（去重计数），已改幂等版。
+
+**门禁**：WPF build 0 警告 + test 8/8；Rust build/clippy -D warnings 干净 + test 15/15；
+copy-to-up.py 全绿（npm 94/94 + MySQL 6/6；server.rar SHA-256 `27d79d03…4b28` 与上轮一致——server 零改动）。
+commit 16d86c2 已推送 main==origin；checklist 2b 全勾；.gitignore 补 Tests bin/obj。
+
+**下一步**：发音评估 /api/assess/speech（录音上传，WPF NAudio / Rust cpal 选型）或绘本阅读器
+（/api/resources/stories 已有）。未开始：生产部署四件套待用户操作。
