@@ -17,7 +17,7 @@ class AppTheme {
   static const Color inkMuted = Color(0xFF64748B);
   static const Color inkMutedDark = Color(0xFF93A4BD);
 
-  static const Color brandBlue = Color(0xFF2563EB);
+  static const Color brandBlue = Color(0xFF0071E3);
   static const Color brandIndigo = Color(0xFF4F46E5);
   static const Color studioDark = Color(0xFF0F172A);
   static const Color studioSlate = Color(0xFF1E293B);
