@@ -134,7 +134,10 @@ function adminJsArg(value) {
 
 function adminFormatDateTime(iso) {
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '未知';
+  // Timestamps before 1990 are unset values persisted as the Unix epoch
+  // (e.g. a config never edited since creation); showing "1970-01-01" is
+  // noise, so render a plain dash instead.
+  if (Number.isNaN(d.getTime()) || d.getTime() < 631152000000) return '—';
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' +
     String(d.getDate()).padStart(2, '0') + ' ' +
     String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');

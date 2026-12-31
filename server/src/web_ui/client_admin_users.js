@@ -154,7 +154,7 @@ function adminUserRowHtml(u) {
     '<td>' + (Number(u.attempts) || 0) + '</td>' +
     '<td>' + (Number(u.customLessons) || 0) + '</td>' +
     '<td class="small muted">' + esc(formatDate(u.createdAt)) + '</td>' +
-    '<td class="small muted">' + esc(u.lastLoginAt ? formatDate(u.lastLoginAt) : '从未') + '</td>' +
+    '<td class="small muted au-nowrap">' + esc(u.lastLoginAt ? formatDate(u.lastLoginAt) : '从未') + '</td>' +
     '<td><div class="admin-actions">' +
       '<button type="button" class="btn-outline btn-sm" data-admin-action="openAdminUserDetail" data-admin-arg="' + id + '">详情</button>' +
       '<button type="button" class="btn-outline btn-sm" data-admin-action="openAdminUserEdit" data-admin-arg="' + id + '">编辑</button>' +

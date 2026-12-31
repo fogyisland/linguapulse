@@ -145,6 +145,7 @@ export class InitManager {
         site.defaultVoice || env.SITE_DEFAULT_VOICE || DEFAULT_VOICE,
       readingVoice: site.readingVoice ?? env.SITE_READING_VOICE ?? '',
       dialogueVoice: site.dialogueVoice ?? env.SITE_DIALOGUE_VOICE ?? '',
+      chineseVoice: site.chineseVoice ?? env.SITE_CHINESE_VOICE ?? '',
       initialized: this.isCompleted(),
     };
   }
@@ -165,6 +166,7 @@ export class InitManager {
       'defaultVoice',
       'readingVoice',
       'dialogueVoice',
+      'chineseVoice',
     ]) {
       if (patch && typeof patch[key] === 'string') nextSite[key] = patch[key];
     }

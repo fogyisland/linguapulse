@@ -37,13 +37,15 @@ const state = {
  * Voices configured by the administrator through /api/site-info.
  * `readingVoice` is used for single-sentence playback (vocabulary, stories,
  * dictation/pronunciation studios); `dialogueVoice` is used for conversational
- * lessons (daily spoken, business, campus dialogue). Both fall back to
- * `defaultVoice` when left empty.
+ * lessons (daily spoken, business, campus dialogue); `chineseVoice` narrates
+ * Chinese content (definition readouts, word-sprint Chinese prompts). All
+ * fall back to `defaultVoice` when left empty.
  */
 const siteVoiceSettings = {
   defaultVoice: '',
   readingVoice: '',
   dialogueVoice: '',
+  chineseVoice: '',
 };
 
 /**
@@ -608,7 +610,7 @@ async function loadPublicSiteInfo() {
     applyPublicSitePolicy(data && data.policy);
     const site = data && data.site ? data.site : {};
     if (site && typeof site === 'object') {
-      for (const key of ['defaultVoice', 'readingVoice', 'dialogueVoice']) {
+      for (const key of ['defaultVoice', 'readingVoice', 'dialogueVoice', 'chineseVoice']) {
         siteVoiceSettings[key] =
           typeof site[key] === 'string' ? site[key].trim() : '';
       }
@@ -676,7 +678,9 @@ function voiceShortName(voiceName) {
 /**
  * Finds a local SpeechSynthesis voice matching the configured TTS voice id.
  * Browsers expose different display names than Edge TTS ids, so matching is
- * done on the speaker short name (e.g. "aria" matches "Microsoft Aria Online").
+ * done on the speaker short name (e.g. "aria" matches "Microsoft Aria Online")
+ * within the language implied by the id (`zh-CN-XiaoxiaoNeural` matches
+ * zh-locale voices containing "xiaoxiao", `en-US-AriaNeural` matches en ones).
  */
 function findBrowserVoiceByName(voiceName) {
   if (!voiceName || !('speechSynthesis' in window)) return null;
@@ -684,10 +688,58 @@ function findBrowserVoiceByName(voiceName) {
   if (!voices.length) return null;
   const short = voiceShortName(voiceName);
   if (!short) return null;
+  const langRe = /^zh/i.test(String(voiceName)) ? /^zh/i : /^en/i;
   return voices.find((v) =>
-    /^en/i.test(v.lang || '') &&
+    langRe.test(v.lang || '') &&
     String(v.name || '').toLowerCase().includes(short)) || null;
 }
+
+/**
+ * Picks the browser voice for Chinese narration: the admin-configured
+ * 中文播音音色 when it maps to an installed voice, otherwise any local
+ * Chinese voice, otherwise null (the engine picks its default zh speaker).
+ */
+function resolveChineseBrowserVoice() {
+  if (!('speechSynthesis' in window)) return null;
+  const voices = window.speechSynthesis.getVoices() || [];
+  if (!voices.length) return null;
+  const configured = String(siteVoiceSettings.chineseVoice || '').trim()
+    || (/^zh/i.test(String(userVoicePreference || '').trim()) ? userVoicePreference.trim() : '');
+  const exact = configured ? findBrowserVoiceByName(configured) : null;
+  if (exact) return exact;
+  return voices.find((v) => /^zh/i.test(v.lang || '')) || null;
+}
+
+/**
+ * Narrates Chinese copy (definition readouts, word-sprint Chinese prompts)
+ * with the site-configured 中文播音音色, falling back to any installed
+ * Chinese voice. Exposed on `window` so sibling client modules can call it
+ * through the same delegated-action scope.
+ */
+function speakChineseText(text) {
+  const content = String(text || '').trim();
+  if (!content || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(content);
+    utter.lang = 'zh-CN';
+    utter.rate = 1.05;
+    const voice = resolveChineseBrowserVoice();
+    if (voice) {
+      utter.voice = voice;
+      if (voice.lang) utter.lang = voice.lang;
+    }
+    utter.onerror = (event) => {
+      const reason = event && event.error ? event.error : 'unknown';
+      if (reason === 'interrupted' || reason === 'canceled') return; // superseded by a newer playback
+      console.warn('chinese speech failed:', reason);
+    };
+    window.speechSynthesis.speak(utter);
+  } catch (err) {
+    console.warn('chinese speech failed:', err && err.message ? err.message : err);
+  }
+}
+window.speakChineseText = speakChineseText;
 
 /* ---------- Voice demo preview (admin site voices + personal profile) ---------- */
 let voiceDemoAudio = null;
@@ -807,9 +859,9 @@ async function speakVoiceSample(voiceName) {
   voiceDemoButton = null;
   const utter = new SpeechSynthesisUtterance(text);
   utter.lang = /^zh-/i.test(voice) ? 'zh-CN' : 'en-US';
-  const local = /^en/i.test(utter.lang)
-    ? findBrowserVoiceByName(voice)
-    : (window.speechSynthesis.getVoices() || []).find((v) => /^zh/i.test(v.lang || '')) || null;
+  const local = /^zh-/i.test(voice)
+    ? (findBrowserVoiceByName(voice) || resolveChineseBrowserVoice())
+    : findBrowserVoiceByName(voice);
   if (local) utter.voice = local;
   const clearPlaying = () => { if (playingButton) playingButton.classList.remove('is-playing'); };
   utter.onend = clearPlaying;
@@ -824,7 +876,7 @@ async function speakVoiceSample(voiceName) {
   window.speechSynthesis.speak(utter);
 }
 
-/** Demo handler for the admin site voice fields (three selects). */
+/** Demo handler for the admin site voice fields (four selects). */
 function speakAdminVoiceDemo(fieldId) {
   const select = $id(fieldId + 'Select');
   const input = $id(fieldId);

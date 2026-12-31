@@ -226,14 +226,23 @@ function wsFormatMeaning(entry) {
 }
 
 function wsSpeakZh(text) {
-  if (!text || typeof window === 'undefined' || !window.speechSynthesis) return;
+  // Delegates to the shared Chinese narrator so the site-configured
+  // 中文播音音色 (admin setting) applies to word-sprint prompts too.
+  if (typeof speakChineseText === 'function') {
+    speakChineseText(text);
+    return;
+  }
+  const content = String(text || '').trim();
+  if (!content || typeof window === 'undefined' || !window.speechSynthesis) return;
   try {
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
+    const u = new SpeechSynthesisUtterance(content);
     u.lang = 'zh-CN';
     u.rate = 1.05;
     window.speechSynthesis.speak(u);
-  } catch {}
+  } catch (err) {
+    console.warn('chinese speech failed:', err && err.message ? err.message : err);
+  }
 }
 
 function wsBuildQuizOptions(entry, dir) {

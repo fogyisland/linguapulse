@@ -232,6 +232,7 @@ export function normalizeSiteInfoPatch(patch) {
     ['defaultVoice', '默认语音', true],
     ['readingVoice', '单句朗读音色', false],
     ['dialogueVoice', '对话英语音色', false],
+    ['chineseVoice', '中文播音音色', false],
   ];
   for (const [key, label, isRequired] of voiceFields) {
     if (patch[key] === undefined) continue;

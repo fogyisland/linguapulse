@@ -93,7 +93,7 @@ function adminOverviewRecentAuditHtml(recentAudit) {
   const rows = recentAudit.map(function (log) {
     return '<tr>' +
       '<td class="small muted au-nowrap">' + esc(adminFormatDateTime(log.createdAt)) + '</td>' +
-      '<td>' + esc(log.actorName || log.actorUsername || '系统') + '</td>' +
+      '<td class="au-nowrap">' + esc(log.actorName || log.actorUsername || '系统') + '</td>' +
       '<td><span class="admin-action-badge">' + esc(ADMIN_AUDIT_LABELS[log.action] || log.action) + '</span></td>' +
       '<td class="small admin-audit-detail">' + esc(log.detail || '') + '</td>' +
     '</tr>';

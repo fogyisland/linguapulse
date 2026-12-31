@@ -635,6 +635,10 @@ function adminSiteIdentityPanelHtml(st, site) {
           allowEmpty: true,
           hint: '日常口语与商务对话课程；留空则使用默认朗读音色。',
         }) +
+        adminVoiceFieldHtml('adminSiteChineseVoice', '中文播音音色（可留空）', site.chineseVoice || '', {
+          allowEmpty: true,
+          hint: '中文释义朗读与单词冲刺中文播报；留空则由浏览器自动挑选中文语音。',
+        }) +
       '</div>' +
       '<label class="form-row" for="adminSiteDesc"><span>站点描述（最多 300 字）</span>' +
         '<textarea id="adminSiteDesc" rows="3" maxlength="300">' + esc(site.description || '') + '</textarea></label>' +
@@ -1346,6 +1350,7 @@ async function saveAdminSite() {
   const defaultVoice = ($id('adminSiteVoice').value || '').trim();
   const readingVoice = ($id('adminSiteReadingVoice').value || '').trim();
   const dialogueVoice = ($id('adminSiteDialogueVoice').value || '').trim();
+  const chineseVoice = ($id('adminSiteChineseVoice').value || '').trim();
   if (!name) { toast('站点名称不能为空', 'warn'); return; }
   if (publicUrl && !/^https?:\/\//i.test(publicUrl)) {
     toast('站点地址必须以 http:// 或 https:// 开头', 'warn');
@@ -1364,13 +1369,17 @@ async function saveAdminSite() {
     toast('对话英语音色仅允许字母、数字、点、下划线与连字符', 'warn');
     return;
   }
+  if (chineseVoice && !/^[A-Za-z0-9._-]+$/.test(chineseVoice)) {
+    toast('中文播音音色仅允许字母、数字、点、下划线与连字符', 'warn');
+    return;
+  }
   const btn = $id('adminSiteSaveBtn');
   setLoading(btn, true);
   try {
     const data = await api('/api/admin/site', {
       method: 'PUT',
       body: {
-        site: { name, publicUrl, description, defaultVoice, readingVoice, dialogueVoice },
+        site: { name, publicUrl, description, defaultVoice, readingVoice, dialogueVoice, chineseVoice },
       },
     });
     adminState.site.info = data.site || adminState.site.info;

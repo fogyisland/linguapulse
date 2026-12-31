@@ -3422,6 +3422,7 @@ const DEFAULT_SITE_INFO = {
   defaultVoice: 'en-US-AriaNeural',
   readingVoice: '',
   dialogueVoice: '',
+  chineseVoice: '',
 };
 
 // Empty strings are meaningful for these fields (they clear the override and
@@ -3431,6 +3432,7 @@ const EMPTY_OVERRIDABLE_SITE_KEYS = new Set([
   'description',
   'readingVoice',
   'dialogueVoice',
+  'chineseVoice',
 ]);
 
 const SITE_INFO_KEYS = [
@@ -3440,6 +3442,7 @@ const SITE_INFO_KEYS = [
   'defaultVoice',
   'readingVoice',
   'dialogueVoice',
+  'chineseVoice',
 ];
 
 /**

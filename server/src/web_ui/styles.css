@@ -1236,7 +1236,7 @@ body[data-tab]:not([data-tab="overview"]) .hero { display: none; }
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
 }
-.admin-actions { display: flex; gap: 5px; flex-wrap: wrap; min-width: 220px; }
+.admin-actions { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; min-width: 200px; max-width: 260px; }
 .admin-actions button { white-space: nowrap; }
 .admin-status {
   font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
@@ -1345,7 +1345,12 @@ body[data-tab]:not([data-tab="overview"]) .hero { display: none; }
   border-radius: 12px; background: var(--surface-2); margin-bottom: 0;
   font-size: 12.5px; font-weight: 700; cursor: pointer;
 }
-.admin-policy-toggle input { width: 16px; height: 16px; accent-color: var(--blue); }
+.admin-policy-toggle input { width: 16px; height: 16px; flex: 0 0 auto; accent-color: var(--blue); }
+/* The text must shrink inside the remaining flex space: with the default
+   flex-basis:auto a long label (plus a non-shrinking source tag) exceeds the
+   space left after the checkbox and wraps to its own line, visually
+   detaching the checkbox from its caption (seen on the Azure speech panel). */
+.admin-policy-toggle span { flex: 1 1 0; min-width: 0; }
 .maintenance-banner {
   display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
   padding: 9px 16px; background: var(--warn-bg); color: var(--warn-ink);
@@ -3359,6 +3364,14 @@ a.btn-primary, a.btn-outline, a.btn-ghost {
   width: 100%; padding: 8px; border-radius: 8px;
   background: var(--surface-2); border: 1px dashed var(--border-strong);
 }
+/* Brand the native picker button so it matches the admin button system. */
+.admin-file-input::file-selector-button {
+  background: var(--brand-solid); color: #fff; border: none; cursor: pointer;
+  padding: 7px 14px; margin-right: 10px; border-radius: 10px;
+  font: inherit; font-weight: 800; font-size: 12px;
+  transition: opacity .15s ease;
+}
+.admin-file-input::file-selector-button:hover { opacity: .85; }
 .admin-progress { display: grid; gap: 6px; margin: 8px 0 4px; }
 .admin-progress[hidden] { display: none; }
 .admin-progress-track {
