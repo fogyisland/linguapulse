@@ -1485,3 +1485,23 @@ model+voice+format+speed+input，生产缓存按音色自动再生，目录服�
 T4 强制 502 弹「云端语音暂不可用（HTTP 502）」toast；T5 零 JS 错误（唯一 error
 为 T4 注入 502 的浏览器网络日志，预期）。copy-to-up.py 四轮全绿，rar sha256
 `539c7185…`（4217 条目，55 key files），Up/server 3871 文件。
+
+## 6.53 捐赠管理「登记线下捐赠」点击无反应修复（2026-12-31）
+
+**根因**：分发链漏接线。捐赠记录模块 7 个 data-admin-action（openAdminDonation
+Creator/saveAdminDonationCreate/applyAdminDonationFilters/resetAdminDonation
+Filters/adminDonationPage/setAdminDonationStatus/deleteAdminDonation）全部未注册
+进 adminDispatchAction，每次点击落兜底 console.warn('Unknown delegated action')，
+UI 无反应。弹窗模板、保存逻辑、后端 GET/POST/PATCH/DELETE 四条 API（app.js
+1853/1873/adminDonationMatch）全部存在且完好——纯前端接线缺失。
+
+**修复（0978af2）**：adminDispatchContentAction 补 7 行注册；连带修签名缺陷
+——原签名 (action, arg, element) 不收 arg2，而确认/谢捐的状态在 data-admin-arg2，
+改为 (action, arg, arg2, element) 并在 adminDispatchAction 传 arg2（与 users/
+tracking/logs 分发器对齐）。注意 handleAdminVoiceSelectChanged(element) 等
+element 用法在新签名下仍正确（element 在第 4 位，调用处已传 4 参）。
+
+**Playwright 验证**：点登记按钮→弹窗开（金额/署名/留言/备注/已确认勾选）→
+填 ¥66.5+王同学→保存→toast「捐赠已登记并确认」→列表搜索命中新记录；零
+Unknown 警告、零 console 错误。copy-to-up.py 第 5 轮全绿，rar sha256
+`e057867e…`（4217 条目，55 key files），Up/server 3871 文件。
