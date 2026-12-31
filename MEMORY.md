@@ -1668,3 +1668,26 @@ E2E 五情形全过（桩语音）：个人默认 zh(云希)→英文场景走�
 云希 ✓；个人默认 zh→中文播报用云希 ✓；个人默认 en(Ava)→英文场景用 Ava ✓；
 个人默认 en→中文播报忽略走站点晓晓 ✓；显式场景槽 zh→英文场景仍用云希 ✓。
 门禁第 12 轮全绿，rar sha256 `60a93bd5…`。
+
+## 6.61 手机端首次引导弹窗卡死修复（2027-01-01）
+
+用户报告：手机浏览器首次访问弹出「你的核心赛道」引导后页面无法移动。
+根因是 .onboard-modal 两个叠加的 CSS 缺陷：
+1. 无高度上限：STEP 1 有 5 张赛道卡、STEP 2 有 7 张选项卡（手机单列），
+   总高远超视口；backdrop 用 place-items:center 把溢出对称裁切——顶部
+   进度点和底部「下一步」按钮全部切出屏幕。
+2. 主题覆盖块（styles.css 2622 行附近）给同一元素设 overflow:hidden，
+   连滚动可能性都封死——即使有高度上限下半部分也不可达。fixed 全屏
+   backdrop 挡住背后页面，整个首次访问流程被砖死。
+
+修复（沿用 .story-edit-modal 既有模式）：基础块加 max-height 88vh +
+88dvh 渐进覆盖（dvh 处理手机地址栏动态视口）+ overflow-y:auto +
+-webkit-overflow-scrolling:touch；主题块 overflow hidden → hidden auto
+（保留横向裁切圆角装饰层，恢复纵向滚动）。
+
+E2E（375x667 手机 + 1280x800 桌面）：手机 STEP2 弹窗封顶 585px、内部
+可滚（scrollH 1213 > clientH 585）、滚动后按钮可达、四步走完弹窗关闭、
+lp_onboarded 标志持久化后刷新不再弹 ✓；桌面同样封顶且按钮可达 ✓。
+教训：改 CSS 后必须重启 E2E 服务器——bundle 启动时构建，旧进程出旧
+CSS（首轮 overflow 仍显示 hidden 即此因）。门禁第 13 轮全绿，rar
+sha256 `5d7e8f6d…`。
