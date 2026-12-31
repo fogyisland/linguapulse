@@ -717,36 +717,116 @@ function findBrowserVoiceByName(voiceName) {
 }
 
 /**
- * Picks the browser voice for Chinese narration. Precedence: the user's
- * personal 中文播音音色, their personal default (when it is a zh voice), the
- * site-configured 中文播音音色, the site default (zh only), and finally any
- * local Chinese voice; null lets the engine pick its default zh speaker.
+ * The configured Chinese TTS id for narration: the user's personal 中文播音音色,
+ * their personal default (when it is a zh voice), then the site 中文播音音色
+ * and the site default (zh only). Empty when nothing is configured - local
+ * playback then falls back to any installed browser Chinese voice.
+ */
+function configuredChineseVoiceId() {
+  const personal = userVoiceSettings.chineseVoice
+    || (/^zh/i.test(userVoiceSettings.defaultVoice) ? userVoiceSettings.defaultVoice : '');
+  const site = siteVoiceSettings.chineseVoice
+    || (/^zh/i.test(siteVoiceSettings.defaultVoice) ? siteVoiceSettings.defaultVoice : '');
+  return String(personal || site || '').trim();
+}
+
+/**
+ * Picks the browser voice for Chinese narration (local fallback path).
+ * Matches the configured id against installed voices by speaker short name;
+ * when nothing matches, any local Chinese voice keeps narration working.
  */
 function resolveChineseBrowserVoice() {
   if (!('speechSynthesis' in window)) return null;
   const voices = window.speechSynthesis.getVoices() || [];
   if (!voices.length) return null;
-  const personalZh = userVoiceSettings.chineseVoice
-    || (/^zh/i.test(userVoiceSettings.defaultVoice) ? userVoiceSettings.defaultVoice : '');
-  const siteZh = siteVoiceSettings.chineseVoice
-    || (/^zh/i.test(siteVoiceSettings.defaultVoice) ? siteVoiceSettings.defaultVoice : '');
-  const configured = personalZh || siteZh;
+  const configured = configuredChineseVoiceId();
   const exact = configured ? findBrowserVoiceByName(configured) : null;
   if (exact) return exact;
   return voices.find((v) => /^zh/i.test(v.lang || '')) || null;
 }
 
+/* ---------- Chinese narration: cloud neural voice first, browser fallback ---------- */
+
+let chineseNarrationAudio = null;
+let chineseNarrationSeq = 0;
+
+/** Stops any in-flight Chinese narration (cloud audio and local speech). */
+function stopChineseNarration() {
+  chineseNarrationSeq++;
+  if (chineseNarrationAudio) {
+    const audio = chineseNarrationAudio;
+    chineseNarrationAudio = null;
+    try { audio.pause(); } catch (err) {
+      console.warn('chinese narration stop failed:', err && err.message ? err.message : err);
+    }
+    try { URL.revokeObjectURL(audio.src); } catch (err) {
+      console.warn('chinese narration URL cleanup failed:', err && err.message ? err.message : err);
+    }
+  }
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+}
+
 /**
- * Narrates Chinese copy (definition readouts, word-sprint Chinese prompts)
- * with the site-configured 中文播音音色, falling back to any installed
- * Chinese voice. Exposed on `window` so sibling client modules can call it
- * through the same delegated-action scope.
+ * Narrates Chinese copy (definition readouts, word-sprint Chinese prompts).
+ * Signed-in users hear the exact configured neural voice (e.g. Xiaoxiao)
+ * through the server Edge-TTS proxy - browsers without that speaker (Chrome
+ * ships no Xiaoxiao) would otherwise silently fall back to a different
+ * Chinese voice. The proxy's disk cache means repeated prompts never
+ * re-contact Microsoft. Signed-out users play through local speechSynthesis.
+ * Exposed on `window` so sibling client modules can call it through the same
+ * delegated-action scope.
  */
 function speakChineseText(text) {
   const content = String(text || '').trim();
-  if (!content || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  if (!content || typeof window === 'undefined') return;
+  stopChineseNarration();
+  const voiceId = configuredChineseVoiceId();
+  if (state.token && voiceId && /^[A-Za-z0-9-]{1,64}$/.test(voiceId)) {
+    speakChineseViaCloud(content, voiceId, chineseNarrationSeq);
+    return;
+  }
+  speakChineseLocally(content);
+}
+
+/**
+ * Cloud path: fetch neural audio for the configured voice and play it.
+ * `preview: true` marks the request as caller-resolved so the proxy never
+ * stomps the requested voice with a personal default; playback races are
+ * arbitrated by the narration sequence number.
+ */
+async function speakChineseViaCloud(content, voiceId, seq) {
   try {
-    window.speechSynthesis.cancel();
+    const res = await fetch('/v1/audio/speech', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.token },
+      body: JSON.stringify({
+        model: 'tts-1',
+        input: content,
+        voice: voiceId,
+        response_format: 'mp3',
+        preview: true,
+      }),
+    });
+    if (seq !== chineseNarrationSeq) return; // superseded by a newer narration
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const blob = await res.blob();
+    const type = String(res.headers.get('content-type') || '');
+    if (!/^audio\//i.test(type)) throw new Error('non-audio payload: ' + type);
+    const audio = new Audio(URL.createObjectURL(blob));
+    chineseNarrationAudio = audio;
+    await audio.play();
+  } catch (err) {
+    if (err && err.name === 'AbortError') return; // a newer narration owns playback
+    console.warn('chinese cloud narration failed, using browser speech:',
+      err && err.message ? err.message : err);
+    if (seq === chineseNarrationSeq) speakChineseLocally(content);
+  }
+}
+
+/** Local fallback: browser speechSynthesis with the best matching zh voice. */
+function speakChineseLocally(content) {
+  if (!('speechSynthesis' in window)) return;
+  try {
     const utter = new SpeechSynthesisUtterance(content);
     utter.lang = 'zh-CN';
     utter.rate = 1.05;
