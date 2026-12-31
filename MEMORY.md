@@ -1596,3 +1596,26 @@ E2E 验证（桩语音列表）：个人 zh 朗读音色+已安装 → 故事=�
 说话人但未安装 → 回退 Aria ✓；个人留空 → 站点链 Ava→Aria ✓；studio
 resolveEnglishVoice 同行为 ✓。node --check 全绿。门禁第 9 轮，rar sha256
 `81f60601…`。
+
+## 6.58 中文播报云端优先——配置音色真正生效（2026-12-31）
+
+用户实测 wordsprint 中文播报「明显不是晓晓」。根因：本地 speechSynthesis 语音
+匹配依赖浏览器已装语音——Chrome 根本没有晓晓，resolveChineseBrowserVoice
+静默回退到任意本地中文语音（如慧慧），名字匹配无法修「浏览器压根没有的语音」。
+
+**修复：speakChineseText 云端优先**。登录用户经服务器 Edge-TTS 代理播放精确
+配置的神经音色（任意浏览器都一致）；configuredChineseVoiceId() 客户端解析
+（个人中文 > 个人默认zh > 站点中文 > 站点默认zh），preview:true 标记
+caller-resolved 防代理用个人默认压掉请求；代理磁盘缓存（X-Edge-Tts-Cache，
+sha256 键含 voice+text）使重复播报——冲刺提示是固定字符串——永不重连微软，
+缓存全站跨用户共享。播放竞态用 chineseNarrationSeq 序号仲裁，
+stopChineseNarration 暂停/回收音频并 cancel 本地合成。游客（代理要求鉴权）
+与云端失败回退本地 speechSynthesis。
+
+E2E 验证：登录播报 POST /v1/audio/speech voice=zh-CN-XiaoxiaoNeural 且零
+speechSynthesis.speak ✓；重复播报 X-Edge-Tts-Cache: hit ✓；个人
+preferredChineseVoice 覆盖 → 请求带 Yunxi ✓；游客本地播报零云请求 ✓。
+（首轮测试「失败」是种子用户残留个人云希覆盖——恰证明个人>站点优先级正确。）
+
+线上 site.chineseVoice=zh-CN-XiaoxiaoNeural 已配置，本改动部署后登录用户
+即刻听到真晓晓。门禁第 10 轮全绿，rar sha256 `3bffa846…`。
