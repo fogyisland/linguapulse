@@ -1432,3 +1432,26 @@ Up/lingua_pulse-windows-x64.zip 用 python zipfile 重建（22 文件 20.6 MB，
 Up/server 未动（本会话 server 零改动）。split-per-abi 三 ABI 包仍在
 build/releases/{android_mobile,android_tablet}/。
 
+
+
+## 6.51 云端声音"完全无声"排查与修复（2026-12-31）
+
+**现象**：网页门户 + 管理后台音色试听完全无声、无任何提示。
+
+**根因链**：门户唯一的云端 TTS 调用点是 speakVoiceSample（试听），降级链
+（代理失败→浏览器 speechSynthesis）全程只写 console.warn，UI 零反馈——
+guest 试听 /v1/audio/speech 一律 401（preview=true 只跳过"个人音色覆盖"
+不跳过鉴权，属于设计内：guest 走浏览器本地语音），但降级无提示=完全无声。
+`audio.play()` 被拒/本地语音出错同样静默。
+
+**修复**（client_core.js，commit 4957237）：每步降级均 toast——代理非 OK
+（带 HTTP 状态码）、200 但 content-type 非 audio/*、play() 被拒、fetch 异常、
+speechSynthesis onerror 全部可见提示。
+
+**排查工具结论**（复用价值）：本地 E2E 实测登录态 TTS 对 en/zh 音色均返回
+有效 MP3（15KB）；edge_tts.js 自带重试（MAX_RETRIES=2×1s），上游瞬时 TLS
+故障（bad record mac）由 Socket error guard 兜日志后重试成功——日志出现该
+行属正常。若生产环境持续无声，优先排查：部署新鲜度（Up/server 与 server/
+SHA-256 全量比对脚本 D:\Temp\opencode\audit_up_server.py）、生产机到
+Edge-TTS 上游的出网连通性、浏览器 console 的 CSP/网络报错。
+
