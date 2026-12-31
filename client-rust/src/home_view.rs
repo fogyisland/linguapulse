@@ -161,6 +161,18 @@ impl PulseApp {
                     self.spawn_stories();
                 }
             }
+            if ui.button("设置").clicked() {
+                self.view = View::Settings;
+                if !self.voice_loaded && self.settings_status.is_empty() {
+                    self.spawn_voice_settings();
+                }
+            }
+            if ui.button("关于").clicked() {
+                self.view = View::About;
+                if self.about_data.is_none() && self.about_status.is_empty() {
+                    self.spawn_about();
+                }
+            }
         });
 
         self.draw_home_cards(ui);

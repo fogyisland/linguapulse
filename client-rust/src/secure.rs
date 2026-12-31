@@ -55,6 +55,51 @@ pub fn clear_session() {
     }
 }
 
+/// Saved client preferences: TTS voice override and playback speed. Kept in
+/// the same OS vault as the session (no plaintext files, survives restarts).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct StoredPrefs {
+    #[serde(default)]
+    pub tts_voice: String,
+    #[serde(default = "default_speed")]
+    pub tts_speed: f64,
+}
+
+fn default_speed() -> f64 {
+    1.0
+}
+
+const PREFS_ACCOUNT: &str = "desktop-prefs";
+
+pub fn save_prefs(prefs: &StoredPrefs) -> Result<(), String> {
+    let entry = keyring::Entry::new(SERVICE, PREFS_ACCOUNT)
+        .map_err(|error| format!("凭据库不可用：{error}"))?;
+    let json = serde_json::to_string(prefs).map_err(|error| format!("偏好序列化失败：{error}"))?;
+    entry
+        .set_password(&json)
+        .map_err(|error| format!("偏好保存失败：{error}"))
+}
+
+/// Returns the stored preferences, or None when absent/unreadable.
+pub fn load_prefs() -> Option<StoredPrefs> {
+    let entry = keyring::Entry::new(SERVICE, PREFS_ACCOUNT).ok()?;
+    let json = match entry.get_password() {
+        Ok(value) => value,
+        Err(keyring::Error::NoEntry) => return None,
+        Err(error) => {
+            eprintln!("偏好读取失败：{error}");
+            return None;
+        }
+    };
+    match serde_json::from_str(&json) {
+        Ok(prefs) => Some(prefs),
+        Err(error) => {
+            eprintln!("偏好内容无效：{error}");
+            None
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

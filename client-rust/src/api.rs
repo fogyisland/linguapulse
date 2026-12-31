@@ -821,6 +821,139 @@ struct StoryDetailResponse {
     story: StoryDetail,
 }
 
+// ==================== Phase 3: settings & about ====================
+
+/// One Edge-TTS voice in the server catalogue (daily audit product).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceInfo {
+    pub short_name: String,
+    #[serde(default)]
+    pub locale: String,
+    #[serde(default)]
+    pub display_name: Option<String>,
+    #[serde(default)]
+    pub gender: Option<String>,
+}
+
+/// Grouped voice catalogue (GET /api/voice-catalog). The server returns null
+/// before the first audit, so the client keeps a bundled fallback list.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceCatalog {
+    #[serde(default)]
+    pub voices: Vec<VoiceInfo>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceCatalogResponse {
+    #[serde(default)]
+    pub catalog: Option<VoiceCatalog>,
+}
+
+/// Payload of PUT /api/users/me/profile.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileUpdateResponse {
+    #[serde(default)]
+    pub user: Option<PublicUser>,
+}
+
+/// Payload of GET /api/users/me/settings (device settings doc + the cheap
+/// personal-voice add-on the portal uses right after boot).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UserSettingsResponse {
+    #[serde(default)]
+    pub preferred_voice: String,
+}
+
+/// Payload of POST /api/users/me/password — the session token rotates.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PasswordChangeResponse {
+    #[serde(default)]
+    pub ok: bool,
+    #[serde(default)]
+    pub token: Option<String>,
+    #[serde(default)]
+    pub message: String,
+}
+
+/// Cloud about-page payload (GET /api/about; public).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AboutProject {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub tagline: String,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub version: String,
+    #[serde(default)]
+    pub repository: String,
+    #[serde(default)]
+    pub site_url: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AboutAuthor {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub display_name: Option<String>,
+    #[serde(default)]
+    pub organization: String,
+    #[serde(default)]
+    pub email: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AboutDonation {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub note: String,
+    #[serde(default)]
+    pub wechat_id: String,
+    #[serde(default)]
+    pub qr_url: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AboutResponse {
+    #[serde(default)]
+    pub project: Option<AboutProject>,
+    #[serde(default)]
+    pub author: Option<AboutAuthor>,
+    #[serde(default)]
+    pub donation: Option<AboutDonation>,
+}
+
+/// Donation goal progress (GET /api/donations/summary; public).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DonationSummary {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default)]
+    pub goal_cents: i64,
+    #[serde(default)]
+    pub goal_note: String,
+    #[serde(default)]
+    pub raised_cents: i64,
+    #[serde(default)]
+    pub supporters: u32,
+    #[serde(default)]
+    pub donation: Option<AboutDonation>,
+}
+
 /// Generic server error body: { "error": "..." }.
 #[derive(Debug, Deserialize)]
 struct ErrorResponse {
@@ -1138,6 +1271,95 @@ impl ApiClient {
         let response = self.authed_get(&format!("/api/resources/stories/{clean}"), OPERATION)?;
         let wrapper: StoryDetailResponse = Self::parse(response, OPERATION)?;
         Ok(wrapper.story)
+    }
+
+    // ==================== Phase 3: settings & about ====================
+
+    /// Registers a new cloud account (POST /api/auth/register; public). The
+    /// server answers with the same envelope as login, so the caller can
+    /// sign in immediately with the returned token.
+    pub fn register(
+        &self,
+        username: &str,
+        password: &str,
+        display_name: &str,
+    ) -> Result<LoginResponse, ApiError> {
+        const OPERATION: &str = "注册账号";
+        let mut payload = serde_json::json!({
+            "username": username.trim(),
+            "password": password,
+        });
+        let clean_name = display_name.trim();
+        if !clean_name.is_empty() {
+            payload["displayName"] = serde_json::Value::String(clean_name.to_owned());
+        }
+        let response = self
+            .agent
+            .post(&self.url("/api/auth/register"))
+            .set("Content-Type", "application/json")
+            .send_json(&payload)
+            .map_err(|error| Self::describe(OPERATION, error))?;
+        Self::parse(response, OPERATION)
+    }
+
+    /// Grouped Edge-TTS voice catalogue (GET /api/voice-catalog; any signed-in
+    /// user). `catalog` is null before the first daily audit.
+    pub fn voice_catalog(&self) -> Result<VoiceCatalogResponse, ApiError> {
+        let response = self.authed_get("/api/voice-catalog", "获取音色目录")?;
+        Self::parse(response, "获取音色目录")
+    }
+
+    /// Saves the personal TTS voice (PUT /api/users/me/profile). Empty clears
+    /// the override so the site default chain applies again.
+    pub fn update_preferred_voice(&self, voice: &str) -> Result<ProfileUpdateResponse, ApiError> {
+        const OPERATION: &str = "保存朗读音色";
+        let payload = serde_json::json!({ "preferredVoice": voice.trim() });
+        let response = self.authed_send("PUT", "/api/users/me/profile", &payload, OPERATION)?;
+        Self::parse(response, OPERATION)
+    }
+
+    /// Loads the cloud-synced device settings doc (GET /api/users/me/settings).
+    pub fn user_settings(&self) -> Result<UserSettingsResponse, ApiError> {
+        let response = self.authed_get("/api/users/me/settings", "获取云端设置")?;
+        Self::parse(response, "获取云端设置")
+    }
+
+    /// Rotates the account password (POST /api/users/me/password). The server
+    /// returns a fresh token that must replace the stored session token.
+    pub fn change_password(
+        &self,
+        current_password: &str,
+        new_password: &str,
+    ) -> Result<PasswordChangeResponse, ApiError> {
+        const OPERATION: &str = "修改密码";
+        let payload = serde_json::json!({
+            "currentPassword": current_password,
+            "newPassword": new_password,
+        });
+        let response = self.authed_send("POST", "/api/users/me/password", &payload, OPERATION)?;
+        Self::parse(response, OPERATION)
+    }
+
+    /// Cloud about-page content (GET /api/about; public).
+    pub fn about(&self) -> Result<AboutResponse, ApiError> {
+        const OPERATION: &str = "获取项目信息";
+        let response = self
+            .agent
+            .get(&self.url("/api/about"))
+            .call()
+            .map_err(|error| Self::describe(OPERATION, error))?;
+        Self::parse(response, OPERATION)
+    }
+
+    /// Donation goal progress (GET /api/donations/summary; public).
+    pub fn donation_summary(&self) -> Result<DonationSummary, ApiError> {
+        const OPERATION: &str = "获取捐赠状态";
+        let response = self
+            .agent
+            .get(&self.url("/api/donations/summary"))
+            .call()
+            .map_err(|error| Self::describe(OPERATION, error))?;
+        Self::parse(response, OPERATION)
     }
 
     /// Synthesizes speech through the server Edge-TTS proxy. MP3 is the only

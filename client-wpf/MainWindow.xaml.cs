@@ -23,8 +23,7 @@ public partial class MainWindow : Window
 
     private readonly ApiClient apiClient = new();
     private readonly TokenStore tokenStore = new();
-    private readonly MediaPlayer mediaPlayer = new();
-    private readonly Dictionary<string, string> audioCache = [];
+    private readonly MediaPlayer mediaPlayer = new();    private readonly Dictionary<string, string> audioCache = [];
 
     // Lesson library + dictation studio state (shared with the studio part).
     private List<Lesson> allLessons = [];
@@ -43,6 +42,7 @@ public partial class MainWindow : Window
         mediaPlayer.MediaEnded += OnMediaEnded;
         recordTimer.Tick += OnRecordTimerTick;
         Loaded += OnWindowLoaded;
+        LoadTtsPrefs();
     }
 
     private async void OnWindowLoaded(object sender, RoutedEventArgs e)
@@ -312,6 +312,7 @@ public partial class MainWindow : Window
         ResetSceneState();
         ResetPronounceState();
         ResetStoryState();
+        ResetSettingsState();
         LessonsList.ItemsSource = null;
         DailyPracticeList.ItemsSource = null;
         WordbookList.ItemsSource = null;
@@ -342,18 +343,20 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Synthesizes (or reuses a cached) MP3 file for arbitrary text — shared
-    /// by the dictation studio and the word sprint pronunciation button.
+    /// by the dictation studio, the word sprint pronunciation button and the
+    /// settings voice preview. Honors the personal voice/speed from settings.
     /// </summary>
     private async Task<string> GetAudioForTextAsync(string text, string cacheId)
     {
         string safeId = SanitizeCacheId(cacheId);
-        string cacheKey = safeId + "|" + DictationVoice;
+        string safeVoice = SanitizeCacheId(ttsVoice);
+        string cacheKey = safeId + "|" + safeVoice + "|" + ttsSpeed.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
         if (audioCache.TryGetValue(cacheKey, out string? cachedPath) && File.Exists(cachedPath))
         {
             return cachedPath;
         }
-        byte[] audio = await apiClient.SynthesizeSpeechAsync(text, DictationVoice).ConfigureAwait(true);
-        string tempPath = Path.Combine(Path.GetTempPath(), $"lingua_pulse_{safeId}_{DictationVoice}.mp3");
+        byte[] audio = await apiClient.SynthesizeSpeechAsync(text, ttsVoice, speed: ttsSpeed).ConfigureAwait(true);
+        string tempPath = Path.Combine(Path.GetTempPath(), $"lingua_pulse_{safeId}_{safeVoice}.mp3");
         File.WriteAllBytes(tempPath, audio);
         audioCache[cacheKey] = tempPath;
         return tempPath;

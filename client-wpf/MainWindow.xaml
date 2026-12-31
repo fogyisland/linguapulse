@@ -51,7 +51,7 @@
 
             <TextBlock Grid.Row="0" Text="登录 LinguaPulse" FontSize="24" FontWeight="Bold" />
             <TextBlock Grid.Row="1"
-                       Text="WPF 桌面客户端 v0.6.0 · Phase 2d 绘本阅读器"
+                       Text="WPF 桌面客户端 v0.7.0 · Phase 3 设置与关于"
                        Margin="0,6,0,24"
                        Foreground="{StaticResource MutedBrush}" />
 
@@ -156,6 +156,8 @@
                             Foreground="#111827" Click="OnOpenPronounceClick" />
                     <Button Content="绘本" Margin="10,0,0,0" Padding="14,7" Background="#E5E7EB"
                             Foreground="#111827" Click="OnOpenStoriesClick" />
+                    <Button Content="设置" Margin="10,0,0,0" Padding="14,7" Background="#E5E7EB"
+                            Foreground="#111827" Click="OnOpenSettingsClick" />
                 </WrapPanel>
 
                 <!-- Phase 2b learning cards: progress / quests / heatmap / timeline -->
@@ -951,6 +953,189 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- ==================== Phase 3: Settings ==================== -->
+        <ScrollViewer x:Name="SettingsPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <Grid Margin="28,24,28,24">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                    <TextBlock DockPanel.Dock="Left" Text="设置" FontSize="22" FontWeight="Bold" />
+                    <Button DockPanel.Dock="Right" Content="返回主页" HorizontalAlignment="Right"
+                            Padding="14,6" Click="OnSettingsBackClick" />
+                </DockPanel>
+
+                <!-- Account: password change -->
+                <Border Grid.Row="1" Background="#FFFFFF" BorderBrush="#E5E7EB" BorderThickness="1"
+                        CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="云账号" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="当前密码" VerticalAlignment="Center" Width="72"
+                                       Foreground="{StaticResource MutedBrush}" />
+                            <PasswordBox x:Name="SettingsCurrentPasswordBox" Width="220" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="新密码" VerticalAlignment="Center" Width="72"
+                                       Foreground="{StaticResource MutedBrush}" />
+                            <PasswordBox x:Name="SettingsNewPasswordBox" Width="220" />
+                            <TextBlock Text="至少 8 位" VerticalAlignment="Center" Margin="10,0,0,0"
+                                       FontSize="12" Foreground="{StaticResource MutedBrush}" />
+                        </StackPanel>
+                        <Button x:Name="SettingsChangePwButton" Content="修改密码" Padding="14,6"
+                                HorizontalAlignment="Left" Click="OnChangePasswordClick" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Registration (auto-login) -->
+                <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#E5E7EB" BorderThickness="1"
+                        CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="注册新账号" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="用户名" VerticalAlignment="Center" Width="72"
+                                       Foreground="{StaticResource MutedBrush}" />
+                            <TextBox x:Name="RegUsernameBox" Width="220" />
+                            <TextBlock Text="昵称" VerticalAlignment="Center" Margin="18,0,0,0" Width="44"
+                                       Foreground="{StaticResource MutedBrush}" />
+                            <TextBox x:Name="RegDisplayNameBox" Width="160" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="密码" VerticalAlignment="Center" Width="72"
+                                       Foreground="{StaticResource MutedBrush}" />
+                            <PasswordBox x:Name="RegPasswordBox" Width="220" />
+                            <TextBlock Text="确认" VerticalAlignment="Center" Margin="18,0,0,0" Width="44"
+                                       Foreground="{StaticResource MutedBrush}" />
+                            <PasswordBox x:Name="RegPassword2Box" Width="160" />
+                        </StackPanel>
+                        <Button x:Name="RegButton" Content="注册并登录" Padding="14,6"
+                                HorizontalAlignment="Left" Click="OnRegisterClick" />
+                        <TextBlock x:Name="RegStatusText" Margin="0,8,0,0" TextWrapping="Wrap"
+                                   Foreground="{StaticResource MutedBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Personal Edge-TTS voice -->
+                <Border Grid.Row="3" Background="#FFFFFF" BorderBrush="#E5E7EB" BorderThickness="1"
+                        CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="朗读设置（Edge-TTS）" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="音色" VerticalAlignment="Center" Width="72"
+                                       Foreground="{StaticResource MutedBrush}" />
+                            <ComboBox x:Name="SettingsVoiceBox" Width="260" MinHeight="30"
+                                      SelectionChanged="OnVoiceComboChanged" />
+                            <TextBox x:Name="SettingsVoiceCustomBox" Width="180" Margin="12,0,0,0"
+                                     ToolTip="留空用上方选择；自定义音色仅限字母、数字与连字符"
+                                     TextChanged="OnVoiceCustomChanged" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="语速" VerticalAlignment="Center" Width="72"
+                                       Foreground="{StaticResource MutedBrush}" />
+                            <Slider x:Name="SettingsSpeedSlider" Width="220" Minimum="0.5" Maximum="1.5"
+                                    Value="1.0" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                    IsMoveToPointEnabled="True" VerticalAlignment="Center"
+                                    ValueChanged="OnSpeedSliderChanged" />
+                            <TextBlock x:Name="SettingsSpeedLabel" Text="1.00×" Margin="10,0,0,0"
+                                       VerticalAlignment="Center" FontWeight="SemiBold" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="SettingsSaveVoiceButton" Content="保存到云端" Padding="14,6"
+                                    Click="OnSaveVoiceClick" />
+                            <Button x:Name="SettingsPreviewButton" Content="🔊 试听" Padding="14,6"
+                                    Margin="10,0,0,0" Background="#E5E7EB" Foreground="#111827"
+                                    Click="OnPreviewVoiceClick" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Server-side speech capability read-out -->
+                <Border Grid.Row="4" Background="#FFFFFF" BorderBrush="#E5E7EB" BorderThickness="1"
+                        CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,6">
+                            <TextBlock DockPanel.Dock="Left" Text="语音能力（服务端）" FontSize="15"
+                                       FontWeight="SemiBold" />
+                            <Button DockPanel.Dock="Right" Content="刷新" Padding="10,4"
+                                    HorizontalAlignment="Right" Click="OnRefreshCapsClick" />
+                        </DockPanel>
+                        <TextBlock x:Name="SettingsCapsText" TextWrapping="Wrap"
+                                   Foreground="{StaticResource MutedBrush}"
+                                   Text="尚未加载——点「刷新」获取评测能力档位。" />
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Grid.Row="5">
+                    <TextBlock x:Name="SettingsStatusText" TextWrapping="Wrap" Text=""
+                               Foreground="{StaticResource MutedBrush}" />
+                    <Button Content="关于项目 / 支持作者" Margin="0,10,0,0" Padding="14,6"
+                            HorizontalAlignment="Left" Background="#E5E7EB" Foreground="#111827"
+                            Click="OnOpenAboutClick" />
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- ==================== Phase 3: About / donation ==================== -->
+        <ScrollViewer x:Name="AboutPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <Grid Margin="28,24,28,24">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                    <TextBlock DockPanel.Dock="Left" Text="关于项目" FontSize="22" FontWeight="Bold" />
+                    <Button DockPanel.Dock="Right" Content="返回设置" HorizontalAlignment="Right"
+                            Padding="14,6" Click="OnAboutBackClick" />
+                </DockPanel>
+
+                <StackPanel Grid.Row="1" Margin="0,0,0,12">
+                    <TextBlock x:Name="AboutTitleText" Text="LinguaPulse · 流利英语"
+                               FontSize="20" FontWeight="Bold" Foreground="#1D1D1F" />
+                    <TextBlock x:Name="AboutTaglineText" Margin="0,4,0,0" TextWrapping="Wrap"
+                               Foreground="{StaticResource MutedBrush}" />
+                    <TextBlock x:Name="AboutSummaryText" Margin="0,8,0,0" TextWrapping="Wrap"
+                               Foreground="#1D1D1F" />
+                    <TextBlock x:Name="AboutFactsText" Margin="0,8,0,0" TextWrapping="Wrap"
+                               FontSize="12.5" Foreground="{StaticResource MutedBrush}" />
+                </StackPanel>
+
+                <Border Grid.Row="2" Background="#F5F5F7" BorderBrush="#E5E7EB" BorderThickness="1"
+                        CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="作者" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <TextBlock x:Name="AboutAuthorText" TextWrapping="Wrap" Foreground="#1D1D1F" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="3" Background="#F5F5F7" BorderBrush="#E5E7EB" BorderThickness="1"
+                        CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="支持项目" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <TextBlock x:Name="AboutDonationText" TextWrapping="Wrap" Foreground="#1D1D1F" />
+                        <TextBlock x:Name="AboutGoalText" Margin="0,8,0,0" TextWrapping="Wrap"
+                                   FontWeight="SemiBold" Foreground="#0071E3" Visibility="Collapsed" />
+                        <TextBlock x:Name="AboutGoalNoteText" Margin="0,4,0,0" TextWrapping="Wrap"
+                                   FontSize="12.5" Foreground="{StaticResource MutedBrush}"
+                                   Visibility="Collapsed" />
+                    </StackPanel>
+                </Border>
+
+                <TextBlock x:Name="AboutStatusText" Grid.Row="4" TextWrapping="Wrap"
+                           Foreground="{StaticResource MutedBrush}" />
             </Grid>
         </ScrollViewer>
     </Grid>

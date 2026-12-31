@@ -166,8 +166,15 @@ POST /api/assess/speech      （发音评估）
 
 ### Phase 3 — 完整对齐
 
-- [ ] settings 全量（ASR/TTS 模型管理、云账号、Edge TTS 配置）
-- [ ] about / 捐赠 / 每日任务 / 成就
+- [x] settings 全量（桌面合理子集，v0.7.0）：云账号注册（POST /api/auth/register，
+      成功即自动登录）+ 修改密码（POST /api/users/me/password，令牌轮换即存）；
+      Edge TTS 音色/语速（GET /api/voice-catalog 登录后 + PUT /api/users/me/profile
+      preferredVoice 云端同步 + 本地持久化；语速 0.5–1.5× 走 /v1/audio/speech speed）；
+      语音能力卡（/api/speech/capabilities）等价呈现服务端 ASR/TTS 档位——
+      ASR 本地模型下载为 Flutter 专属，桌面端不做
+- [x] about / 捐赠（GET /api/about + /api/donations/summary 公开端点，离线降级
+      本地文案；每日任务/成就已在 Phase 2b home hub 覆盖）：双端 About 视图
+      （项目/作者/支持项目/目标进度）
 - [ ] 打包：WPF→Inno Setup .exe（发布白名单已收）；Rust→单 exe zip（同白名单）
 
 ## 构建命令（速查）

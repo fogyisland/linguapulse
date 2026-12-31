@@ -18,11 +18,13 @@ use std::sync::mpsc::{self, Receiver, Sender};
 
 use eframe::egui;
 use lingua_pulse::api::{
-    ApiClient, AttemptRecord, DailyPracticeItem, DailyPracticeResponse, HistoryResponse, Lesson,
-    LevelAssessment, LevelResponse, LoginResponse, SceneChoice, SceneDetail, SceneProgressEntry,
-    SceneSummary, ScenesResponse, SpeechAssessRequest, SpeechAssessResponse, SpeechAssessment,
-    SpeechCapabilities, StoriesResponse, StoryDetail, StoryListItem, SyncUploadResponse,
-    WordContextResponse, WordSprintEntry, WordSprintPage, WordbookEntry,
+    ApiClient, AboutResponse, AttemptRecord, DailyPracticeItem, DailyPracticeResponse,
+    DonationSummary, HistoryResponse, Lesson, LevelAssessment, LevelResponse, LoginResponse,
+    PasswordChangeResponse, ProfileUpdateResponse, SceneChoice, SceneDetail,
+    SceneProgressEntry, SceneSummary, ScenesResponse, SpeechAssessRequest, SpeechAssessResponse,
+    SpeechAssessment, SpeechCapabilities, StoriesResponse, StoryDetail, StoryListItem,
+    SyncUploadResponse, UserSettingsResponse, VoiceCatalogResponse, WordContextResponse,
+    WordSprintEntry, WordSprintPage, WordbookEntry,
 };
 use lingua_pulse::audio::AudioEngine;
 use lingua_pulse::diff::{DictationCheckResult, DiffWordStatus, DictationWordDiff};
@@ -30,12 +32,14 @@ use lingua_pulse::secure::{self, StoredSession};
 
 use crate::recorder::SpeechRecorder;
 
+mod about_view;
 mod home_view;
 mod library_view;
 mod login_view;
 mod pronounce_view;
 mod recorder;
 mod scenes_view;
+mod settings_view;
 mod sprint_view;
 mod stories_view;
 mod studio_view;
@@ -43,8 +47,17 @@ mod wordbook_view;
 
 /// Edge voice used for dictation playback (matches the Flutter/WPF clients).
 const DICTATION_VOICE: &str = "en-US-AriaNeural";
-/// Playback speed factor (1.0 = normal).
-const PLAYBACK_SPEED: f64 = 1.0;
+/// Bundled curated voices used when the server catalogue is not ready yet
+/// (mirrors the portal's grouped fallback).
+const FALLBACK_VOICES: &[&str] = &[
+    "en-US-AriaNeural",
+    "en-US-GuyNeural",
+    "en-GB-SoniaNeural",
+    "en-GB-RyanNeural",
+    "en-AU-NatashaNeural",
+    "en-AU-WilliamNeural",
+];
+
 /// Word-sprint page size (Flutter word_sprint_view parity).
 const SPRINT_PAGE_SIZE: usize = 40;
 /// Hard ceiling of the cloud mistake wordbook (server WORDBOOK_MAX).
@@ -62,6 +75,8 @@ pub enum View {
     ScenePlayer,
     Pronounce,
     Stories,
+    Settings,
+    About,
 }
 
 /// Which view a wordbook push should report its status to.
@@ -86,6 +101,7 @@ pub enum BackgroundEvent {
     /// TTS synthesis for one cache id (lesson or word) finished.
     AudioFetched {
         cache_id: String,
+        voice: String,
         result: Result<PathBuf, String>,
     },
     /// Home hub payload (level + daily pack + history cards) finished loading.
@@ -127,6 +143,16 @@ pub enum BackgroundEvent {
     StoriesLoaded(Result<StoriesResponse, String>),
     /// One full picture book finished loading (reader page).
     StoryOpened(Result<StoryDetail, String>),
+    /// Registration finished — the envelope doubles as auto-login.
+    Registered(Result<LoginResponse, String>),
+    /// Voice catalogue + cloud preferred voice finished loading.
+    VoiceSettingsLoaded(Result<(VoiceCatalogResponse, UserSettingsResponse), String>),
+    /// Personal voice saved to the cloud profile.
+    VoiceSaved(Result<ProfileUpdateResponse, String>),
+    /// Password change finished (token rotates on success).
+    PasswordChanged(Result<PasswordChangeResponse, String>),
+    /// About page + donation summary finished loading.
+    AboutLoaded(Result<(AboutResponse, Option<DonationSummary>), String>),
 }
 
 /// One persisted local review schedule entry (FSRS-lite).
@@ -229,6 +255,24 @@ pub struct PulseApp {
     pub active_story: Option<StoryDetail>,
     pub story_show_translation: bool,
 
+    // Settings & about state (Phase 3).
+    pub tts_voice: String,
+    pub tts_speed: f64,
+    pub voice_options: Vec<String>,
+    pub voice_selected: String,
+    pub voice_custom: String,
+    pub voice_loaded: bool,
+    pub settings_status: String,
+    pub reg_username: String,
+    pub reg_display: String,
+    pub reg_password: String,
+    pub reg_password2: String,
+    pub pw_current: String,
+    pub pw_new: String,
+    pub about_data: Option<AboutResponse>,
+    pub donation: Option<DonationSummary>,
+    pub about_status: String,
+
     // Word sprint state.
     pub sprint_entries: Vec<WordSprintEntry>,
     pub sprint_index: usize,
@@ -323,6 +367,22 @@ impl PulseApp {
             stories_loading: false,
             active_story: None,
             story_show_translation: true,
+            tts_voice: String::from(DICTATION_VOICE),
+            tts_speed: 1.0,
+            voice_options: Vec::new(),
+            voice_selected: String::new(),
+            voice_custom: String::new(),
+            voice_loaded: false,
+            settings_status: String::new(),
+            reg_username: String::new(),
+            reg_display: String::new(),
+            reg_password: String::new(),
+            reg_password2: String::new(),
+            pw_current: String::new(),
+            pw_new: String::new(),
+            about_data: None,
+            donation: None,
+            about_status: String::new(),
             sprint_entries: Vec::new(),
             sprint_index: 0,
             sprint_page: 1,
@@ -338,6 +398,15 @@ impl PulseApp {
             wordbook_status: String::new(),
             vocab_reviews: load_vocab_reviews(),
         };
+        // Restore saved TTS preferences (device-level, survives accounts).
+        if let Some(prefs) = secure::load_prefs() {
+            if !prefs.tts_voice.is_empty() {
+                app.tts_voice = prefs.tts_voice;
+            }
+            if prefs.tts_speed > 0.0 {
+                app.tts_speed = prefs.tts_speed;
+            }
+        }
         // Restore the previous session and silently load the home hub.
         if let Some(session) = secure::load_session()
             && let Some(server) = ApiClient::normalize_server_url(&session.server_url)
@@ -397,20 +466,22 @@ impl PulseApp {
         let server = self.api_server.clone();
         let token = self.api_token.clone();
         let tx = self.events_tx.clone();
+        let voice = self.tts_voice.clone();
+        let speed = self.tts_speed;
         self.is_synthesizing = Some(cache_id.clone());
         self.play_status = String::from("正在合成语音…");
         std::thread::spawn(move || {
             let client = build_client(&server, token.as_deref());
             let result = client
-                .synthesize_speech(&text, DICTATION_VOICE, PLAYBACK_SPEED)
+                .synthesize_speech(&text, &voice, speed)
                 .map_err(|error| error.message)
                 .and_then(|bytes| {
-                    let path = audio_cache_path(&cache_id);
+                    let path = audio_cache_path(&cache_id, &voice);
                     std::fs::write(&path, &bytes)
                         .map_err(|error| format!("音频文件写入失败：{error}"))?;
                     Ok(path)
                 });
-            let _ = tx.send(BackgroundEvent::AudioFetched { cache_id, result });
+            let _ = tx.send(BackgroundEvent::AudioFetched { cache_id, voice, result });
         });
     }
 
@@ -557,6 +628,117 @@ impl PulseApp {
             let client = build_client(&server, token.as_deref());
             let result = client.story_detail(&story_id).map_err(|error| error.message);
             let _ = tx.send(BackgroundEvent::StoryOpened(result));
+        });
+    }
+
+    /// Registers a new cloud account; success signs the user in immediately.
+    fn spawn_register(&mut self) {
+        let server = self.api_server.clone();
+        let tx = self.events_tx.clone();
+        let username = self.reg_username.trim().to_owned();
+        let password = self.reg_password.clone();
+        let display = self.reg_display.trim().to_owned();
+        if username.is_empty() || password.is_empty() {
+            self.settings_status = String::from("❌ 用户名与密码不能为空");
+            return;
+        }
+        if password.len() < 8 {
+            self.settings_status = String::from("❌ 密码至少 8 位");
+            return;
+        }
+        if self.reg_password2 != password {
+            self.settings_status = String::from("❌ 两次输入的密码不一致");
+            return;
+        }
+        self.settings_status = String::from("正在注册…");
+        std::thread::spawn(move || {
+            let client = build_client(&server, None);
+            let result = client
+                .register(&username, &password, &display)
+                .map_err(|error| error.message);
+            let _ = tx.send(BackgroundEvent::Registered(result));
+        });
+    }
+
+    /// Loads the voice catalogue plus the cloud preferred voice in one go.
+    fn spawn_voice_settings(&mut self) {
+        let server = self.api_server.clone();
+        let token = self.api_token.clone();
+        let tx = self.events_tx.clone();
+        self.settings_status = String::from("正在加载朗读设置…");
+        std::thread::spawn(move || {
+            let client = build_client(&server, token.as_deref());
+            let result = (|| {
+                let catalog = client.voice_catalog().map_err(|error| error.message)?;
+                let settings = client.user_settings().map_err(|error| error.message)?;
+                Ok((catalog, settings))
+            })();
+            let _ = tx.send(BackgroundEvent::VoiceSettingsLoaded(result));
+        });
+    }
+
+    /// Saves the chosen voice to the cloud profile and the local vault.
+    fn spawn_save_voice(&mut self) {
+        let server = self.api_server.clone();
+        let token = self.api_token.clone();
+        let tx = self.events_tx.clone();
+        let custom = self.voice_custom.trim().to_owned();
+        let voice = if custom.is_empty() {
+            self.voice_selected.clone()
+        } else {
+            custom
+        };
+        // Charset guard mirrors the server: ^[A-Za-z0-9-]{1,64}$.
+        if !voice.is_empty()
+            && (voice.len() > 64 || !voice.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+        {
+            self.settings_status = String::from("❌ 音色名称仅限字母、数字与连字符");
+            return;
+        }
+        self.settings_status = String::from("正在保存朗读音色…");
+        std::thread::spawn(move || {
+            let client = build_client(&server, token.as_deref());
+            let result = client
+                .update_preferred_voice(&voice)
+                .map_err(|error| error.message);
+            let _ = tx.send(BackgroundEvent::VoiceSaved(result));
+        });
+    }
+
+    /// Rotates the account password (token rotates server-side).
+    fn spawn_change_password(&mut self) {
+        let server = self.api_server.clone();
+        let token = self.api_token.clone();
+        let tx = self.events_tx.clone();
+        let current = self.pw_current.clone();
+        let next = self.pw_new.clone();
+        if current.is_empty() || next.len() < 8 {
+            self.settings_status = String::from("❌ 当前密码与新密码（至少 8 位）都要填写");
+            return;
+        }
+        self.settings_status = String::from("正在修改密码…");
+        std::thread::spawn(move || {
+            let client = build_client(&server, token.as_deref());
+            let result = client
+                .change_password(&current, &next)
+                .map_err(|error| error.message);
+            let _ = tx.send(BackgroundEvent::PasswordChanged(result));
+        });
+    }
+
+    /// Loads the about page and donation summary (both public).
+    fn spawn_about(&mut self) {
+        let server = self.api_server.clone();
+        let tx = self.events_tx.clone();
+        self.about_status = String::from("正在加载项目信息…");
+        std::thread::spawn(move || {
+            let client = build_client(&server, None);
+            let result = (|| {
+                let about = client.about().map_err(|error| error.message)?;
+                let donation = client.donation_summary().ok();
+                Ok((about, donation))
+            })();
+            let _ = tx.send(BackgroundEvent::AboutLoaded(result));
         });
     }
 
@@ -737,11 +919,12 @@ impl PulseApp {
                     Err(message) => format!("❌ {message}"),
                 };
             }
-            BackgroundEvent::AudioFetched { cache_id, result } => {
+            BackgroundEvent::AudioFetched { cache_id, voice, result } => {
                 self.is_synthesizing = None;
                 match result {
                     Ok(path) => {
-                        self.audio_cache.insert(cache_key(&cache_id), path.clone());
+                        self.audio_cache
+                            .insert(cache_key(&cache_id, &voice), path.clone());
                         self.play_file(&path);
                     }
                     Err(message) => {
@@ -968,6 +1151,155 @@ impl PulseApp {
                     }
                 }
             }
+            BackgroundEvent::Registered(result) => {
+                match result {
+                    Ok(login) => {
+                        let display = login
+                            .user
+                            .as_ref()
+                            .and_then(|user| {
+                                user.display_name
+                                    .clone()
+                                    .filter(|name| !name.trim().is_empty())
+                            })
+                            .or_else(|| {
+                                login
+                                    .user
+                                    .as_ref()
+                                    .map(|user| user.username.clone())
+                            })
+                            .unwrap_or_else(|| self.reg_username.trim().to_owned());
+                        let token = login.token;
+                        self.api_token = Some(token.clone());
+                        if let Err(message) = secure::save_session(&StoredSession {
+                            server_url: self.api_server.clone(),
+                            token,
+                        }) {
+                            eprintln!("会话保存失败：{message}");
+                        }
+                        self.user_display = display;
+                        self.reg_username.clear();
+                        self.reg_display.clear();
+                        self.reg_password.clear();
+                        self.reg_password2.clear();
+                        self.settings_status = String::from("✅ 注册成功，已自动登录");
+                        self.view = View::Home;
+                        self.spawn_home(format!("🎉 欢迎加入，{}", self.user_display));
+                    }
+                    Err(message) => {
+                        self.settings_status = format!("❌ {message}");
+                    }
+                }
+            }
+            BackgroundEvent::VoiceSettingsLoaded(result) => {
+                match result {
+                    Ok((catalog, settings)) => {
+                        let mut options: Vec<String> = catalog
+                            .catalog
+                            .map(|entry| {
+                                entry
+                                    .voices
+                                    .iter()
+                                    .map(|voice| voice.short_name.clone())
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        for voice in FALLBACK_VOICES {
+                            if !options.iter().any(|known| known == voice) {
+                                options.push(String::from(*voice));
+                            }
+                        }
+                        options.sort();
+                        self.voice_options = options;
+                        let preferred = settings.preferred_voice.trim().to_owned();
+                        if preferred.is_empty() {
+                            self.voice_selected.clear();
+                            self.voice_custom.clear();
+                        } else if self.voice_options.contains(&preferred) {
+                            self.voice_selected = preferred;
+                            self.voice_custom.clear();
+                        } else {
+                            self.voice_selected.clear();
+                            self.voice_custom = preferred;
+                        }
+                        self.voice_loaded = true;
+                        self.settings_status.clear();
+                    }
+                    Err(message) => {
+                        self.settings_status = format!("❌ {message}");
+                    }
+                }
+            }
+            BackgroundEvent::VoiceSaved(result) => {
+                match result {
+                    Ok(_) => {
+                        if !self.voice_custom.trim().is_empty() {
+                            self.tts_voice = self.voice_custom.trim().to_owned();
+                        } else if !self.voice_selected.is_empty() {
+                            self.tts_voice = self.voice_selected.clone();
+                        } else {
+                            self.tts_voice = String::from(DICTATION_VOICE);
+                        }
+                        if let Err(message) = secure::save_prefs(&secure::StoredPrefs {
+                            tts_voice: self.tts_voice.clone(),
+                            tts_speed: self.tts_speed,
+                        }) {
+                            eprintln!("偏好保存失败：{message}");
+                        }
+                        self.settings_status = format!(
+                            "✅ 朗读音色已保存：{}（语速 {:.2}）",
+                            self.tts_voice, self.tts_speed
+                        );
+                    }
+                    Err(message) => {
+                        self.settings_status = format!("❌ {message}");
+                    }
+                }
+            }
+            BackgroundEvent::PasswordChanged(result) => {
+                match result {
+                    Ok(response) if response.ok => {
+                        if let Some(token) = response.token {
+                            self.api_token = Some(token.clone());
+                            if let Err(message) = secure::save_session(&StoredSession {
+                                server_url: self.api_server.clone(),
+                                token,
+                            }) {
+                                eprintln!("会话保存失败：{message}");
+                            }
+                        }
+                        self.pw_current.clear();
+                        self.pw_new.clear();
+                        self.settings_status = if response.message.is_empty() {
+                            String::from("✅ 密码已更新")
+                        } else {
+                            format!("✅ {}", response.message)
+                        };
+                    }
+                    Ok(response) => {
+                        self.settings_status = if response.message.is_empty() {
+                            String::from("❌ 修改失败")
+                        } else {
+                            format!("❌ {}", response.message)
+                        };
+                    }
+                    Err(message) => {
+                        self.settings_status = format!("❌ {message}");
+                    }
+                }
+            }
+            BackgroundEvent::AboutLoaded(result) => {
+                match result {
+                    Ok((about, donation)) => {
+                        self.about_data = Some(about);
+                        self.donation = donation;
+                        self.about_status.clear();
+                    }
+                    Err(message) => {
+                        self.about_status = format!("❌ {message}");
+                    }
+                }
+            }
         }
     }
 
@@ -1085,6 +1417,20 @@ impl PulseApp {
         self.stories_loading = false;
         self.active_story = None;
         self.story_show_translation = true;
+        self.voice_loaded = false;
+        self.voice_options.clear();
+        self.voice_selected.clear();
+        self.voice_custom.clear();
+        self.settings_status.clear();
+        self.reg_username.clear();
+        self.reg_display.clear();
+        self.reg_password.clear();
+        self.reg_password2.clear();
+        self.pw_current.clear();
+        self.pw_new.clear();
+        self.about_data = None;
+        self.donation = None;
+        self.about_status.clear();
         self.view = View::Login;
         self.login_status = String::from("已退出登录");
     }
@@ -1144,6 +1490,8 @@ impl eframe::App for PulseApp {
                 View::ScenePlayer => self.draw_scene_player(ui),
                 View::Pronounce => self.draw_pronounce(ui),
                 View::Stories => self.draw_stories(ui),
+                View::Settings => self.draw_settings(ui),
+                View::About => self.draw_about(ui),
             });
     }
 }
@@ -1171,8 +1519,8 @@ fn chip_view(item: &DictationWordDiff) -> (String, egui::Color32) {
 }
 
 /// Cache key binding a text id to the dictation voice.
-fn cache_key(cache_id: &str) -> String {
-    format!("{cache_id}|{DICTATION_VOICE}")
+fn cache_key(cache_id: &str, voice: &str) -> String {
+    format!("{cache_id}|{voice}")
 }
 
 /// Char-safe truncation for button labels and list rows (CJK aware).
@@ -1186,12 +1534,16 @@ pub fn truncate_label(value: &str, max_chars: usize) -> String {
 }
 
 /// Temp-file path for one synthesized MP3 (id sanitized to safe chars).
-fn audio_cache_path(cache_id: &str) -> PathBuf {
+fn audio_cache_path(cache_id: &str, voice: &str) -> PathBuf {
     let safe: String = cache_id
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
         .collect();
-    std::env::temp_dir().join(format!("lingua_pulse_{safe}_{DICTATION_VOICE}.mp3"))
+    let safe_voice: String = voice
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .collect();
+    std::env::temp_dir().join(format!("lingua_pulse_{safe}_{safe_voice}.mp3"))
 }
 
 /// Local FSRS-lite schedule file (next to the temp audio cache).

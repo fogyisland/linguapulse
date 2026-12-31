@@ -211,6 +211,78 @@ public sealed class ApiClient : IDisposable
     }
 
     /// <summary>
+    /// Registers a new cloud account (public). The server answers with the
+    /// same envelope as login, so the caller can sign in immediately.
+    /// </summary>
+    public async Task<LoginResponse> RegisterAsync(string username, string password, string? displayName, CancellationToken cancellationToken = default)
+    {
+        var payload = new Dictionary<string, object>
+        {
+            ["username"] = username.Trim(),
+            ["password"] = password,
+        };
+        if (!string.IsNullOrWhiteSpace(displayName))
+        {
+            payload["displayName"] = displayName.Trim();
+        }
+        using HttpResponseMessage response = await PostJsonAsync("/api/auth/register", payload, cancellationToken);
+        return await ReadJsonOrThrowAsync<LoginResponse>(response, "注册账号").ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Grouped Edge-TTS voice catalogue (public). Catalog is null before the
+    /// first daily audit — callers fall back to their bundled list.
+    /// </summary>
+    public async Task<VoiceCatalogResponse> GetVoiceCatalogAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await GetAsync("/api/voice-catalog", cancellationToken);
+        return await ReadJsonOrThrowAsync<VoiceCatalogResponse>(response, "获取音色目录").ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Saves the personal TTS voice on the cloud profile (PUT). Empty clears
+    /// the override so the site default chain applies again.
+    /// </summary>
+    public async Task<ProfileUpdateResponse> UpdatePreferredVoiceAsync(string voice, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await PostJsonAsync("/api/users/me/profile", new { preferredVoice = voice.Trim() }, cancellationToken, put: true);
+        return await ReadJsonOrThrowAsync<ProfileUpdateResponse>(response, "保存朗读音色").ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Loads the cloud-synced device settings doc (personal voice included).
+    /// </summary>
+    public async Task<UserSettingsResponse> GetUserSettingsAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await GetAsync("/api/users/me/settings", cancellationToken);
+        return await ReadJsonOrThrowAsync<UserSettingsResponse>(response, "获取云端设置").ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Rotates the account password. The returned token must replace the
+    /// stored session token.
+    /// </summary>
+    public async Task<PasswordChangeResponse> ChangePasswordAsync(string currentPassword, string newPassword, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await PostJsonAsync("/api/users/me/password", new { currentPassword, newPassword }, cancellationToken);
+        return await ReadJsonOrThrowAsync<PasswordChangeResponse>(response, "修改密码").ConfigureAwait(false);
+    }
+
+    /// <summary>Cloud about-page content (public).</summary>
+    public async Task<AboutResponse> GetAboutAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await GetAsync("/api/about", cancellationToken);
+        return await ReadJsonOrThrowAsync<AboutResponse>(response, "获取项目信息").ConfigureAwait(false);
+    }
+
+    /// <summary>Donation goal progress (public; best-effort).</summary>
+    public async Task<DonationSummary> GetDonationSummaryAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await GetAsync("/api/donations/summary", cancellationToken);
+        return await ReadJsonOrThrowAsync<DonationSummary>(response, "获取捐赠状态").ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Synthesizes speech through the server Edge-TTS proxy. MP3 is the only
     /// format both the built-in Edge path and typical upstreams produce, and
     /// it plays natively through WPF MediaPlayer / rodio (minimp3).

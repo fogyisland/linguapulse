@@ -904,3 +904,148 @@ public sealed class StoryDetailResponse
     [JsonPropertyName("story")]
     public StoryDetail Story { get; set; } = new();
 }
+
+// ==================== Phase 3: settings & about ====================
+
+/// <summary>One Edge-TTS voice in the server catalogue (daily audit).</summary>
+public sealed class VoiceInfo
+{
+    [JsonPropertyName("shortName")]
+    public string ShortName { get; set; } = string.Empty;
+
+    [JsonPropertyName("locale")]
+    public string Locale { get; set; } = string.Empty;
+
+    [JsonPropertyName("displayName")]
+    public string? DisplayName { get; set; }
+
+    [JsonPropertyName("gender")]
+    public string? Gender { get; set; }
+}
+
+/// <summary>Grouped voice catalogue; null before the first audit.</summary>
+public sealed class VoiceCatalog
+{
+    [JsonPropertyName("voices")]
+    public List<VoiceInfo> Voices { get; set; } = [];
+}
+
+/// <summary>Payload of GET /api/voice-catalog.</summary>
+public sealed class VoiceCatalogResponse
+{
+    [JsonPropertyName("catalog")]
+    public VoiceCatalog? Catalog { get; set; }
+}
+
+/// <summary>Payload of PUT /api/users/me/profile.</summary>
+public sealed class ProfileUpdateResponse
+{
+    [JsonPropertyName("user")]
+    public PublicUser? User { get; set; }
+}
+
+/// <summary>Payload of GET /api/users/me/settings.</summary>
+public sealed class UserSettingsResponse
+{
+    [JsonPropertyName("preferredVoice")]
+    public string PreferredVoice { get; set; } = string.Empty;
+}
+
+/// <summary>Payload of POST /api/users/me/password (token rotates).</summary>
+public sealed class PasswordChangeResponse
+{
+    [JsonPropertyName("ok")]
+    public bool Ok { get; set; }
+
+    [JsonPropertyName("token")]
+    public string? Token { get; set; }
+
+    [JsonPropertyName("message")]
+    public string Message { get; set; } = string.Empty;
+}
+
+/// <summary>Cloud about-page payload (GET /api/about; public).</summary>
+public sealed class AboutProject
+{
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    [JsonPropertyName("tagline")]
+    public string Tagline { get; set; } = string.Empty;
+
+    [JsonPropertyName("summary")]
+    public string Summary { get; set; } = string.Empty;
+
+    [JsonPropertyName("version")]
+    public string Version { get; set; } = string.Empty;
+
+    [JsonPropertyName("repository")]
+    public string Repository { get; set; } = string.Empty;
+
+    [JsonPropertyName("siteUrl")]
+    public string SiteUrl { get; set; } = string.Empty;
+}
+
+public sealed class AboutAuthor
+{
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    [JsonPropertyName("displayName")]
+    public string? DisplayName { get; set; }
+
+    [JsonPropertyName("organization")]
+    public string Organization { get; set; } = string.Empty;
+
+    [JsonPropertyName("email")]
+    public string Email { get; set; } = string.Empty;
+}
+
+public sealed class AboutDonation
+{
+    [JsonPropertyName("enabled")]
+    public bool Enabled { get; set; }
+
+    [JsonPropertyName("note")]
+    public string Note { get; set; } = string.Empty;
+
+    [JsonPropertyName("wechatId")]
+    public string WechatId { get; set; } = string.Empty;
+
+    [JsonPropertyName("qrUrl")]
+    public string QrUrl { get; set; } = string.Empty;
+}
+
+public sealed class AboutResponse
+{
+    [JsonPropertyName("project")]
+    public AboutProject? Project { get; set; }
+
+    [JsonPropertyName("author")]
+    public AboutAuthor? Author { get; set; }
+
+    [JsonPropertyName("donation")]
+    public AboutDonation? Donation { get; set; }
+}
+
+/// <summary>Donation goal progress (GET /api/donations/summary; public).</summary>
+public sealed class DonationSummary
+{
+    [JsonPropertyName("enabled")]
+    public bool Enabled { get; set; }
+
+    [JsonPropertyName("goalCents")]
+    public long GoalCents { get; set; }
+
+    [JsonPropertyName("goalNote")]
+    public string GoalNote { get; set; } = string.Empty;
+
+    [JsonPropertyName("raisedCents")]
+    public long RaisedCents { get; set; }
+
+    [JsonPropertyName("supporters")]
+    public int Supporters { get; set; }
+
+    [JsonPropertyName("donation")]
+    public AboutDonation? Donation { get; set; }
+}

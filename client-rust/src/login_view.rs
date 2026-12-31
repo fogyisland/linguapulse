@@ -8,7 +8,7 @@ impl PulseApp {
     pub fn draw_login(&mut self, ui: &mut egui::Ui) {
         ui.heading("登录 LinguaPulse");
         ui.label(
-            egui::RichText::new("Rust 桌面客户端 v0.6.0 · Phase 2d 绘本阅读器").weak(),
+            egui::RichText::new("Rust 桌面客户端 v0.7.0 · Phase 3 设置与关于").weak(),
         );
         ui.add_space(12.0);
 

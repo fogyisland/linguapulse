@@ -7,7 +7,9 @@
 //! → dictation diff → Phase 2 level/daily/sprint/wordbook/sync → Phase 2b
 //! scene catalog/detail/progress replay + history home cards → Phase 2c
 //! speech capabilities + local pronunciation assessment + level re-derive →
-//! Phase 2d story catalog/detail/filters (public, guest client).
+//! Phase 2d story catalog/detail/filters (public, guest client) → Phase 3
+//! voice catalog / about / donation + throwaway-account register → voice
+//! round-trip → password rotation.
 //! Exit code 0 = all critical steps green.
 
 use lingua_pulse::api::{self, ApiClient};
@@ -712,6 +714,122 @@ fn main() -> std::process::ExitCode {
             check(&mut failures, "Story level filter narrows the shelf", false, "-");
             check(&mut failures, "Story reader payload carries pages", false, "-");
             check(&mut failures, "Story id traversal is rejected", false, "-");
+        }
+    }
+
+    // ---- Phase 3: settings & about (public payloads + throwaway account) ----
+    match guest.about() {
+        Ok(about) => check(
+            &mut failures,
+            "About payload carries project identity",
+            about.project.as_ref().is_some_and(|project| !project.name.is_empty()),
+            &format!(
+                "name={}",
+                about
+                    .project
+                    .as_ref()
+                    .map(|project| project.name.as_str())
+                    .unwrap_or("?")
+            ),
+        ),
+        Err(error) => check(
+            &mut failures,
+            "About payload carries project identity",
+            false,
+            &error.message,
+        ),
+    }
+    match guest.donation_summary() {
+        Ok(summary) => check(
+            &mut failures,
+            "Donation summary shape",
+            summary.goal_cents >= 0 && summary.raised_cents >= 0,
+            &format!(
+                "enabled={} raised={} supporters={}",
+                summary.enabled, summary.raised_cents, summary.supporters
+            ),
+        ),
+        Err(error) => check(&mut failures, "Donation summary shape", false, &error.message),
+    }
+
+    let fresh_username = format!("e2ep3{}", now_millis());
+    match guest.register(&fresh_username, "E2ePass123!", "Phase3 E2E") {
+        Ok(login) => {
+            check(
+                &mut failures,
+                "Register returns a usable session",
+                !login.token.is_empty()
+                    && login.user.as_ref().is_some_and(|user| user.username == fresh_username),
+                &format!(
+                    "user={}",
+                    login
+                        .user
+                        .as_ref()
+                        .map(|user| user.username.as_str())
+                        .unwrap_or("?")
+                ),
+            );
+            let mut fresh = ApiClient::new();
+            fresh.configure(&server, Some(login.token.clone()));
+            match fresh.voice_catalog() {
+                Ok(body) => check(
+                    &mut failures,
+                    "Voice catalog fetches after sign-in",
+                    body.catalog.as_ref().is_none_or(|catalog| !catalog.voices.is_empty()),
+                    &format!(
+                        "voices={}",
+                        body.catalog.as_ref().map(|catalog| catalog.voices.len()).unwrap_or(0)
+                    ),
+                ),
+                Err(error) => check(
+                    &mut failures,
+                    "Voice catalog fetches after sign-in",
+                    false,
+                    &error.message,
+                ),
+            }
+            match fresh.update_preferred_voice("en-GB-SoniaNeural") {
+                Ok(_) => match fresh.user_settings() {
+                    Ok(settings) => check(
+                        &mut failures,
+                        "Preferred voice round-trips through profile",
+                        settings.preferred_voice == "en-GB-SoniaNeural",
+                        &settings.preferred_voice,
+                    ),
+                    Err(error) => check(
+                        &mut failures,
+                        "Preferred voice round-trips through profile",
+                        false,
+                        &error.message,
+                    ),
+                },
+                Err(error) => check(
+                    &mut failures,
+                    "Preferred voice round-trips through profile",
+                    false,
+                    &error.message,
+                ),
+            }
+            match fresh.change_password("E2ePass123!", "E2ePass456!") {
+                Ok(response) => check(
+                    &mut failures,
+                    "Password change rotates the token",
+                    response.ok && response.token.as_deref().is_some_and(|token| !token.is_empty()),
+                    &response.message,
+                ),
+                Err(error) => check(
+                    &mut failures,
+                    "Password change rotates the token",
+                    false,
+                    &error.message,
+                ),
+            }
+        }
+        Err(error) => {
+            check(&mut failures, "Register returns a usable session", false, &error.message);
+            check(&mut failures, "Voice catalog fetches after sign-in", false, "-");
+            check(&mut failures, "Preferred voice round-trips through profile", false, "-");
+            check(&mut failures, "Password change rotates the token", false, "-");
         }
     }
 
