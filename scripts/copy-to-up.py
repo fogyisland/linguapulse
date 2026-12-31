@@ -60,6 +60,10 @@ RAR_ITEMS = (
 )
 TOP_LEVEL_EXPECTED = frozenset(RAR_ITEMS)
 FORBIDDEN_FILES = (".env", "db.json", "init-state.json", "server.rar")
+# Machine-local runtime data that must never ship in the package: the TTS
+# audio cache under data/tts-cache is keyed by voice+text and accumulates on
+# production; mirroring a dev box's cache would clobber production's entries.
+EXCLUDED_RUNTIME_DIRS = ("tts-cache",)
 FORBIDDEN_ENTRY_RE = re.compile(
     r"(?:^|/)(?:\.env|db\.json|init-state\.json|server\.rar)$"
     r"|(?:^|/)node_modules(?:/|$)"
@@ -345,6 +349,7 @@ def mirror_windows() -> str:
         "/MIR",
         "/XD",
         "node_modules",
+        *EXCLUDED_RUNTIME_DIRS,
         "/XF",
         ".env",
         "db.json",
@@ -371,7 +376,7 @@ def mirror_portable() -> str:
     up_root = UP_SERVER_DIR.resolve()
     if up_root.parent != UP_DIR.resolve() or up_root.name != "server":
         raise BuildError(f"Refusing to mirror into unexpected path: {up_root}")
-    excluded_dirs = {"node_modules"}
+    excluded_dirs = {"node_modules", *EXCLUDED_RUNTIME_DIRS}
     excluded_files = {".env", "db.json", "init-state.json"}
     source_files: set[Path] = set()
     for current, dirs, files in os.walk(SERVER_DIR):
@@ -416,6 +421,11 @@ def remove_forbidden_artifacts() -> list[str]:
         else:
             target.unlink()
         removed.append(name)
+    for runtime_dir in EXCLUDED_RUNTIME_DIRS:
+        target = UP_SERVER_DIR / "data" / runtime_dir
+        if target.is_dir() and not target.is_symlink():
+            shutil.rmtree(target)
+            removed.append(f"data/{runtime_dir}")
     for current, dirs, files in os.walk(UP_SERVER_DIR, topdown=True):
         for name in list(files):
             if name.endswith(TRANSIENT_SUFFIX):
@@ -436,6 +446,11 @@ def assert_clean_mirror() -> None:
     for name in (*FORBIDDEN_FILES, "node_modules"):
         if (UP_SERVER_DIR / name).exists():
             raise BuildError(f"Forbidden path still present in Up/server: {name}")
+    for runtime_dir in EXCLUDED_RUNTIME_DIRS:
+        if (UP_SERVER_DIR / "data" / runtime_dir).exists():
+            raise BuildError(
+                f"Runtime data dir still present in Up/server: data/{runtime_dir}"
+            )
     for current, _dirs, files in os.walk(UP_SERVER_DIR):
         for name in files:
             if name.endswith(TRANSIENT_SUFFIX):
