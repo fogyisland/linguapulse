@@ -22,7 +22,7 @@
 
             <TextBlock Grid.Row="0" Text="登录 LinguaPulse" FontSize="24" FontWeight="Bold" />
             <TextBlock Grid.Row="1"
-                       Text="WPF 桌面客户端 v0.3.0 · Phase 2 学习主环"
+                       Text="WPF 桌面客户端 v0.4.0 · Phase 2b 场景训练"
                        Margin="0,6,0,24"
                        Foreground="{StaticResource MutedBrush}" />
 
@@ -57,72 +57,121 @@
         </Grid>
 
         <!-- ==================== Home hub view ==================== -->
-        <Grid x:Name="HomePanel" Visibility="Collapsed">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
+        <ScrollViewer x:Name="HomePanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-            <DockPanel Grid.Row="0" Margin="0,0,0,14">
-                <TextBlock DockPanel.Dock="Left" Text="LinguaPulse" FontSize="24" FontWeight="Bold" />
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
-                    <TextBlock x:Name="HomeUserText" VerticalAlignment="Center" Margin="0,0,14,0"
-                               Foreground="{StaticResource MutedBrush}" />
-                    <Button Content="退出登录" Padding="12,6" Background="#E5E7EB" Foreground="#111827"
-                            Click="OnLogoutClick" />
-                </StackPanel>
-            </DockPanel>
+                <DockPanel Grid.Row="0" Margin="0,0,0,14">
+                    <TextBlock DockPanel.Dock="Left" Text="LinguaPulse" FontSize="24" FontWeight="Bold" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                        <TextBlock x:Name="HomeUserText" VerticalAlignment="Center" Margin="0,0,14,0"
+                                   Foreground="{StaticResource MutedBrush}" />
+                        <Button Content="退出登录" Padding="12,6" Background="#E5E7EB" Foreground="#111827"
+                                Click="OnLogoutClick" />
+                    </StackPanel>
+                </DockPanel>
 
-            <Border Grid.Row="1" Background="#EEF2FF" CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock x:Name="LevelBadgeText" FontSize="18" FontWeight="Bold" Foreground="#4338CA" />
-                    <TextBlock x:Name="LevelDetailText" VerticalAlignment="Center" Margin="16,0,0,0"
-                               Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" />
-                </StackPanel>
-            </Border>
+                <Border Grid.Row="1" Background="#EEF2FF" CornerRadius="8" Padding="14,10" Margin="0,0,0,12">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="LevelBadgeText" FontSize="18" FontWeight="Bold" Foreground="#4338CA" />
+                        <TextBlock x:Name="LevelDetailText" VerticalAlignment="Center" Margin="16,0,0,0"
+                                   Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
 
-            <DockPanel Grid.Row="2" Margin="0,0,0,8">
-                <TextBlock DockPanel.Dock="Left" Text="今日练习包" FontSize="16" FontWeight="SemiBold" />
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
-                    <TextBlock x:Name="HomeStatusText" VerticalAlignment="Center" Margin="0,0,12,0"
-                               Foreground="{StaticResource MutedBrush}" />
-                    <Button x:Name="HomeRefreshButton" Content="刷新" Padding="12,5"
-                            Background="#E5E7EB" Foreground="#111827" Click="OnHomeRefreshClick" />
-                </StackPanel>
-            </DockPanel>
+                <DockPanel Grid.Row="2" Margin="0,0,0,8">
+                    <TextBlock DockPanel.Dock="Left" Text="今日练习包" FontSize="16" FontWeight="SemiBold" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                        <TextBlock x:Name="HomeStatusText" VerticalAlignment="Center" Margin="0,0,12,0"
+                                   Foreground="{StaticResource MutedBrush}" />
+                        <Button x:Name="HomeRefreshButton" Content="刷新" Padding="12,5"
+                                Background="#E5E7EB" Foreground="#111827" Click="OnHomeRefreshClick" />
+                    </StackPanel>
+                </DockPanel>
 
-            <ListBox x:Name="DailyPracticeList" Grid.Row="3" SelectionMode="Single">
-                <ListBox.ItemTemplate>
-                    <DataTemplate>
+                <ListBox x:Name="DailyPracticeList" Grid.Row="3" SelectionMode="Single" MaxHeight="130">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <Border Background="#DBEAFE" Padding="6,2" CornerRadius="4">
+                                    <TextBlock Text="{Binding Difficulty}" FontWeight="Bold" FontSize="12" />
+                                </Border>
+                                <TextBlock Text="{Binding Text}" Margin="10,0,0,0" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding StateLabel}" Margin="12,0,0,0" Foreground="#6B7280" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <WrapPanel Grid.Row="4" Margin="0,10,0,0">
+                    <Button x:Name="HomeDictationButton" Content="开始听写" Padding="18,7" IsEnabled="False"
+                            Click="OnHomeDictationClick" />
+                    <Button Content="词库课程" Margin="10,0,0,0" Padding="14,7" Background="#E5E7EB"
+                            Foreground="#111827" Click="OnOpenLibraryClick" />
+                    <Button Content="词冲刺" Margin="10,0,0,0" Padding="14,7" Background="#E5E7EB"
+                            Foreground="#111827" Click="OnOpenSprintClick" />
+                    <Button Content="场景训练" Margin="10,0,0,0" Padding="14,7" Background="#E5E7EB"
+                            Foreground="#111827" Click="OnOpenScenesClick" />
+                    <Button Content="生词本" Margin="10,0,0,0" Padding="14,7" Background="#E5E7EB"
+                            Foreground="#111827" Click="OnOpenWordbookClick" />
+                </WrapPanel>
+
+                <!-- Phase 2b learning cards: progress / quests / heatmap / timeline -->
+                <Border Grid.Row="5" Background="#FFFFFF" BorderBrush="#E5E7EB" BorderThickness="1"
+                        CornerRadius="8" Padding="14,10" Margin="0,14,0,0">
+                    <StackPanel>
+                        <TextBlock Text="学习数据" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" />
                         <StackPanel Orientation="Horizontal">
-                            <Border Background="#DBEAFE" Padding="6,2" CornerRadius="4">
-                                <TextBlock Text="{Binding Difficulty}" FontWeight="Bold" FontSize="12" />
-                            </Border>
-                            <TextBlock Text="{Binding Text}" Margin="10,0,0,0" FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding StateLabel}" Margin="12,0,0,0" Foreground="#6B7280" />
+                            <TextBlock x:Name="StreakText" FontWeight="Bold" Foreground="#B45309" />
+                            <TextBlock x:Name="XpText" Margin="18,0,0,0" FontWeight="Bold" Foreground="#4338CA" />
+                            <TextBlock x:Name="LeagueText" Margin="18,0,0,0" Foreground="{StaticResource MutedBrush}" />
+                            <TextBlock x:Name="ComboText" Margin="18,0,0,0" Foreground="{StaticResource MutedBrush}" />
                         </StackPanel>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
+                        <TextBlock x:Name="QuestsText" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="#065F46" />
+                    </StackPanel>
+                </Border>
 
-            <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,10,0,0">
-                <Button x:Name="HomeDictationButton" Content="开始听写" Padding="18,7" IsEnabled="False"
-                        Click="OnHomeDictationClick" />
-                <Button Content="词库课程" Margin="14,0,0,0" Padding="14,7" Background="#E5E7EB"
-                        Foreground="#111827" Click="OnOpenLibraryClick" />
-                <Button Content="词冲刺" Margin="10,0,0,0" Padding="14,7" Background="#E5E7EB"
-                        Foreground="#111827" Click="OnOpenSprintClick" />
-                <Button Content="生词本" Margin="10,0,0,0" Padding="14,7" Background="#E5E7EB"
-                        Foreground="#111827" Click="OnOpenWordbookClick" />
-            </StackPanel>
+                <StackPanel Grid.Row="6" Margin="0,10,0,0">
+                    <TextBlock Text="学习热图（近 12 周 · XP）" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <ItemsControl x:Name="HeatmapCells">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Width="16" Height="16" Margin="1,1,1,1" CornerRadius="3"
+                                        Background="{Binding CellColor}" ToolTip="{Binding ToolTip}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
 
-            <ProgressBar x:Name="HomeProgressBar" Grid.Row="5" Height="4" Margin="0,8,0,0"
-                         IsIndeterminate="True" Visibility="Collapsed" />
-        </Grid>
+                <StackPanel Grid.Row="7" Margin="0,10,0,0">
+                    <TextBlock Text="最近学习" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <ItemsControl x:Name="TimelineItems">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Line}" Margin="0,2,0,2" TextTrimming="CharacterEllipsis"
+                                           Foreground="{StaticResource MutedBrush}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ProgressBar x:Name="HomeProgressBar" Height="4" Margin="0,8,0,0"
+                                 IsIndeterminate="True" Visibility="Collapsed" />
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
 
         <!-- ==================== Library view ==================== -->
         <Grid x:Name="LibraryPanel" Visibility="Collapsed">
@@ -441,6 +490,160 @@
                        Foreground="{StaticResource MutedBrush}" />
             <ProgressBar x:Name="WordbookProgressBar" Grid.Row="3" Height="4" Margin="0,8,0,0"
                          IsIndeterminate="True" Visibility="Collapsed" />
+        </Grid>
+
+        <!-- ==================== Scene catalog view ==================== -->
+        <Grid x:Name="ScenesPanel" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                <TextBlock DockPanel.Dock="Left" Text="场景训练" FontSize="22" FontWeight="Bold" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="ScenesRefreshButton" Content="刷新" Padding="12,6"
+                            Background="#E5E7EB" Foreground="#111827" Click="OnScenesRefreshClick" />
+                    <Button Content="返回主页" Margin="10,0,0,0" Padding="12,6" Background="#E5E7EB"
+                            Foreground="#111827" Click="OnBackToHomeClick" />
+                </StackPanel>
+            </DockPanel>
+
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
+                <TextBlock Text="难度" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <ComboBox x:Name="SceneLevelFilter" Width="110" SelectionChanged="OnSceneLevelChanged">
+                    <ComboBoxItem Content="全部" IsSelected="True" />
+                    <ComboBoxItem Content="A2" />
+                    <ComboBoxItem Content="B1" />
+                    <ComboBoxItem Content="B2" />
+                    <ComboBoxItem Content="C1" />
+                </ComboBox>
+                <Button x:Name="SceneStartButton" Content="开始场景" Margin="18,0,0,0" Padding="18,6"
+                        IsEnabled="False" Click="OnSceneStartClick" />
+                <TextBlock x:Name="ScenesProgressText" VerticalAlignment="Center" Margin="14,0,0,0"
+                           Foreground="{StaticResource MutedBrush}" />
+            </StackPanel>
+
+            <ListBox x:Name="ScenesList" Grid.Row="2" SelectionChanged="OnSceneSelected" SelectionMode="Single">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal">
+                            <Border Background="#DDD6FE" Padding="6,2" CornerRadius="4">
+                                <TextBlock Text="{Binding Level}" FontWeight="Bold" FontSize="12" />
+                            </Border>
+                            <TextBlock Text="{Binding Category}" Margin="10,0,0,0" Foreground="#6B7280" />
+                            <TextBlock Text="{Binding Title}" Margin="12,0,0,0" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding TitleZh}" Margin="10,0,0,0" Foreground="#6B7280" />
+                            <TextBlock Text="{Binding MetaLabel}" Margin="12,0,0,0" Foreground="#6B7280" />
+                            <TextBlock Text="{Binding ProgressLabel}" Margin="12,0,0,0" Foreground="#059669" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <TextBlock x:Name="ScenesStatusText" Grid.Row="3" Margin="0,10,0,0" TextWrapping="Wrap"
+                       Foreground="{StaticResource MutedBrush}" />
+            <ProgressBar x:Name="ScenesProgressBar" Grid.Row="4" Height="4" Margin="0,8,0,0"
+                         IsIndeterminate="True" Visibility="Collapsed" />
+        </Grid>
+
+        <!-- ==================== Scene player view ==================== -->
+        <Grid x:Name="ScenePlayerPanel" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                <TextBlock DockPanel.Dock="Left" x:Name="ScenePlayerTitle" FontSize="20" FontWeight="Bold" />
+                <Button DockPanel.Dock="Right" Content="返回目录" HorizontalAlignment="Right"
+                        Padding="12,6" Background="#E5E7EB" Foreground="#111827"
+                        Click="OnSceneBackToCatalogClick" />
+            </DockPanel>
+
+            <StackPanel Grid.Row="1">
+                <TextBlock x:Name="SceneMetaText" Foreground="{StaticResource MutedBrush}" />
+                <TextBlock x:Name="SceneIntroText" Margin="0,8,0,0" TextWrapping="Wrap" />
+                <TextBlock x:Name="SceneTipsText" Margin="0,8,0,0" TextWrapping="Wrap"
+                           Foreground="#065F46" />
+                <TextBlock x:Name="SceneKeyPhrasesText" Margin="0,8,0,0" TextWrapping="Wrap"
+                           Foreground="#4338CA" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="2" Margin="0,14,0,0">
+                <Border Background="#F3F4F6" CornerRadius="8" Padding="12,10">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="SceneNpcName" FontWeight="Bold" Foreground="#4338CA" />
+                            <Button x:Name="SceneNpcPlayButton" Content="▶ 播放" Margin="14,0,0,0" Padding="10,4"
+                                    Background="#E5E7EB" Foreground="#111827" Click="OnSceneNpcPlayClick" />
+                            <TextBlock x:Name="SceneTurnProgress" VerticalAlignment="Center" Margin="14,0,0,0"
+                                       Foreground="{StaticResource MutedBrush}" />
+                        </StackPanel>
+                        <TextBlock x:Name="SceneNpcEn" Margin="0,6,0,0" FontSize="15" FontWeight="SemiBold"
+                                   TextWrapping="Wrap" />
+                        <TextBlock x:Name="SceneNpcZh" Margin="0,4,0,0" TextWrapping="Wrap"
+                                   Foreground="{StaticResource MutedBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="选择你的回应（best 是最佳表达）：会话完成后跟读打字强化" Margin="0,12,0,6"
+                           Foreground="{StaticResource MutedBrush}" />
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="SceneChoiceA" Padding="12,6" Click="OnSceneChoiceClick" />
+                    <Button x:Name="SceneChoiceB" Margin="10,0,0,0" Padding="12,6" Background="#E5E7EB"
+                            Foreground="#111827" Click="OnSceneChoiceClick" />
+                    <Button x:Name="SceneChoiceC" Margin="10,0,0,0" Padding="12,6" Background="#E5E7EB"
+                            Foreground="#111827" Click="OnSceneChoiceClick" />
+                </StackPanel>
+                <TextBlock x:Name="SceneChoiceFeedback" Margin="0,10,0,0" TextWrapping="Wrap" FontWeight="SemiBold"
+                           Visibility="Collapsed" />
+            </StackPanel>
+
+            <StackPanel x:Name="SceneShadowPanel" Grid.Row="3" Margin="0,12,0,0" Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="SceneShadowPlayButton" Content="▶ 跟读播放" Padding="12,6" Click="OnSceneShadowPlayClick" />
+                    <TextBlock x:Name="SceneShadowTarget" VerticalAlignment="Center" Margin="12,0,0,0"
+                               FontWeight="SemiBold" TextWrapping="Wrap" />
+                </StackPanel>
+                <TextBox x:Name="SceneShadowBox" Margin="0,8,0,0" Padding="8,6" FontSize="15"
+                         MinLines="1" MaxLines="2" AcceptsReturn="False" TextChanged="OnSceneShadowChanged" />
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="SceneShadowSubmitButton" Content="提交跟读校验" Padding="14,6" IsEnabled="False"
+                            Click="OnSceneShadowSubmitClick" />
+                    <Button x:Name="SceneNextTurnButton" Content="下一句" Margin="12,0,0,0" Padding="14,6"
+                            Background="#E5E7EB" Foreground="#111827" IsEnabled="False"
+                            Click="OnSceneNextTurnClick" />
+                    <TextBlock x:Name="SceneShadowAccuracy" VerticalAlignment="Center" Margin="14,0,0,0"
+                               FontWeight="SemiBold" />
+                </StackPanel>
+                <ItemsControl x:Name="SceneShadowChips" Margin="0,8,0,0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Margin="0,0,8,8" Padding="10,6" CornerRadius="6"
+                                    Background="{Binding ChipBackground}" ToolTip="{Binding ToolTip}">
+                                <TextBlock Text="{Binding Display}" FontWeight="SemiBold" />
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="SceneShadowZh" Margin="0,4,0,0" TextWrapping="Wrap"
+                           Foreground="{StaticResource MutedBrush}" />
+            </StackPanel>
+
+            <TextBlock x:Name="ScenePlayerStatus" Grid.Row="4" Margin="0,10,0,0" TextWrapping="Wrap"
+                       Foreground="{StaticResource MutedBrush}" />
         </Grid>
     </Grid>
 </Window>

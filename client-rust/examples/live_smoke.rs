@@ -1,10 +1,12 @@
-//! Live smoke for the Rust Phase-1 client stack against a local server.
+//! Live smoke for the Rust client stack against a local server.
 //!
 //! Start the E2E server first (D:\Temp\opencode\voice_e2e\seed_and_start.mjs,
 //! port 8792), then run: `cargo run --example live_smoke`
 //!
 //! Covers: URL normalization → login → lesson list → Edge-TTS MP3 synthesis
-//! → dictation diff sanity. Exit code 0 = all critical steps green.
+//! → dictation diff → Phase 2 level/daily/sprint/wordbook/sync → Phase 2b
+//! scene catalog/detail/progress replay + history home cards.
+//! Exit code 0 = all critical steps green.
 
 use lingua_pulse::api::{self, ApiClient};
 use lingua_pulse::diff;
@@ -324,6 +326,195 @@ fn main() -> std::process::ExitCode {
             }
         }
         Err(error) => check(&mut failures, "Sync upload → level loop", false, &error.message),
+    }
+
+    // ==================== Phase 2b: scene trainer ====================
+
+    let scenes = match authed.scenes() {
+        Ok(body) => {
+            check(
+                &mut failures,
+                "Scenes catalog",
+                body.scenes.len() >= 20 && body.total == body.scenes.len(),
+                &format!(
+                    "total={} first={} [{}]",
+                    body.total, body.scenes[0].id, body.scenes[0].level
+                ),
+            );
+            body
+        }
+        Err(error) => {
+            check(&mut failures, "Scenes catalog", false, &error.message);
+            return finish(failures);
+        }
+    };
+    check(
+        &mut failures,
+        "Scene summary shape",
+        !scenes.scenes[0].id.is_empty()
+            && !scenes.scenes[0].level.is_empty()
+            && scenes.scenes[0].turn_count >= 3
+            && scenes.scenes[0].minutes > 0,
+        &format!(
+            "{} turns={} minutes={}",
+            scenes.scenes[0].id, scenes.scenes[0].turn_count, scenes.scenes[0].minutes
+        ),
+    );
+
+    let probe_id = scenes.scenes[0].id.clone();
+    match authed.scene_detail(&probe_id) {
+        Ok(detail) => {
+            let turn0 = &detail.turns[0];
+            check(
+                &mut failures,
+                "Scene detail shape",
+                detail.id == probe_id
+                    && detail.turns.len() == scenes.scenes[0].turn_count
+                    && !turn0.system.en.is_empty()
+                    && turn0.choices.len() == 3,
+                &format!("{} turns={} npc=\"{}\"", detail.id, detail.turns.len(), turn0.system.en),
+            );
+            check(
+                &mut failures,
+                "Scene choices carry quality+feedback",
+                turn0.choices[0].quality == "best"
+                    && turn0.choices.iter().all(|choice| !choice.en.is_empty() && !choice.zh.is_empty()),
+                &format!(
+                    "qualities={}",
+                    turn0
+                        .choices
+                        .iter()
+                        .map(|choice| choice.quality.as_str())
+                        .collect::<Vec<_>>()
+                        .join(",")
+                ),
+            );
+        }
+        Err(error) => {
+            check(&mut failures, "Scene detail shape", false, &error.message);
+            return finish(failures);
+        }
+    }
+
+    // Scene progress replay on a dedicated probe scene (the catalog's last
+    // entry — no other smoke touches it), uploading its first unpracticed
+    // turn. Rerun-safe: each run advances turnsDone by exactly one until the
+    // scene completes, then the completed flag is asserted instead.
+    let probe_id = scenes.scenes[scenes.scenes.len() - 1].id.clone();
+    let probe_detail = match authed.scene_detail(&probe_id) {
+        Ok(detail) => detail,
+        Err(error) => {
+            check(&mut failures, "Probe scene detail", false, &error.message);
+            return finish(failures);
+        }
+    };
+    let turns_before = authed
+        .scene_progress()
+        .ok()
+        .and_then(|body| body.progress.get(&probe_id).map(|entry| entry.turns_done))
+        .unwrap_or(0);
+    let turn_index = turns_before.min(probe_detail.turns.len() - 1);
+    let best_line = probe_detail.turns[turn_index].choices[0].en.clone();
+    let scene_result = diff::compare(&best_line, &best_line);
+    let scene_attempt = api::AttemptRecord::dictation(
+        &format!("scene:{probe_id}:{turn_index}"),
+        &probe_detail.level,
+        scene_result.accuracy_percent,
+        &best_line,
+        &best_line,
+    );
+    match authed.sync_upload(std::slice::from_ref(&scene_attempt)) {
+        Ok(upload) => {
+            check(
+                &mut failures,
+                "Scene attempt accepted",
+                upload.accepted == 1,
+                &format!("accepted={}", upload.accepted),
+            );
+            match authed.scene_progress() {
+                Ok(body) => {
+                    let entry = body.progress.get(&probe_id);
+                    let expected_done =
+                        (turns_before + 1).min(probe_detail.turns.len());
+                    check(
+                        &mut failures,
+                        "Scene progress replays attempts",
+                        entry.is_some_and(|entry| {
+                            entry.turns_done == expected_done
+                                && entry.turn_count == probe_detail.turns.len()
+                                && entry.completed == (expected_done == probe_detail.turns.len())
+                        }),
+                        &format!(
+                            "turnsDone={}/{} completed={} avg={:.0} (before={turns_before})",
+                            entry.map(|entry| entry.turns_done).unwrap_or(0),
+                            entry.map(|entry| entry.turn_count).unwrap_or(0),
+                            entry.map(|entry| entry.completed).unwrap_or(false),
+                            entry.map(|entry| entry.avg_score).unwrap_or(0.0),
+                        ),
+                    );
+                }
+                Err(error) => check(&mut failures, "Scene progress replays attempts", false, &error.message),
+            }
+        }
+        Err(error) => check(&mut failures, "Scene attempt accepted", false, &error.message),
+    }
+
+    // ==================== Phase 2b: home cards (history) ====================
+
+    match authed.history() {
+        Ok(history) => {
+            let newest = history.attempts.first();
+            check(
+                &mut failures,
+                "History attempts newest-first",
+                newest.is_some_and(|attempt| !attempt.sentence_id.is_empty()),
+                &format!(
+                    "attempts={} first={} [{:.0}]",
+                    history.attempts.len(),
+                    newest.map(|attempt| attempt.sentence_id.as_str()).unwrap_or("?"),
+                    newest.map(|attempt| attempt.overall_score).unwrap_or(0.0),
+                ),
+            );
+            check(
+                &mut failures,
+                "History progress quests derived",
+                history.progress.daily_quests.len() == 3
+                    && history
+                        .progress
+                        .daily_quests
+                        .iter()
+                        .all(|quest| !quest.id.is_empty() && quest.target_count >= 1),
+                &format!(
+                    "quests={} streak={} xp={} today={}/{}",
+                    history.progress.daily_quests.len(),
+                    history.progress.streak_days,
+                    history.progress.total_xp,
+                    history.progress.today_xp,
+                    history.progress.daily_goal_xp,
+                ),
+            );
+            let today_key = {
+                let (year, month, day) =
+                    api::civil_from_days((now_millis() / 86_400_000) as i64);
+                format!("{year:04}-{month:02}-{day:02}")
+            };
+            check(
+                &mut failures,
+                "History heatmap keys include today",
+                history.progress.activity_by_date.get(&today_key).copied().unwrap_or(0) > 0,
+                &format!(
+                    "today={today_key} xp={}",
+                    history.progress.activity_by_date.get(&today_key).copied().unwrap_or(0)
+                ),
+            );
+            check(
+                &mut failures,
+                "History timeline has reference text",
+                newest.is_some_and(|attempt| !attempt.reference_text.is_empty()),
+                &format!("\"{}\"", newest.map(|attempt| attempt.reference_text.as_str()).unwrap_or("?")),
+            );
+        }
+        Err(error) => check(&mut failures, "History bundle", false, &error.message),
     }
 
     finish(failures)

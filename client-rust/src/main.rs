@@ -1,11 +1,13 @@
-//! LinguaPulse Rust desktop client — Phase 2 learning loop.
+//! LinguaPulse Rust desktop client — Phase 2b learning loop.
 //!
-//! Login → home hub (CEFR level + server-curated daily pack) → lesson
-//! library / dictation studio / word sprint / wordbook. Dictation
-//! submissions upload attempts through /api/sync/upload and push wrong
-//! words into the cloud mistake wordbook; the sprint keeps its FSRS-lite
-//! schedule locally (Flutter parity — the cloud only stores the wordbook).
-//! TTS runs on background threads and reports back over an mpsc channel.
+//! Login → home hub (CEFR level + daily pack + learning cards) → lesson
+//! library / dictation studio / word sprint / wordbook / scene trainer.
+//! Dictation submissions upload attempts through /api/sync/upload and push
+//! wrong words into the cloud mistake wordbook; the sprint keeps its
+//! FSRS-lite schedule locally (Flutter parity — the cloud only stores the
+//! wordbook). Scene turns are recorded as "scene:{id}:{turn}" dictation
+//! attempts so the cloud progress replay counts desktop training. TTS runs
+//! on background threads and reports back over an mpsc channel.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -13,8 +15,9 @@ use std::sync::mpsc::{self, Receiver, Sender};
 
 use eframe::egui;
 use lingua_pulse::api::{
-    ApiClient, AttemptRecord, DailyPracticeItem, DailyPracticeResponse, Lesson, LevelResponse,
-    LoginResponse, SyncUploadResponse, WordContextResponse, WordSprintEntry, WordSprintPage,
+    ApiClient, AttemptRecord, DailyPracticeItem, DailyPracticeResponse, HistoryResponse, Lesson,
+    LevelResponse, LoginResponse, SceneChoice, SceneDetail, SceneProgressEntry, SceneSummary,
+    ScenesResponse, SyncUploadResponse, WordContextResponse, WordSprintEntry, WordSprintPage,
     WordbookEntry,
 };
 use lingua_pulse::audio::AudioEngine;
@@ -24,6 +27,7 @@ use lingua_pulse::secure::{self, StoredSession};
 mod home_view;
 mod library_view;
 mod login_view;
+mod scenes_view;
 mod sprint_view;
 mod studio_view;
 mod wordbook_view;
@@ -45,6 +49,8 @@ pub enum View {
     Studio,
     Sprint,
     Wordbook,
+    Scenes,
+    ScenePlayer,
 }
 
 /// Which view a wordbook push should report its status to.
@@ -52,6 +58,7 @@ pub enum View {
 pub enum WordbookTarget {
     Studio,
     Sprint,
+    Scene,
 }
 
 /// Results delivered from background threads back to the UI loop.
@@ -70,11 +77,15 @@ pub enum BackgroundEvent {
         cache_id: String,
         result: Result<PathBuf, String>,
     },
-    /// Home hub payload (level + daily pack) finished loading.
+    /// Home hub payload (level + daily pack + history cards) finished loading.
     HomeLoaded {
         banner: String,
-        result: Result<(LevelResponse, DailyPracticeResponse), String>,
+        result: Box<Result<(LevelResponse, DailyPracticeResponse, HistoryResponse), String>>,
     },
+    /// Scene catalog + per-scene progress finished loading.
+    ScenesLoaded(Result<(ScenesResponse, HashMap<String, SceneProgressEntry>), String>),
+    /// One full scene detail finished loading.
+    SceneDetailLoaded(Result<SceneDetail, String>),
     /// One word-sprint page finished loading.
     SprintPageLoaded {
         page: usize,
@@ -91,8 +102,10 @@ pub enum BackgroundEvent {
         updated: usize,
         result: Result<Vec<WordbookEntry>, String>,
     },
-    /// Attempt upload finished.
+    /// Attempt upload finished (dictation studio).
     AttemptSynced(Result<SyncUploadResponse, String>),
+    /// Scene shadowing attempt upload finished (scene player).
+    SceneAttemptSynced(Result<SyncUploadResponse, String>),
     /// Wordbook mastery PUT finished (wordbook view).
     WordbookMastered(Result<Vec<WordbookEntry>, String>),
 }
@@ -149,6 +162,28 @@ pub struct PulseApp {
     pub daily_selected: Option<usize>,
     pub home_status: String,
     pub is_loading_home: bool,
+
+    // Home learning cards (Phase 2b, all cloud-derived from /history).
+    pub history: Option<HistoryResponse>,
+
+    // Scene catalog state.
+    pub scenes: Vec<SceneSummary>,
+    pub scene_progress: HashMap<String, SceneProgressEntry>,
+    pub scene_level_filter: String,
+    pub scene_list_selected: Option<usize>,
+    pub scenes_status: String,
+    pub is_loading_scenes: bool,
+
+    // Scene player state.
+    pub active_scene: Option<SceneDetail>,
+    pub scene_turn_index: usize,
+    pub scene_turn_choices: Vec<SceneChoice>,
+    pub scene_choice_slots: [usize; 3],
+    pub scene_chosen: Option<SceneChoice>,
+    pub scene_shadow_answer: String,
+    pub scene_check_result: Option<DictationCheckResult>,
+    pub scene_submitted: bool,
+    pub scene_status: String,
 
     // Word sprint state.
     pub sprint_entries: Vec<WordSprintEntry>,
@@ -207,6 +242,22 @@ impl PulseApp {
             daily_selected: None,
             home_status: String::new(),
             is_loading_home: false,
+            history: None,
+            scenes: Vec::new(),
+            scene_progress: HashMap::new(),
+            scene_level_filter: String::from("全部"),
+            scene_list_selected: None,
+            scenes_status: String::new(),
+            is_loading_scenes: false,
+            active_scene: None,
+            scene_turn_index: 0,
+            scene_turn_choices: Vec::new(),
+            scene_choice_slots: [0, 1, 2],
+            scene_chosen: None,
+            scene_shadow_answer: String::new(),
+            scene_check_result: None,
+            scene_submitted: false,
+            scene_status: String::new(),
             sprint_entries: Vec::new(),
             sprint_index: 0,
             sprint_page: 1,
@@ -311,9 +362,75 @@ impl PulseApp {
                 .map_err(|error| error.message)
                 .and_then(|level| {
                     let daily = client.daily_practice(3).map_err(|error| error.message)?;
-                    Ok((level, daily))
+                    let history = client.history().map_err(|error| error.message)?;
+                    Ok((level, daily, history))
                 });
-            let _ = tx.send(BackgroundEvent::HomeLoaded { banner, result });
+            let _ = tx.send(BackgroundEvent::HomeLoaded {
+                banner,
+                result: Box::new(result),
+            });
+        });
+    }
+
+    /// Scene catalog + per-user scene progress (catalog view entry).
+    fn spawn_scenes(&mut self) {
+        let server = self.api_server.clone();
+        let token = self.api_token.clone();
+        let tx = self.events_tx.clone();
+        self.is_loading_scenes = true;
+        self.scenes_status = String::from("正在加载场景目录…");
+        std::thread::spawn(move || {
+            let client = build_client(&server, token.as_deref());
+            let result = client
+                .scenes()
+                .map_err(|error| error.message)
+                .and_then(|body| {
+                    let progress = client.scene_progress().map_err(|error| error.message)?;
+                    Ok((body, progress.progress))
+                });
+            let _ = tx.send(BackgroundEvent::ScenesLoaded(result));
+        });
+    }
+
+    /// One full scene for the dialogue player.
+    fn spawn_scene_detail(&mut self, scene_id: String) {
+        let server = self.api_server.clone();
+        let token = self.api_token.clone();
+        let tx = self.events_tx.clone();
+        self.scenes_status = String::from("正在加载场景对话…");
+        std::thread::spawn(move || {
+            let client = build_client(&server, token.as_deref());
+            let result = client.scene_detail(&scene_id).map_err(|error| error.message);
+            let _ = tx.send(BackgroundEvent::SceneDetailLoaded(result));
+        });
+    }
+
+    /// Uploads one scene shadowing attempt bound to "scene:{id}:{turn}".
+    fn spawn_scene_attempt_sync(
+        &mut self,
+        scene_id: String,
+        turn_index: usize,
+        difficulty: String,
+        reference: String,
+        recognized: String,
+        accuracy_percent: f64,
+    ) {
+        let server = self.api_server.clone();
+        let token = self.api_token.clone();
+        let tx = self.events_tx.clone();
+        let attempt = AttemptRecord::dictation(
+            &format!("scene:{scene_id}:{turn_index}"),
+            &difficulty,
+            accuracy_percent,
+            &recognized,
+            &reference,
+        );
+        std::thread::spawn(move || {
+            let client = build_client(&server, token.as_deref());
+            let result = client
+                .sync_upload(std::slice::from_ref(&attempt))
+                .map_err(|error| error.message);
+            let _ = tx.send(BackgroundEvent::SceneAttemptSynced(result));
         });
     }
 
@@ -508,13 +625,14 @@ impl PulseApp {
             }
             BackgroundEvent::HomeLoaded { banner, result } => {
                 self.is_loading_home = false;
-                match result {
-                    Ok((level, daily)) => {
+                match *result {
+                    Ok((level, daily, history)) => {
                         let completed = daily.completed_count;
                         let total = daily.items.len();
                         self.level = Some(level);
                         self.daily = daily.items;
                         self.daily_selected = None;
+                        self.history = Some(history);
                         self.home_status =
                             format!("{banner} · 今日练习 {completed}/{total} 已完成");
                         self.view = View::Home;
@@ -525,6 +643,36 @@ impl PulseApp {
                     }
                 }
             }
+            BackgroundEvent::ScenesLoaded(result) => {
+                self.is_loading_scenes = false;
+                match result {
+                    Ok((body, progress)) => {
+                        let total = body.scenes.len();
+                        let completed = progress.values().filter(|entry| entry.completed).count();
+                        self.scenes = body.scenes;
+                        self.scene_progress = progress;
+                        self.scene_list_selected = None;
+                        self.scenes_status = format!(
+                            "共 {total} 个场景 · 已完成 {completed} 个 · 选中一个场景点击「开始场景」"
+                        );
+                    }
+                    Err(message) => {
+                        self.scenes_status = format!("❌ {message}");
+                    }
+                }
+            }
+            BackgroundEvent::SceneDetailLoaded(result) => match result {
+                Ok(scene) => {
+                    self.prepare_scene_turn(&scene, 0);
+                    self.active_scene = Some(scene);
+                    self.view = View::ScenePlayer;
+                    self.scene_status =
+                        String::from("先听 NPC 台词，再选择你的回应；选完跟读打字即可计入云端进度");
+                }
+                Err(message) => {
+                    self.scenes_status = format!("❌ {message}");
+                }
+            },
             BackgroundEvent::SprintPageLoaded { page, result } => {
                 self.is_loading_sprint = false;
                 self.sprint_page = page;
@@ -585,6 +733,7 @@ impl PulseApp {
                 match target {
                     WordbookTarget::Studio => self.studio_status.push_str(&tail),
                     WordbookTarget::Sprint => self.sprint_status.push_str(&tail),
+                    WordbookTarget::Scene => self.scene_status.push_str(&tail),
                 }
             }
             BackgroundEvent::AttemptSynced(result) => match result {
@@ -594,6 +743,15 @@ impl PulseApp {
                 }
                 Err(message) => {
                     self.studio_status.push_str(&format!(" ☁ 学习记录同步失败：{message}"));
+                }
+            },
+            BackgroundEvent::SceneAttemptSynced(result) => match result {
+                Ok(upload) => {
+                    self.scene_status
+                        .push_str(&format!(" ☁ 场景进度已同步（云端累计 {} 条）", upload.total_attempts));
+                }
+                Err(message) => {
+                    self.scene_status.push_str(&format!(" ☁ 场景进度同步失败：{message}"));
                 }
             },
             BackgroundEvent::WordbookMastered(result) => match result {
@@ -700,6 +858,19 @@ impl PulseApp {
         self.sprint_page = 1;
         self.wordbook.clear();
         self.wordbook_selected = None;
+        self.history = None;
+        self.scenes.clear();
+        self.scene_progress.clear();
+        self.scene_list_selected = None;
+        self.active_scene = None;
+        self.scene_turn_index = 0;
+        self.scene_choice_slots = [0, 1, 2];
+        self.scene_chosen = None;
+        self.scene_shadow_answer.clear();
+        self.scene_check_result = None;
+        self.scene_submitted = false;
+        self.scene_status.clear();
+        self.scenes_status.clear();
         self.view = View::Login;
         self.login_status = String::from("已退出登录");
     }
@@ -755,6 +926,8 @@ impl eframe::App for PulseApp {
                 View::Studio => self.draw_studio(ui),
                 View::Sprint => self.draw_sprint(ui),
                 View::Wordbook => self.draw_wordbook(ui),
+                View::Scenes => self.draw_scenes(ui),
+                View::ScenePlayer => self.draw_scene_player(ui),
             });
     }
 }
@@ -784,6 +957,16 @@ fn chip_view(item: &DictationWordDiff) -> (String, egui::Color32) {
 /// Cache key binding a text id to the dictation voice.
 fn cache_key(cache_id: &str) -> String {
     format!("{cache_id}|{DICTATION_VOICE}")
+}
+
+/// Char-safe truncation for button labels and list rows (CJK aware).
+pub fn truncate_label(value: &str, max_chars: usize) -> String {
+    if value.chars().count() <= max_chars {
+        value.to_owned()
+    } else {
+        let cut: String = value.chars().take(max_chars.saturating_sub(1)).collect();
+        format!("{cut}…")
+    }
 }
 
 /// Temp-file path for one synthesized MP3 (id sanitized to safe chars).

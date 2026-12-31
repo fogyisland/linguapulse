@@ -106,7 +106,26 @@ POST /api/assess/speech      （发音评估）
 - [x] 关键决策：词冲刺自评只进本地 FSRS-lite（Flutter 同构，云端只存生词本）；
       attempt mode 仅 dictation/pronunciation 两种（server 强制归一化，vocab 类不自造模式）
 
-- [ ] 2b：home 全卡片族（成就/热图/周报/每日任务/记忆强度）、场景训练器
+#### 2b · home 全卡片族 + 场景训练器 ✅ 本会话完成
+
+- [x] WPF（v0.4.0，八视图）：主页新增学习数据卡（连续天数/总经验·今日 XP/联赛排名/连击）、
+      每日任务（服务端派生 ✓ 标记）、12 周学习热图（GitHub 式五档绿色，云端 activityByDate）、
+      最近学习时间线（mode/难度/得分/课文，全部来自 GET /api/users/me/history，零本地重推导）；
+      场景训练器 = 目录（100 场景、难度筛选、云端进度徽标「✓ 已完成 · 均分」/「练习中 n/m」）
+      + 对话播放器（NPC 双语台词 + TTS、三选一回应乱序呈现 best/ok/weak + 质量反馈、
+      跟读打字强化 → LCS 校验 → attempt 上报 sentenceId `scene:{id}:{turn}`）
+      （MainWindow 新增 .Scenes.cs / .Home.cs 两个 partial）
+- [x] Rust（v0.4.0，七视图 egui）：同 scope——api.rs 新增 history/scenes/scene_progress/
+      scene_detail + Scene* 模型族 + pub civil_from_days/days_from_civil；
+      scenes_view.rs 目录+播放器（xorshift 乱序回应、跟读打字同通道上报）；home_view.rs 卡片族
+      （84 格热图 hover 提示、任务行、时间线；UTC 日期基准与 attempt localDate 一致）
+- [x] E2E 真机冒烟（voice_e2e seed 8792）：WPF 31/31 + Rust 31/31（重跑幂等）——
+      场景目录/详情形状（best,ok,weak 有序）、进度重放 turnsDone 逐次 +1（probe 场景动态选
+      未练 turn）、history 三任务派生/热图今日键/时间线 referenceText 全实证
+- [x] 关键决策：场景训练走「听写式跟读」通道（mode=dictation + scene: sentenceId 前缀），
+      服务端进度重放与 mode 无关 → 桌面端无需录音即可完整接入场景进度体系；
+      热图/任务/连胜等卡片全部云端派生，客户端只渲染不重算
+
 - [ ] 发音评估（/api/assess/speech，录音上传）
 - [ ] 绘本阅读器
 

@@ -124,6 +124,35 @@ public sealed class ApiClient : IDisposable
         return await ReadJsonOrThrowAsync<SyncUploadResponse>(response, "上传学习记录").ConfigureAwait(false);
     }
 
+    /// <summary>Learning history: recent attempts + derived progress (quests, streak, heatmap).</summary>
+    public async Task<HistoryResponse> GetHistoryAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await GetAsync("/api/users/me/history", cancellationToken);
+        return await ReadJsonOrThrowAsync<HistoryResponse>(response, "获取学习历史").ConfigureAwait(false);
+    }
+
+    /// <summary>Scene catalog (static registry, no auth required).</summary>
+    public async Task<ScenesResponse> GetScenesAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await GetAsync("/api/scenes", cancellationToken);
+        return await ReadJsonOrThrowAsync<ScenesResponse>(response, "获取场景目录").ConfigureAwait(false);
+    }
+
+    /// <summary>Per-scene progress derived by replaying attempts (login required).</summary>
+    public async Task<SceneProgressResponse> GetSceneProgressAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await GetAsync("/api/scenes/progress", cancellationToken);
+        return await ReadJsonOrThrowAsync<SceneProgressResponse>(response, "获取场景进度").ConfigureAwait(false);
+    }
+
+    /// <summary>Full scene detail (intro, roles, key phrases, dialogue turns).</summary>
+    public async Task<SceneDetail> GetSceneDetailAsync(string sceneId, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await GetAsync($"/api/scenes/{Uri.EscapeDataString(sceneId)}", cancellationToken);
+        SceneDetailResponse body = await ReadJsonOrThrowAsync<SceneDetailResponse>(response, "获取场景详情").ConfigureAwait(false);
+        return body.Scene;
+    }
+
     /// <summary>
     /// Synthesizes speech through the server Edge-TTS proxy. MP3 is the only
     /// format both the built-in Edge path and typical upstreams produce, and

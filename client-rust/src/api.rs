@@ -2,6 +2,7 @@
 //! Phase-1 surface: login, lesson list and Edge-TTS MP3 synthesis through
 //! /v1/audio/speech using the cloud account token as Bearer credential.
 
+use std::collections::HashMap;
 use std::io::Read;
 
 use serde::Deserialize;
@@ -350,7 +351,7 @@ pub fn format_unix_millis(millis: u64) -> String {
 
 /// Converts a day number since the Unix epoch to a civil (y, m, d) date
 /// (Howard Hinnant's algorithm; no external date crate needed).
-fn civil_from_days(days: i64) -> (i64, u32, u32) {
+pub fn civil_from_days(days: i64) -> (i64, u32, u32) {
     let z = days + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
     let doe = (z - era * 146_097) as u64;
@@ -363,6 +364,18 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
     (if month <= 2 { year + 1 } else { year }, month, day)
 }
 
+/// Inverse of civil_from_days (Howard Hinnant's days_from_civil): days since
+/// 1970-01-01 for a proleptic Gregorian calendar date.
+pub fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
+    let y: i64 = if month <= 2 { year - 1 } else { year };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = (month + 9) % 12;
+    let doy = (153 * mp as i64 + 2) / 5 + day as i64 - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
 /// Result of POST /api/sync/upload (progress re-derived server-side).
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -371,6 +384,227 @@ pub struct SyncUploadResponse {
     pub accepted: usize,
     #[serde(default)]
     pub total_attempts: usize,
+}
+
+// ==================== Phase 2b: home cards ====================
+
+/// One server-derived daily quest of the progress engine.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DailyQuest {
+    pub id: String,
+    pub title: String,
+    #[serde(default)]
+    pub target_count: usize,
+    #[serde(default)]
+    pub current_count: usize,
+    #[serde(default)]
+    pub reward_xp: usize,
+}
+
+impl DailyQuest {
+    /// Quest line with a ✓ marker once the target count is reached.
+    pub fn label(&self) -> String {
+        let mark = if self.current_count >= self.target_count {
+            "✓ "
+        } else {
+            "• "
+        };
+        format!(
+            "{mark}{} {}/{}（+{} XP）",
+            self.title, self.current_count, self.target_count, self.reward_xp
+        )
+    }
+}
+
+/// Cloud-derived learning progress (progress_engine.js shape).
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LearningProgress {
+    #[serde(default)]
+    pub streak_days: usize,
+    #[serde(default)]
+    pub total_xp: usize,
+    #[serde(default)]
+    pub daily_goal_xp: usize,
+    #[serde(default)]
+    pub today_xp: usize,
+    #[serde(default)]
+    pub combo_count: usize,
+    #[serde(default)]
+    pub league_name: String,
+    #[serde(default)]
+    pub league_rank: usize,
+    #[serde(default)]
+    pub xp_to_promote: usize,
+    #[serde(default)]
+    pub daily_quests: Vec<DailyQuest>,
+    #[serde(default)]
+    pub activity_by_date: HashMap<String, usize>,
+    #[serde(default)]
+    pub last_active_date: Option<String>,
+}
+
+/// One attempt in the recent-learning timeline (history endpoint).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryAttempt {
+    #[serde(default)]
+    pub sentence_id: String,
+    #[serde(default)]
+    pub mode: String,
+    #[serde(default)]
+    pub difficulty: String,
+    #[serde(default)]
+    pub overall_score: f64,
+    #[serde(default)]
+    pub reference_text: String,
+    #[serde(default)]
+    pub created_at: String,
+}
+
+/// Payload of GET /api/users/me/history: attempts + derived progress.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryResponse {
+    #[serde(default)]
+    pub user: Option<PublicUser>,
+    #[serde(default)]
+    pub attempts: Vec<HistoryAttempt>,
+    #[serde(default)]
+    pub progress: LearningProgress,
+}
+
+// ==================== Phase 2b: scene trainer ====================
+
+/// Scene summary in GET /api/scenes (static registry, no auth required).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SceneSummary {
+    pub id: String,
+    pub level: String,
+    pub category: String,
+    pub title: String,
+    #[serde(default)]
+    pub title_zh: String,
+    #[serde(default)]
+    pub minutes: usize,
+    #[serde(default)]
+    pub turn_count: usize,
+}
+
+/// Payload of GET /api/scenes.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScenesResponse {
+    #[serde(default)]
+    pub scenes: Vec<SceneSummary>,
+    #[serde(default)]
+    pub total: usize,
+}
+
+/// One per-scene progress entry derived by replaying scene attempts.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SceneProgressEntry {
+    #[serde(default)]
+    pub scene_id: String,
+    #[serde(default)]
+    pub level: String,
+    #[serde(default)]
+    pub turn_count: usize,
+    #[serde(default)]
+    pub turns_done: usize,
+    #[serde(default)]
+    pub completed: bool,
+    #[serde(default)]
+    pub avg_score: f64,
+}
+
+/// Payload of GET /api/scenes/progress (map keyed by scene id).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SceneProgressResponse {
+    #[serde(default)]
+    pub progress: HashMap<String, SceneProgressEntry>,
+}
+
+/// Bilingual dialogue line.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SceneLine {
+    #[serde(default)]
+    pub en: String,
+    #[serde(default)]
+    pub zh: String,
+}
+
+/// One selectable reply of a scene turn (quality: best/ok/weak).
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SceneChoice {
+    #[serde(default)]
+    pub en: String,
+    #[serde(default)]
+    pub zh: String,
+    #[serde(default)]
+    pub quality: String,
+    #[serde(default)]
+    pub feedback: String,
+}
+
+/// One dialogue turn: NPC line + candidate replies + speech tip.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SceneTurn {
+    #[serde(default)]
+    pub system: SceneLine,
+    #[serde(default)]
+    pub choices: Vec<SceneChoice>,
+    #[serde(default)]
+    pub speech_tip: String,
+}
+
+/// One bilingual key phrase of a scene.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SceneKeyPhrase {
+    #[serde(default)]
+    pub en: String,
+    #[serde(default)]
+    pub zh: String,
+}
+
+/// Full scene from GET /api/scenes/{id}.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SceneDetail {
+    pub id: String,
+    #[serde(default)]
+    pub level: String,
+    #[serde(default)]
+    pub category: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub title_zh: String,
+    #[serde(default)]
+    pub minutes: usize,
+    #[serde(default)]
+    pub intro: SceneLine,
+    #[serde(default)]
+    pub tips: Vec<String>,
+    #[serde(default)]
+    pub key_phrases: Vec<SceneKeyPhrase>,
+    #[serde(default)]
+    pub turns: Vec<SceneTurn>,
+}
+
+/// Payload of GET /api/scenes/{id}.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SceneDetailResponse {
+    pub scene: SceneDetail,
 }
 
 /// Generic server error body: { "error": "..." }.
@@ -579,6 +813,37 @@ impl ApiClient {
             "上传学习记录",
         )?;
         Self::parse(response, "上传学习记录")
+    }
+
+    /// Learning history: recent attempts + derived progress (quests, streak,
+    /// heatmap) — the data source of the Phase-2b home cards.
+    pub fn history(&self) -> Result<HistoryResponse, ApiError> {
+        let response = self.authed_get("/api/users/me/history", "获取学习历史")?;
+        Self::parse(response, "获取学习历史")
+    }
+
+    /// Scene catalog — a static server registry (GET /api/scenes).
+    pub fn scenes(&self) -> Result<ScenesResponse, ApiError> {
+        let response = self.authed_get("/api/scenes", "获取场景目录")?;
+        Self::parse(response, "获取场景目录")
+    }
+
+    /// Per-scene progress derived by replaying scene attempts
+    /// (GET /api/scenes/progress).
+    pub fn scene_progress(&self) -> Result<SceneProgressResponse, ApiError> {
+        let response = self.authed_get("/api/scenes/progress", "获取场景进度")?;
+        Self::parse(response, "获取场景进度")
+    }
+
+    /// Full scene detail: intro, tips, key phrases and dialogue turns
+    /// (GET /api/scenes/{id}).
+    pub fn scene_detail(&self, scene_id: &str) -> Result<SceneDetail, ApiError> {
+        let response = self.authed_get(
+            &format!("/api/scenes/{}", urlencode(scene_id)),
+            "获取场景详情",
+        )?;
+        let body: SceneDetailResponse = Self::parse(response, "获取场景详情")?;
+        Ok(body.scene)
     }
 
     /// Synthesizes speech through the server Edge-TTS proxy. MP3 is the only

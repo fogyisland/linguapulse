@@ -10,10 +10,12 @@ using LinguaPulse.Wpf.Services;
 namespace LinguaPulse.Wpf;
 
 /// <summary>
-/// Phase-2 main window shell. Owns navigation across the six views (login,
-/// home hub, lesson library, dictation studio, word sprint, wordbook) and the
-/// authentication lifecycle; feature logic lives in the partial files next to
-/// this one (MainWindow.Studio.cs / MainWindow.Sprint.cs).
+/// Phase-2b main window shell. Owns navigation across the eight views
+/// (login, home hub, lesson library, dictation studio, word sprint,
+/// wordbook, scene catalog, scene player) and the authentication
+/// lifecycle; feature logic lives in the partial files next to this one
+/// (MainWindow.Studio.cs / MainWindow.Sprint.cs / MainWindow.Scenes.cs /
+/// MainWindow.Home.cs).
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -59,7 +61,7 @@ public partial class MainWindow : Window
         await EnterHomeAsync("已恢复上次登录会话").ConfigureAwait(true);
     }
 
-    private void ShowView(Grid view)
+    private void ShowView(FrameworkElement view)
     {
         LoginPanel.Visibility = view == LoginPanel ? Visibility.Visible : Visibility.Collapsed;
         HomePanel.Visibility = view == HomePanel ? Visibility.Visible : Visibility.Collapsed;
@@ -67,6 +69,8 @@ public partial class MainWindow : Window
         StudioPanel.Visibility = view == StudioPanel ? Visibility.Visible : Visibility.Collapsed;
         SprintPanel.Visibility = view == SprintPanel ? Visibility.Visible : Visibility.Collapsed;
         WordbookPanel.Visibility = view == WordbookPanel ? Visibility.Visible : Visibility.Collapsed;
+        ScenesPanel.Visibility = view == ScenesPanel ? Visibility.Visible : Visibility.Collapsed;
+        ScenePlayerPanel.Visibility = view == ScenePlayerPanel ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static bool TryGetDifficultyFilter(ComboBox comboBox, out string difficulty)
@@ -172,9 +176,10 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Loads the CEFR level assessment and the server-curated daily practice
-    /// pack in parallel; the cloud owns both derivations (Flutter parity:
-    /// cloud_level_card + today practice pack).
+    /// Loads the CEFR level assessment, the server-curated daily practice
+    /// pack and the derived learning history (quests, streak, heatmap,
+    /// timeline) in parallel; the cloud owns all derivations (Flutter parity:
+    /// cloud_level_card + today practice pack + home cards).
     /// </summary>
     private async Task LoadHomeAsync(string banner)
     {
@@ -185,7 +190,8 @@ public partial class MainWindow : Window
         {
             Task<LevelAssessment> levelTask = apiClient.GetLevelAsync();
             Task<DailyPracticeResponse> dailyTask = apiClient.GetDailyPracticeAsync(3);
-            await Task.WhenAll(levelTask, dailyTask).ConfigureAwait(true);
+            Task<HistoryResponse> historyTask = apiClient.GetHistoryAsync();
+            await Task.WhenAll(levelTask, dailyTask, historyTask).ConfigureAwait(true);
 
             LevelAssessment level = levelTask.Result;
             LevelBadgeText.Text = "CEFR " + (string.IsNullOrEmpty(level.CefrLevel) ? "—" : level.CefrLevel);
@@ -213,6 +219,7 @@ public partial class MainWindow : Window
             DailyPracticeList.ItemsSource = rows;
             HomeDictationButton.IsEnabled = rows.Count > 0;
             HomeStatusText.Text = $"{banner} · 今日练习 {daily.CompletedCount}/{daily.Items.Count} 已完成";
+            RenderHomeCards(historyTask.Result);
         }
         catch (Exception error) when (error is HttpRequestException or InvalidOperationException or TaskCanceledException)
         {
@@ -270,6 +277,12 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void OnOpenScenesClick(object sender, RoutedEventArgs e)
+    {
+        ShowView(ScenesPanel);
+        await LoadScenesAsync().ConfigureAwait(true);
+    }
+
     private async void OnOpenWordbookClick(object sender, RoutedEventArgs e)
     {
         ShowView(WordbookPanel);
@@ -288,6 +301,7 @@ public partial class MainWindow : Window
         sprintEntries = [];
         sprintTotal = 0;
         sprintPage = 1;
+        ResetSceneState();
         LessonsList.ItemsSource = null;
         DailyPracticeList.ItemsSource = null;
         WordbookList.ItemsSource = null;
@@ -295,6 +309,7 @@ public partial class MainWindow : Window
         LevelDetailText.Text = string.Empty;
         HomeUserText.Text = string.Empty;
         HomeDictationButton.IsEnabled = false;
+        ClearHomeCards();
         ShowView(LoginPanel);
         ShowLoginStatus("已退出登录");
     }

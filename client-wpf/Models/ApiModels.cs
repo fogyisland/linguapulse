@@ -390,3 +390,246 @@ public sealed class SyncUploadResponse
     [JsonPropertyName("totalAttempts")]
     public int TotalAttempts { get; set; }
 }
+
+// ==================== Phase 2b: home cards ====================
+
+/// <summary>One server-derived daily quest of the progress engine.</summary>
+public sealed class DailyQuest
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = string.Empty;
+
+    [JsonPropertyName("title")]
+    public string Title { get; set; } = string.Empty;
+
+    [JsonPropertyName("targetCount")]
+    public int TargetCount { get; set; }
+
+    [JsonPropertyName("currentCount")]
+    public int CurrentCount { get; set; }
+
+    [JsonPropertyName("rewardXp")]
+    public int RewardXp { get; set; }
+}
+
+/// <summary>Cloud-derived learning progress (progress_engine.js shape).</summary>
+public sealed class LearningProgress
+{
+    [JsonPropertyName("streakDays")]
+    public int StreakDays { get; set; }
+
+    [JsonPropertyName("totalXp")]
+    public int TotalXp { get; set; }
+
+    [JsonPropertyName("dailyGoalXp")]
+    public int DailyGoalXp { get; set; }
+
+    [JsonPropertyName("todayXp")]
+    public int TodayXp { get; set; }
+
+    [JsonPropertyName("comboCount")]
+    public int ComboCount { get; set; }
+
+    [JsonPropertyName("leagueName")]
+    public string LeagueName { get; set; } = string.Empty;
+
+    [JsonPropertyName("leagueRank")]
+    public int LeagueRank { get; set; }
+
+    [JsonPropertyName("xpToPromote")]
+    public int XpToPromote { get; set; }
+
+    [JsonPropertyName("dailyQuests")]
+    public List<DailyQuest> DailyQuests { get; set; } = [];
+
+    [JsonPropertyName("activityByDate")]
+    public Dictionary<string, int> ActivityByDate { get; set; } = [];
+
+    [JsonPropertyName("lastActiveDate")]
+    public string? LastActiveDate { get; set; }
+}
+
+/// <summary>One attempt in the recent-learning timeline (history endpoint).</summary>
+public sealed class HistoryAttempt
+{
+    [JsonPropertyName("sentenceId")]
+    public string SentenceId { get; set; } = string.Empty;
+
+    [JsonPropertyName("mode")]
+    public string Mode { get; set; } = string.Empty;
+
+    [JsonPropertyName("difficulty")]
+    public string Difficulty { get; set; } = string.Empty;
+
+    [JsonPropertyName("overallScore")]
+    public double OverallScore { get; set; }
+
+    [JsonPropertyName("referenceText")]
+    public string ReferenceText { get; set; } = string.Empty;
+
+    [JsonPropertyName("createdAt")]
+    public string CreatedAt { get; set; } = string.Empty;
+}
+
+/// <summary>Payload of GET /api/users/me/history.</summary>
+public sealed class HistoryResponse
+{
+    [JsonPropertyName("attempts")]
+    public List<HistoryAttempt> Attempts { get; set; } = [];
+
+    [JsonPropertyName("progress")]
+    public LearningProgress Progress { get; set; } = new();
+}
+
+// ==================== Phase 2b: scene trainer ====================
+
+/// <summary>Scene summary in GET /api/scenes.</summary>
+public sealed class SceneSummary
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = string.Empty;
+
+    [JsonPropertyName("level")]
+    public string Level { get; set; } = string.Empty;
+
+    [JsonPropertyName("category")]
+    public string Category { get; set; } = string.Empty;
+
+    [JsonPropertyName("title")]
+    public string Title { get; set; } = string.Empty;
+
+    [JsonPropertyName("titleZh")]
+    public string TitleZh { get; set; } = string.Empty;
+
+    [JsonPropertyName("minutes")]
+    public int Minutes { get; set; }
+
+    [JsonPropertyName("turnCount")]
+    public int TurnCount { get; set; }
+}
+
+/// <summary>Payload of GET /api/scenes.</summary>
+public sealed class ScenesResponse
+{
+    [JsonPropertyName("scenes")]
+    public List<SceneSummary> Scenes { get; set; } = [];
+
+    [JsonPropertyName("total")]
+    public int Total { get; set; }
+}
+
+/// <summary>One per-scene progress entry (server replays attempts).</summary>
+public sealed class SceneProgressEntry
+{
+    [JsonPropertyName("sceneId")]
+    public string SceneId { get; set; } = string.Empty;
+
+    [JsonPropertyName("turnCount")]
+    public int TurnCount { get; set; }
+
+    [JsonPropertyName("turnsDone")]
+    public int TurnsDone { get; set; }
+
+    [JsonPropertyName("completed")]
+    public bool Completed { get; set; }
+
+    [JsonPropertyName("avgScore")]
+    public double AvgScore { get; set; }
+}
+
+/// <summary>Payload of GET /api/scenes/progress.</summary>
+public sealed class SceneProgressResponse
+{
+    [JsonPropertyName("progress")]
+    public Dictionary<string, SceneProgressEntry> Progress { get; set; } = [];
+}
+
+/// <summary>One selectable reply of a scene turn (quality: best/ok/weak).</summary>
+public sealed class SceneChoice
+{
+    [JsonPropertyName("en")]
+    public string En { get; set; } = string.Empty;
+
+    [JsonPropertyName("zh")]
+    public string Zh { get; set; } = string.Empty;
+
+    [JsonPropertyName("quality")]
+    public string Quality { get; set; } = string.Empty;
+
+    [JsonPropertyName("feedback")]
+    public string Feedback { get; set; } = string.Empty;
+}
+
+/// <summary>One dialogue turn: NPC line + candidate replies + speech tip.</summary>
+public sealed class SceneTurn
+{
+    [JsonPropertyName("system")]
+    public SceneLine System { get; set; } = new();
+
+    [JsonPropertyName("choices")]
+    public List<SceneChoice> Choices { get; set; } = [];
+
+    [JsonPropertyName("speechTip")]
+    public string SpeechTip { get; set; } = string.Empty;
+}
+
+/// <summary>Bilingual NPC line.</summary>
+public sealed class SceneLine
+{
+    [JsonPropertyName("en")]
+    public string En { get; set; } = string.Empty;
+
+    [JsonPropertyName("zh")]
+    public string Zh { get; set; } = string.Empty;
+}
+
+/// <summary>One bilingual key phrase of a scene.</summary>
+public sealed class SceneKeyPhrase
+{
+    [JsonPropertyName("en")]
+    public string En { get; set; } = string.Empty;
+
+    [JsonPropertyName("zh")]
+    public string Zh { get; set; } = string.Empty;
+}
+
+/// <summary>Full scene from GET /api/scenes/{id}.</summary>
+public sealed class SceneDetail
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = string.Empty;
+
+    [JsonPropertyName("level")]
+    public string Level { get; set; } = string.Empty;
+
+    [JsonPropertyName("category")]
+    public string Category { get; set; } = string.Empty;
+
+    [JsonPropertyName("title")]
+    public string Title { get; set; } = string.Empty;
+
+    [JsonPropertyName("titleZh")]
+    public string TitleZh { get; set; } = string.Empty;
+
+    [JsonPropertyName("minutes")]
+    public int Minutes { get; set; }
+
+    [JsonPropertyName("intro")]
+    public SceneLine Intro { get; set; } = new();
+
+    [JsonPropertyName("tips")]
+    public List<string> Tips { get; set; } = [];
+
+    [JsonPropertyName("keyPhrases")]
+    public List<SceneKeyPhrase> KeyPhrases { get; set; } = [];
+
+    [JsonPropertyName("turns")]
+    public List<SceneTurn> Turns { get; set; } = [];
+}
+
+/// <summary>Payload of GET /api/scenes/{id}.</summary>
+public sealed class SceneDetailResponse
+{
+    [JsonPropertyName("scene")]
+    public SceneDetail Scene { get; set; } = new();
+}

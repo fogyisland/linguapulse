@@ -65,6 +65,8 @@ server/data/init-state.json
 server/data/
 client-wpf/bin/
 client-wpf/obj/
+client-wpf/LinguaPulse.Wpf.Tests/bin/
+client-wpf/LinguaPulse.Wpf.Tests/obj/
 client-rust/target/
 server/releases/
 

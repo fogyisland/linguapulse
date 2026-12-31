@@ -1,10 +1,13 @@
 //! Home hub view: CEFR level card + server-curated daily practice pack +
-//! entry buttons to the four feature views.
+//! Phase-2b learning cards (streak / XP / quests / heatmap / timeline — all
+//! cloud-derived from GET /api/users/me/history) + entry buttons.
+
+use std::collections::HashMap;
 
 use eframe::egui;
-use lingua_pulse::api::{DailyPracticeItem, Lesson};
+use lingua_pulse::api::{DailyPracticeItem, HistoryResponse, Lesson};
 
-use crate::{PulseApp, View};
+use crate::{truncate_label, PulseApp, View};
 
 impl PulseApp {
     pub fn draw_home(&mut self, ui: &mut egui::Ui) {
@@ -138,12 +141,176 @@ impl PulseApp {
                     self.spawn_sprint_page(1);
                 }
             }
+            if ui.button("场景训练").clicked() {
+                self.view = View::Scenes;
+                self.spawn_scenes();
+            }
             if ui.button("生词本").clicked() {
                 self.view = View::Wordbook;
                 self.spawn_wordbook_load();
             }
         });
+
+        self.draw_home_cards(ui);
     }
+
+    /// Phase-2b learning cards: data card, 12-week heatmap, recent timeline.
+    fn draw_home_cards(&mut self, ui: &mut egui::Ui) {
+        let Some(history) = self.history.clone() else {
+            return;
+        };
+        let progress = history.progress.clone();
+        ui.add_space(14.0);
+
+        egui::Frame::default()
+            .fill(egui::Color32::WHITE)
+            .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(0xE5, 0xE7, 0xEB)))
+            .inner_margin(egui::Margin::symmetric(14, 10))
+            .corner_radius(8.0)
+            .show(ui, |ui| {
+                ui.label(egui::RichText::new("学习数据").strong().size(15.0));
+                ui.add_space(4.0);
+                ui.horizontal_wrapped(|ui| {
+                    let streak = if progress.streak_days > 0 {
+                        format!("🔥 连续学习 {} 天", progress.streak_days)
+                    } else {
+                        String::from("🔥 今天练一句，点亮连续学习")
+                    };
+                    ui.label(
+                        egui::RichText::new(streak)
+                            .strong()
+                            .color(egui::Color32::from_rgb(0xB4, 0x53, 0x09)),
+                    );
+                    ui.label(
+                        egui::RichText::new(format!(
+                            "⚡ 总经验 {} · 今日 {}/{}",
+                            progress.total_xp, progress.today_xp, progress.daily_goal_xp
+                        ))
+                        .strong()
+                        .color(egui::Color32::from_rgb(0x43, 0x38, 0xCA)),
+                    );
+                    if !progress.league_name.is_empty() {
+                        ui.label(egui::RichText::new(format!(
+                            "{} 第 {} 名 · 晋级还差 {} XP",
+                            progress.league_name, progress.league_rank, progress.xp_to_promote
+                        )).weak());
+                    }
+                    if progress.combo_count > 0 {
+                        ui.label(egui::RichText::new(format!("连击 ×{}", progress.combo_count)).weak());
+                    }
+                });
+                ui.add_space(6.0);
+                let quests = if progress.daily_quests.is_empty() {
+                    String::from("今日暂无任务，完成一次听写即可解锁")
+                } else {
+                    progress
+                        .daily_quests
+                        .iter()
+                        .map(|quest| quest.label())
+                        .collect::<Vec<_>>()
+                        .join("；")
+                };
+                ui.label(
+                    egui::RichText::new(quests)
+                        .color(egui::Color32::from_rgb(0x06, 0x5F, 0x46)),
+                );
+            });
+        ui.add_space(10.0);
+
+        ui.label(
+            egui::RichText::new("学习热图（近 12 周 · XP）")
+                .strong()
+                .size(13.0),
+        );
+        ui.add_space(4.0);
+        let cells = heatmap_cells(&progress.activity_by_date);
+        ui.horizontal_wrapped(|ui| {
+            for (tooltip, color) in cells {
+                let cell = ui.add_sized([14.0, 14.0], egui::Button::new("").fill(color));
+                cell.on_hover_text(tooltip);
+            }
+        });
+        ui.add_space(10.0);
+
+        ui.label(
+            egui::RichText::new("最近学习")
+                .strong()
+                .size(13.0),
+        );
+        ui.add_space(2.0);
+        for line in timeline_lines(&history) {
+            ui.label(egui::RichText::new(line).weak());
+        }
+    }
+}
+
+/// One 84-cell heatmap square: tooltip + intensity color.
+fn heatmap_cells(activity: &HashMap<String, usize>) -> Vec<(String, egui::Color32)> {
+    let millis = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as u64)
+        .unwrap_or(0);
+    let (today_year, today_month, today_day) =
+        lingua_pulse::api::civil_from_days((millis / 86_400_000) as i64);
+    let today_days = lingua_pulse::api::days_from_civil(today_year, today_month, today_day);
+    let mut cells = Vec::with_capacity(84);
+    for offset in (0..84).rev() {
+        let (year, month, day) = lingua_pulse::api::civil_from_days(today_days - offset);
+        let key = format!("{year:04}-{month:02}-{day:02}");
+        let xp = activity.get(&key).copied().unwrap_or(0);
+        let color = heatmap_color(xp);
+        cells.push((format!("{key} · {xp} XP"), color));
+    }
+    cells
+}
+
+/// Five-step intensity scale (zero → darkest green), WPF parity.
+fn heatmap_color(xp: usize) -> egui::Color32 {
+    match xp {
+        0 => egui::Color32::from_rgb(0xEB, 0xED, 0xF0),
+        1..=9 => egui::Color32::from_rgb(0x9B, 0xE9, 0xA8),
+        10..=19 => egui::Color32::from_rgb(0x40, 0xC4, 0x63),
+        20..=39 => egui::Color32::from_rgb(0x30, 0xA1, 0x4E),
+        _ => egui::Color32::from_rgb(0x21, 0x6E, 0x39),
+    }
+}
+
+/// Recent-learning timeline lines (newest first, server-ordered).
+fn timeline_lines(history: &HistoryResponse) -> Vec<String> {
+    if history.attempts.is_empty() {
+        return vec![String::from("还没有学习记录 —— 从今日练习包开始第一句吧")];
+    }
+    history
+        .attempts
+        .iter()
+        .take(10)
+        .map(|attempt| {
+            // Server ISO "2026-12-30T23:50:46.789Z" → "12-30 23:50".
+            let time = if attempt.created_at.len() >= 16 {
+                attempt.created_at[5..16].replace('T', " ")
+            } else {
+                String::from("—")
+            };
+            let mode = if attempt.mode == "dictation" {
+                "听写"
+            } else {
+                "跟读"
+            };
+            let sentence = if attempt.reference_text.is_empty() {
+                attempt.sentence_id.clone()
+            } else {
+                attempt.reference_text.clone()
+            };
+            format!(
+                "{} · {} · {} · {:.0} 分 · {}",
+                time,
+                mode,
+                attempt.difficulty,
+                attempt.overall_score,
+                truncate_label(&sentence, 56)
+            )
+        })
+        .collect()
 }
 
 /// One daily-pack row: 【难度】正文 — 状态（完成打勾/今日最佳/未开始）。
