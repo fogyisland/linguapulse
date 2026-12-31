@@ -1392,3 +1392,14 @@ MSVC linker 输出，说明此前成功构建实际走的就是 msvc）。另：
 **版本四处同步**：0.6.0→0.7.0（csproj/XAML 标签/Cargo.toml/login_view）。
 **收尾状态**：未涉 server（零改动），不跑 copy-to-up.py；checklist 3.1/3.2 已勾、
 3.3 打包待做；commit 7890df3 已推送；E2E 服务器已停。
+
+**Phase 3.3 打包收尾（同日续）**：新增 scripts/build_desktop_releases.ps1（质量
+门禁前置：cargo test+clippy -D warnings + dotnet test，任一失败禁止打包）+
+client-wpf/installer.iss（AppId 固定 GUID，/DMyAppVersion 由脚本从 csproj 注入，
+iss 内 #ifndef 兜底；OutputDir 相对 iss 文件目录——曾写成 ..\.. 越过 repo 根到
+D:\ToolDevelop\build，已修为 ..\build）。Inno Setup 6.7.3 经 winget
+JRSoftware.InnoSetup 安装（ISCC 在 %LOCALAPPDATA%\Programs\Inno Setup 6）。产物：
+WPF LinguaPulse.Setup.v0.7.0.exe 48.8 MB（self-contained 160MB→lzma2/max）、
+Rust LinguaPulse.Rust.v0.7.0.zip 7.7 MB，均在 build/releases/desktop/（已
+gitignore）。cargo 全链路改用 +stable-x86_64-pc-windows-msvc 且 rustup default
+已切回 msvc（对齐 checklist Phase 0 记载）。checklist Phase 3 三项全勾。

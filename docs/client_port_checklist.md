@@ -175,7 +175,10 @@ POST /api/assess/speech      （发音评估）
 - [x] about / 捐赠（GET /api/about + /api/donations/summary 公开端点，离线降级
       本地文案；每日任务/成就已在 Phase 2b home hub 覆盖）：双端 About 视图
       （项目/作者/支持项目/目标进度）
-- [ ] 打包：WPF→Inno Setup .exe（发布白名单已收）；Rust→单 exe zip（同白名单）
+- [x] 打包（scripts/build_desktop_releases.ps1，质量门禁前置）：WPF→dotnet
+      publish self-contained win-x64→Inno Setup installer.iss→
+      LinguaPulse.Setup.v0.7.0.exe（48.8 MB，lzma2/max）；Rust→release 单
+      exe→LinguaPulse.Rust.v0.7.0.zip（7.7 MB）；产物 build/releases/desktop/
 
 ## 构建命令（速查）
 
