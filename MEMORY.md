@@ -1578,3 +1578,21 @@ speakChineseText→speak(zh-CN) ✓、零 console 错误 ✓。测试注意：�
 wordsprint 中文播报走站点配置；Chrome 无晓晓本地语音时回退任意 zh 语音是
 speechSynthesis 固有限制（Edge 可精确命中）。门禁第 8 轮全绿，rar sha256
 `00b5bead…`，Up/server 3871 文件。
+
+## 6.57 故事/课程朗读 lang 同步 + 中文音色读英文确认（2026-12-31）
+
+用户问：故事朗读英文走默认英文，中文音色能读英文吗？核查结论：
+- 故事语料 604 个 / 7282 句朗读文本 **0 句含中文**（translation 仅显示），
+  英文链路永远正确。
+- zh 神经音色支持中英混读；个人朗读音色设为 zh 且该语音已安装时，故事朗读
+  会用它（用户显式选择，E2E 实测 Yunxi 命中）；**未安装该说话人时回退英文
+  自然语音启发式**（不会乱用任意 zh 语音）——resolveEnglishVoice 的防御性
+  行为，意外之喜。
+- 修复真实不一致：故事朗读（单句+自动连播）与课程 studio 硬编码
+  utter.lang='en-US'，即使 voice 是 zh 也不同步——部分引擎按 lang 标签发音
+  会乱。现与 speakWord/speakChineseText 一致：voice.lang 覆盖 utter.lang。
+
+E2E 验证（桩语音列表）：个人 zh 朗读音色+已安装 → 故事=云希 ✓；配置了 zh
+说话人但未安装 → 回退 Aria ✓；个人留空 → 站点链 Ava→Aria ✓；studio
+resolveEnglishVoice 同行为 ✓。node --check 全绿。门禁第 9 轮，rar sha256
+`81f60601…`。
