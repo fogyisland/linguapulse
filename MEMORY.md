@@ -1403,3 +1403,19 @@ WPF LinguaPulse.Setup.v0.7.0.exe 48.8 MB（self-contained 160MB→lzma2/max）�
 Rust LinguaPulse.Rust.v0.7.0.zip 7.7 MB，均在 build/releases/desktop/（已
 gitignore）。cargo 全链路改用 +stable-x86_64-pc-windows-msvc 且 rustup default
 已切回 msvc（对齐 checklist Phase 0 记载）。checklist Phase 3 三项全勾。
+
+
+## 6.50 Flutter 品牌蓝对齐 Apple #0071E3（2026-12-31）
+
+**四端品牌色收口**：AppTheme.brandBlue #2563EB（Tailwind 蓝）→ #0071E3（Apple
+蓝），一处常量改动，Material seed 自动派生全套明暗 scheme，difficultyColor
+B1 级与默认 accent 跟随。至此四端统一：server 门户 --blue #0071e3（267da4a
+Apple HIG re-theme）、WPF BrandBrush、Rust 级别色、Flutter seed 全部 #0071E3。
+ink/muted/indigo 等其余 token 未动（最小 diff 原则）。
+
+**验证**：flutter analyze 零问题（test/ 无旧色值引用）；androidMobile 与
+desktopTablet 双入口 split-per-abi 重打包（lingua_pulse-release.jks 正式签名），
+产物已归位 build/releases/android_mobile 与 android_tablet（HD 前缀命名）。
+**git 推送**：本机代理 127.0.0.1:10808 挂起时用 `git -c http.proxy= -c
+https.proxy= push` 单次绕过（不动全局配置），commit 8232e05 已推。
+
