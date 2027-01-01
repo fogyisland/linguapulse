@@ -1768,3 +1768,17 @@ E2E（真词库 + 桩 FSRS 卡 9 项）：smart 默认 ✓；展示词标记 see
   场景复跑全过。测试教训：完成态注入必须与既有 seen 存储合并——被过滤
   出当前 items 的词不在遍历范围内，覆盖式写入会漏掉它们。门禁第 15 轮
   全绿，rar sha256 `40940f0a…`。
+
+## 6.65 补上 /robots.txt（2027-01-01）
+
+6.x 以来挂着的可选项清掉：/robots.txt 由 404 改为静态策略页，路由置于
+init 门禁之前（爬虫无会话也得拿到真实响应）。门户工作区可爬，/api/、
+/v1/（TTS 代理）、/mcp、/init（安装器）、/admin、/assets/、
+/portal-assets/（内容哈希内部资源）全部 Disallow。刻意不写绝对域名，
+任何部署域通用；Cache-Control: public, max-age=86400。
+
+本地 E2E 种子服务器验证：200 + text/plain + 缓存头 + 策略正文正确；
+游客播报防护回归（无同源 Referer 403 / 带 Referer 200 audio/mpeg）。
+门禁第 16 轮全绿，rar sha256 `1fbe3172…`（与 6.63/6.64 同包部署即可）。
+线上探测：/wordsprint 无「智能复习」按钮、/robots.txt 404——线上仍是
+旧包（5d7e8f6d 时代，6.61+MySQL 线），6.63/6.64/6.65 需要本次新包。
