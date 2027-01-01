@@ -34,7 +34,11 @@ import {
   getSpeechConfig,
   parseSpeechRequest,
 } from './speech_assessment.js';
-import { handleTtsSpeech, handleNarrationRequest } from './tts_proxy.js';
+import {
+  handleTtsSpeech,
+  handleNarrationRequest,
+  handleEnglishNarrationRequest,
+} from './tts_proxy.js';
 import { listAsrModels } from './asr_models.js';
 import { listTtsModels } from './tts_models.js';
 import { readVoiceCatalog, refreshVoiceCatalog, startVoiceCatalogScheduler } from './voice_catalog.js';
@@ -310,6 +314,19 @@ export function createApp(initialStore, options = {}) {
           url,
           resolveNarrationVoice: async () =>
             (await resolvePublicSiteInfo(store, init)).chineseVoice,
+        });
+      }
+
+      // Public English sentence narration (story reading) for signed-out
+      // visitors: arbitrary short English text, site reading voice resolved
+      // server-side, same-host guard + rate limit + disk cache as /zh.
+      if (pathName === '/api/narration/en') {
+        return handleEnglishNarrationRequest(req, res, {
+          url,
+          resolveNarrationVoice: async () => {
+            const site = await resolvePublicSiteInfo(store, init);
+            return site.readingVoice || site.defaultVoice;
+          },
         });
       }
 

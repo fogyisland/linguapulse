@@ -167,50 +167,44 @@ function toggleSlowSpeak() {
   speakCurrent(0.75);
 }
 
-function speakCurrent(rate) {
+/** Reads the current lesson with the unified cloud-first voice (same neural
+ *  sound on every device), scene-aware: dialogue-track lessons use the
+ *  dialogue voice, everything else the reading voice. Falls back to local
+ *  speechSynthesis when the cloud is unreachable. */
+async function speakCurrent(rate) {
   const l = currentLesson();
   if (!l) return;
-  if (!('speechSynthesis' in window)) { toast('当前浏览器不支持语音合成，请使用 Edge TTS 或手机端', 'warn'); return; }
   if (typeof rate !== 'number') rate = state.speed;
   state.speed = rate;
-  window.speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(l.text);
-  utter.lang = 'en-US';
-  utter.rate = rate;
-  utter.pitch = 1;
   const scene = typeof voiceSceneForLesson === 'function' ? voiceSceneForLesson(l) : 'reading';
-  const voice = resolveEnglishVoice(
-    typeof voiceNameForScene === 'function' ? voiceNameForScene(scene) : '',
-  );
-  if (voice) {
-    utter.voice = voice;
-    // Keep the lang tag in sync with the assigned voice (a zh voice reading
-    // English content must not advertise en-US to the engine).
-    if (voice.lang) utter.lang = voice.lang;
-  }
-  utter.onstart = () => {
-    state.isSpeaking = true;
-    $id('playBtn').innerHTML = lpIcon('stop', 12) + ' 停止';
-    dicWave.setMode('play');
-    if (activeTab() === 'speaking') spkWave.setMode('play');
-  };
-  const finish = () => {
+  const finishUi = () => {
     state.isSpeaking = false;
     $id('playBtn').innerHTML = lpIcon('play', 13) + ' 朗读';
     dicWave.setMode('idle');
     spkWave.setMode('idle');
-    if ($id('dicLoop').checked && activeTab() === 'dictation' && utter.okToLoop) {
-      setTimeout(() => { if (activeTab() === 'dictation') speakCurrent(rate); }, 550);
-    }
   };
-  utter.okToLoop = true;
-  utter.onend = finish;
-  utter.onerror = finish;
-  window.speechSynthesis.speak(utter);
+  const completed = await speakEnglishSentence(l.text, {
+    scene,
+    rate,
+    onStart: () => {
+      state.isSpeaking = true;
+      $id('playBtn').innerHTML = lpIcon('stop', 12) + ' 停止';
+      dicWave.setMode('play');
+      if (activeTab() === 'speaking') spkWave.setMode('play');
+    },
+    onEnd: () => {
+      finishUi();
+      if ($id('dicLoop').checked && activeTab() === 'dictation') {
+        setTimeout(() => { if (activeTab() === 'dictation') speakCurrent(rate); }, 550);
+      }
+    },
+  });
+  if (!completed) finishUi();
 }
 
 function stopSpeak() {
   state.isSpeaking = false;
+  if (typeof stopEnglishSentencePlayback === 'function') stopEnglishSentencePlayback();
   if ('speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }

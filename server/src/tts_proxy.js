@@ -335,6 +335,12 @@ export async function handleNarrationRequest(req, res, { url, resolveNarrationVo
     response_format: 'mp3',
     speed: 1.05,
   };
+  await serveNarrationAudio(res, payload);
+}
+
+/** Shared tail of the public narration endpoints: disk-cache lookup, upstream
+ *  synthesis, cache write and audio delivery. */
+async function serveNarrationAudio(res, payload) {
   const cacheConfig = getCacheConfig();
   const cacheKey = buildCacheKey(payload);
 
@@ -373,6 +379,91 @@ export async function handleNarrationRequest(req, res, { url, resolveNarrationVo
     logUpstreamFailure(error);
     sendJsonResponse(res, 502, { error: 'Edge TTS upstream unavailable' });
   }
+}
+
+/** The public English endpoint serves arbitrary portal sentences (story
+ *  pages), so unlike the zh whitelist the text itself is validated: plain
+ *  English with a hard length cap. CJK copy belongs to the zh endpoint. */
+const ENGLISH_NARRATION_MAX_TEXT_LENGTH = 240;
+const ENGLISH_NARRATION_TEXT_PATTERN =
+  /^[\x20-\x7E\u2018\u2019\u201C\u201D\u2013\u2014\u2026]+$/;
+const DEFAULT_ENGLISH_VOICE = 'en-US-AriaNeural';
+
+/**
+ * Handles `GET /api/narration/en?text=...&speed=...` - public narration of
+ * short English sentences (story reading) for signed-out visitors, so every
+ * browser hears the same neural voice instead of its own system TTS. The
+ * voice always resolves from the site configuration, never from the caller;
+ * the endpoint is guarded like the zh one (same-host Referer, per-IP rate
+ * limit) and reuses the same disk cache, so repeated pages synthesize once.
+ *
+ * @param {import('node:http').IncomingMessage} req
+ * @param {import('node:http').ServerResponse} res
+ * @param {{ url: URL, resolveNarrationVoice?: () => Promise<string|undefined> }} context
+ */
+export async function handleEnglishNarrationRequest(req, res, { url, resolveNarrationVoice }) {
+  if (req.method !== 'GET') {
+    sendJsonResponse(res, 405, { error: 'Method not allowed' }, { Allow: 'GET' });
+    return;
+  }
+
+  if (!isSameHostReferer(req)) {
+    sendJsonResponse(res, 403, {
+      error: 'public narration is restricted to same-site portal pages',
+    });
+    return;
+  }
+
+  const text = String(url.searchParams.get('text') || '').trim();
+  if (!text || text.length > ENGLISH_NARRATION_MAX_TEXT_LENGTH) {
+    sendJsonResponse(res, 400, { error: 'text is required (max 240 chars)' });
+    return;
+  }
+  if (!ENGLISH_NARRATION_TEXT_PATTERN.test(text)) {
+    sendJsonResponse(res, 400, { error: 'text must be plain English sentences' });
+    return;
+  }
+
+  const rawSpeed = Number(url.searchParams.get('speed'));
+  const speed = Number.isFinite(rawSpeed) && rawSpeed > 0
+    ? Math.min(1.5, Math.max(0.5, Math.round(rawSpeed * 100) / 100))
+    : 1;
+
+  const ip = getClientIp(req);
+  const rateLimit = checkRateLimit(`narration-en:${ip}`);
+  if (!rateLimit.allowed) {
+    sendJsonResponse(
+      res,
+      429,
+      { error: 'Too many TTS requests, please retry later' },
+      { 'Retry-After': String(rateLimit.retryAfterSeconds) },
+    );
+    return;
+  }
+
+  let voice = DEFAULT_ENGLISH_VOICE;
+  if (typeof resolveNarrationVoice === 'function') {
+    try {
+      const resolved = await resolveNarrationVoice();
+      if (typeof resolved === 'string' && VOICE_PATTERN.test(resolved.trim())) {
+        voice = resolved.trim();
+      }
+    } catch (error) {
+      console.error(
+        '[edge-tts] English narration voice resolution failed:',
+        error?.message || error,
+      );
+    }
+  }
+
+  const payload = {
+    model: 'tts-1',
+    input: text,
+    voice,
+    response_format: 'mp3',
+    speed,
+  };
+  await serveNarrationAudio(res, payload);
 }
 
 function detectAudioContentType(audio, fallback) {

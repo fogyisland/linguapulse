@@ -557,6 +557,7 @@ function toggleSceneMic() {
     if (input) input.focus();
     return;
   }
+  if (typeof stopEnglishSentencePlayback === 'function') stopEnglishSentencePlayback();
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   sceneRec = new SR();
   sceneRec.lang = 'en-US';
@@ -606,6 +607,7 @@ function stopSceneMic(autoSubmit) {
 /** Leaving the workspace (or starting narration elsewhere) releases the mic. */
 function stopScenePlayback() {
   if (sceneMicActive || sceneRec) stopSceneMic(false);
+  if (typeof stopEnglishSentencePlayback === 'function') stopEnglishSentencePlayback();
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 

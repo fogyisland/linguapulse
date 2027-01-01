@@ -604,10 +604,24 @@ function renderVocabulary(items) {
     '</div>').join('');
 }
 
+/** Speaks a single word with the unified reading voice (cloud-first, same
+ *  sound on every device). Vocabulary, word sprint and the wordbook share
+ *  this entry point; `scene` picks the dialogue voice for conversational
+ *  phrases, the reading voice otherwise. */
 function speakWord(word, scene) {
+  const content = String(word || '').trim();
+  if (!content) return;
+  if (typeof speakEnglishSentence === 'function') {
+    speakEnglishSentence(content, {
+      scene: scene === 'dialogue' ? 'dialogue' : 'reading',
+      rate: 0.9,
+    });
+    return;
+  }
+  // Defensive fallback when client_core.js failed to load.
   if (!('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(word);
+  const utter = new SpeechSynthesisUtterance(content);
   utter.lang = 'en-US';
   utter.rate = 0.9;
   if (typeof resolveEnglishVoice === 'function') {
@@ -825,18 +839,6 @@ function preloadStoryImage(src) {
   img.src = src;
 }
 
-/** Picks the story narration voice: configured reading voice first, then
- *  the best natural English voice exposed by the browser. */
-function pickStoryVoice() {
-  const configured = typeof voiceNameForScene === 'function' ? voiceNameForScene('reading') : '';
-  if (typeof resolveEnglishVoice === 'function') {
-    const resolved = resolveEnglishVoice(configured);
-    if (resolved) return resolved;
-  }
-  return window.speechSynthesis.getVoices().find((v) =>
-    /^en-(US|GB)/i.test(v.lang) && /natural|neural|online|google/i.test(v.name));
-}
-
 async function openStory(id) {
   try {
     const data = await api('/api/resources/stories/' + encodeURIComponent(id));
@@ -1051,6 +1053,7 @@ function stopStorySpeech() {
   if (!resourceState.stories.speaking && !resourceState.stories.autoPlaying) return;
   resourceState.stories.speaking = false;
   resourceState.stories.autoPlaying = false;
+  if (typeof stopEnglishSentencePlayback === 'function') stopEnglishSentencePlayback();
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   document.querySelectorAll('.story-word.is-spoken').forEach((el) => el.classList.remove('is-spoken'));
   syncStorySpeakButton();
@@ -1434,94 +1437,93 @@ function toggleStoryTranslation() {
   updateStoryPage();
 }
 
-/** Reads one page aloud entirely in place: no DOM rebuild, no scroll jump.
- *  Clicking again while the page is speaking stops the narration. */
+/** Karaoke highlight driven by a character offset - real boundary events on
+ *  the local fallback path, proportional playback progress on cloud audio. */
+function highlightStoryWordAt(charIndex) {
+  document.querySelectorAll('#storyPageText .story-word').forEach((span) => {
+    const s = Number(span.dataset.start);
+    const end = Number(span.dataset.end);
+    span.classList.toggle('is-spoken', charIndex >= s && charIndex < end);
+  });
+}
+
+/** Resets the playback UI after a sentence finished or stopped. */
+function finishStorySpeech() {
+  resourceState.stories.speaking = false;
+  document.querySelectorAll('.story-word.is-spoken').forEach((el) => el.classList.remove('is-spoken'));
+  syncStorySpeakButton();
+}
+
+/** Reads one page aloud with the unified cloud-first voice. Clicking again
+ *  while the page is speaking stops the narration. */
 function playStorySentence(index) {
   const story = resourceState.stories.current;
-  if (!story || !('speechSynthesis' in window)) return;
+  if (!story) return;
   if (resourceState.stories.speaking && index === resourceState.stories.sentenceIdx) {
     stopStorySpeech();
     return;
   }
-  window.speechSynthesis.cancel();
   resourceState.stories.speaking = false;
   resourceState.stories.autoPlaying = false;
   if (index !== resourceState.stories.sentenceIdx) {
     resourceState.stories.sentenceIdx = index;
     updateStoryPage();
   }
-  const utter = new SpeechSynthesisUtterance(story.sentences[index].text);
-  utter.lang = 'en-US';
-  utter.rate = resourceState.stories.rate || 0.95;
-  const voice = pickStoryVoice();
-  if (voice) {
-    utter.voice = voice;
-    // Keep the lang tag in sync with the assigned voice: a zh voice reading
-    // English (personal preference) must not advertise en-US to the engine.
-    if (voice.lang) utter.lang = voice.lang;
-  }
-  utter.onboundary = (e) => {
-    if (typeof e.charIndex !== 'number') return;
-    document.querySelectorAll('#storyPageText .story-word').forEach((span) => {
-      const s = Number(span.dataset.start);
-      const end = Number(span.dataset.end);
-      span.classList.toggle('is-spoken', e.charIndex >= s && e.charIndex < end);
-    });
-  };
-  const finish = () => {
-    resourceState.stories.speaking = false;
-    document.querySelectorAll('.story-word.is-spoken').forEach((el) => el.classList.remove('is-spoken'));
-    syncStorySpeakButton();
-  };
-  utter.onend = finish;
-  utter.onerror = finish;
-  resourceState.stories.speaking = true;
-  syncStorySpeakButton();
-  window.speechSynthesis.speak(utter);
+  speakEnglishSentence(story.sentences[index].text, {
+    rate: resourceState.stories.rate || 0.95,
+    onStart: () => {
+      resourceState.stories.speaking = true;
+      syncStorySpeakButton();
+    },
+    onBoundary: (charIndex) => highlightStoryWordAt(charIndex),
+    onEnd: () => finishStorySpeech(),
+  }).then((completed) => {
+    if (!completed) finishStorySpeech();
+  });
 }
 
-/** Auto page-turn narration starting from the current page. Each page change
- *  is a targeted DOM patch (preloaded image swap), never a rebuild. */
-function playStoryAll() {
+/** Auto page-turn narration starting from the current page. Sentences play
+ *  sequentially through the unified cloud-first voice; each page change is a
+ *  targeted DOM patch (preloaded image swap), never a rebuild. */
+async function playStoryAll() {
   const story = resourceState.stories.current;
-  if (!story || !('speechSynthesis' in window)) return;
+  if (!story) return;
   if (resourceState.stories.autoPlaying) {
     stopStorySpeech();
     return;
   }
-  window.speechSynthesis.cancel();
   resourceState.stories.speaking = false;
   resourceState.stories.autoPlaying = true;
   syncStorySpeakButton();
-  const voice = pickStoryVoice();
   const startAt = resourceState.stories.sentenceIdx;
-  let finishedCount = 0;
-  const queued = story.sentences.length - startAt;
-  story.sentences.slice(startAt).forEach((s) => {
-    const utter = new SpeechSynthesisUtterance(s.text);
-    utter.lang = 'en-US';
-    utter.rate = resourceState.stories.rate || 0.95;
-    if (voice) {
-      utter.voice = voice;
-      if (voice.lang) utter.lang = voice.lang; // keep lang in sync with the voice
+  const rate = resourceState.stories.rate || 0.95;
+  for (let i = startAt; i < story.sentences.length; i++) {
+    if (!resourceState.stories.autoPlaying) return; // stopped by the user
+    if (resourceState.stories.sentenceIdx !== i) {
+      resourceState.stories.sentenceIdx = i;
+      updateStoryPage();
     }
-    utter.onstart = () => {
-      if (s !== story.sentences[resourceState.stories.sentenceIdx]) {
-        resourceState.stories.sentenceIdx = story.sentences.indexOf(s);
-        updateStoryPage();
-      }
-    };
-    const finish = () => {
-      finishedCount++;
-      if (finishedCount >= queued) {
-        resourceState.stories.autoPlaying = false;
+    const completed = await speakEnglishSentence(story.sentences[i].text, {
+      rate,
+      onStart: () => {
+        resourceState.stories.speaking = true;
         syncStorySpeakButton();
-      }
-    };
-    utter.onend = finish;
-    utter.onerror = finish;
-    window.speechSynthesis.speak(utter);
-  });
+      },
+      onBoundary: (charIndex) => highlightStoryWordAt(charIndex),
+      onEnd: () => {
+        resourceState.stories.speaking = false;
+        syncStorySpeakButton();
+      },
+    });
+    if (!completed) {
+      if (!resourceState.stories.autoPlaying) return; // stopped mid-playback
+      break; // playback failed - stop advancing instead of skipping ahead
+    }
+  }
+  if (resourceState.stories.autoPlaying) {
+    resourceState.stories.autoPlaying = false;
+    syncStorySpeakButton();
+  }
 }
 
 /** Sends a story sentence into the dictation / speaking studios, leaving a

@@ -1782,3 +1782,41 @@ init 门禁之前（爬虫无会话也得拿到真实响应）。门户工作区
 门禁第 16 轮全绿，rar sha256 `1fbe3172…`（与 6.63/6.64 同包部署即可）。
 线上探测：/wordsprint 无「智能复习」按钮、/robots.txt 404——线上仍是
 旧包（5d7e8f6d 时代，6.61+MySQL 线），6.63/6.64/6.65 需要本次新包。
+
+## 6.66 整站语音统一——英文读句全端同源（2027-01-01）
+用户报告：电脑浏览器与手机 Chrome「读句子」声音不同——普通浏览器访问
+（未登录）即复现。根因：英文读句全部走设备本地 `speechSynthesis`，
+Windows/Android 系统音色必然不同；中文播报 6.58 已统一云端，英文未接。
+本轮整站语音链路审计后全端统一为「个人→站点」设定链 + 云端优先：
+
+- **server tts_proxy**：播报 handler 缓存/上游尾部抽成 `serveNarrationAudio`
+  共享函数；新增公开英文端点 `GET /api/narration/en?text=&speed=`——
+  与 zh 同款防护（同源 Referer、getClientIp 限速、磁盘缓存），但文本改为
+  校验式白名单（可打印 ASCII + 弯引号/破折号/省略号，240 字上限，CJK
+  拒绝 400 引导走 zh 端点）；音色恒从站点配置解析（readingVoice ||
+  defaultVoice），速率 0.5–1.5 收敛。app.js 注册路由（init 门禁前公开区）。
+- **client_core**：新增统一英文朗读器 `speakEnglishSentence`（window 暴露）+
+  `stopEnglishSentencePlayback`：登录→POST /v1/audio/speech（preview:true
+  保个人音色不被站点默认覆盖）；游客→/api/narration/en；云端失败→本地
+  speechSynthesis 兜底（按 short name 匹配站点音色）。云端音频用
+  ontimeupdate 按播放进度比例映射 charIndex，卡拉OK高亮在云端路径照常推进。
+- **client_resources**：`speakWord`（词汇/速记/生词本/场景短语共用入口）
+  接入统一链；绘本 `playStorySentence/playStoryAll` 重写为顺序 await 播放
+  （旧实现一次性入队全部 utterance），pickStoryVoice 删除；
+  `stopStorySpeech` 掐云端音频。
+- **client_studio**：`speakCurrent`（听写/口音）接统一链，循环朗读由
+  onEnd 驱动；`stopSpeak` 补 stopEnglishSentencePlayback。
+- **client_scenes**：开始录音与离开工作区的两处停止点补掐云端音频。
+  语法全过 node --check。
+- **关键 bug（E2E 抓出）**：浏览器自然播完也会先触发 `pause` 事件再触发
+  `ended`——onpause 一律 finish(false) 会把自然结束误判为取消，自动翻页
+  朗读在第 1 页播完即停。修复：`audio.onpause = () => { if (!audio.ended)
+  finish(false); }`。
+- **E2E（voice_unify_e2e.py，种子服务器 8792）**：P1 防护（无 Referer 403/
+  CJK 400/超长 400）；P2 游客绘本→/api/narration/en + 高亮推进、speakWord→
+  公开端点、自动翻页推进过第 1 页 + 可停、中文播报回归；P3 登录→POST
+  /v1/audio/speech 且 body.voice=个人 preferredReadingVoice（en-US-AvaNeural）
+  + preview:true；P4 清空个人→站点链（en-US-AriaNeural）。测试教训：
+  page.reload 会清空已打开的绘本状态，重登后必须重新 openStory。
+- 门禁第 17 轮全绿（npm test 94/94 + MySQL 6/6），rar sha256
+  `4fa10403…`（3871 文件）。与 6.63–6.65 同包部署即可。

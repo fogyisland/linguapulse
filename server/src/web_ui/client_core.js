@@ -896,6 +896,206 @@ function speakChineseLocally(content) {
 }
 window.speakChineseText = speakChineseText;
 
+/* ---------- English sentence narration: cloud neural voice first, browser fallback ---------- */
+
+let englishSentenceAudio = null;
+let englishSentenceSeq = 0;
+
+/** Stops any in-flight English sentence playback (cloud audio + local speech). */
+function stopEnglishSentencePlayback() {
+  englishSentenceSeq++;
+  if (englishSentenceAudio) {
+    const audio = englishSentenceAudio;
+    englishSentenceAudio = null;
+    try { audio.pause(); } catch (err) {
+      console.warn('english sentence stop failed:', err && err.message ? err.message : err);
+    }
+    try { URL.revokeObjectURL(audio.src); } catch (err) {
+      console.warn('english sentence URL cleanup failed:', err && err.message ? err.message : err);
+    }
+  }
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+}
+
+/** Plays one audio blob with story hooks. Resolves true when playback
+ *  finished, false when it failed or was cancelled (seq superseded). */
+function playEnglishSentenceBlob(blob, seq, contentLength, hooks) {
+  return new Promise((resolve) => {
+    const audio = new Audio(URL.createObjectURL(blob));
+    englishSentenceAudio = audio;
+    const finish = (completed) => {
+      if (englishSentenceAudio === audio) {
+        englishSentenceAudio = null;
+        try { URL.revokeObjectURL(audio.src); } catch (err) {
+          console.warn('english sentence URL cleanup failed:', err && err.message ? err.message : err);
+        }
+      }
+      if (completed && typeof hooks.onEnd === 'function') hooks.onEnd();
+      resolve(completed);
+    };
+    if (typeof hooks.onStart === 'function') hooks.onStart();
+    audio.ontimeupdate = () => {
+      if (seq !== englishSentenceSeq) return;
+      if (typeof hooks.onBoundary === 'function' &&
+          Number.isFinite(audio.duration) && audio.duration > 0) {
+        // Cloud audio has no word-boundary events: map playback progress
+        // proportionally onto the sentence so the karaoke highlight follows.
+        hooks.onBoundary(Math.round((audio.currentTime / audio.duration) * contentLength));
+      }
+    };
+    audio.onended = () => finish(true);
+    // Browsers also fire `pause` right before `ended` on natural completion;
+    // only a real interruption (pause while not ended) counts as cancelled.
+    audio.onpause = () => { if (!audio.ended) finish(false); };
+    audio.onerror = () => finish(false);
+    audio.play().catch((err) => {
+      console.warn('english narration playback failed:', err && err.message ? err.message : err);
+      finish(false);
+    });
+  });
+}
+
+/** Cloud path for signed-in users: the personal->site reading voice through
+ *  the authenticated Edge-TTS proxy (preview=true keeps the caller-resolved
+ *  voice; the proxy disk cache means repeated sentences never re-contact
+ *  Microsoft). Returns true when playback finished, false on failure. */
+async function speakEnglishViaCloud(content, voiceId, seq, rate, hooks) {
+  try {
+    const res = await fetch('/v1/audio/speech', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.token },
+      body: JSON.stringify({
+        model: 'tts-1',
+        input: content,
+        voice: voiceId,
+        response_format: 'mp3',
+        speed: rate,
+        preview: true,
+      }),
+    });
+    if (seq !== englishSentenceSeq) return true; // superseded: caller stops waiting
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const blob = await res.blob();
+    const type = String(res.headers.get('content-type') || '');
+    if (!/^audio\//i.test(type)) throw new Error('non-audio payload: ' + type);
+    return await playEnglishSentenceBlob(blob, seq, content.length, hooks);
+  } catch (err) {
+    if (err && err.name === 'AbortError') return true;
+    console.warn('english cloud narration failed, using browser speech:',
+      err && err.message ? err.message : err);
+    return false;
+  }
+}
+
+/** Guest path: the same sentence from the public narration endpoint (site
+ *  voice resolved server-side). Non-English or overlong text gets a 400 and
+ *  falls back to local speech. Returns true when playback finished. */
+async function speakEnglishViaPublic(content, seq, rate, hooks) {
+  try {
+    const res = await fetch(
+      '/api/narration/en?text=' + encodeURIComponent(content) +
+      '&speed=' + encodeURIComponent(String(rate)),
+      { referrerPolicy: 'strict-origin' },
+    );
+    if (seq !== englishSentenceSeq) return true;
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const blob = await res.blob();
+    const type = String(res.headers.get('content-type') || '');
+    if (!/^audio\//i.test(type)) throw new Error('non-audio payload: ' + type);
+    return await playEnglishSentenceBlob(blob, seq, content.length, hooks);
+  } catch (err) {
+    if (err && err.name === 'AbortError') return true;
+    console.warn('public english narration failed, using browser speech:',
+      err && err.message ? err.message : err);
+    return false;
+  }
+}
+
+/** Local fallback: browser speechSynthesis with the configured voice matched
+ *  by speaker short name, so devices that do ship the voice (desktop Edge/
+ *  Windows) keep hearing it when the cloud is unreachable. */
+function speakEnglishLocally(content, seq, rate, hooks) {
+  return new Promise((resolve) => {
+    if (!('speechSynthesis' in window)) {
+      if (typeof hooks.onStart === 'function') hooks.onStart();
+      if (typeof hooks.onEnd === 'function') hooks.onEnd();
+      resolve(true);
+      return;
+    }
+    try {
+      const utter = new SpeechSynthesisUtterance(content);
+      utter.lang = 'en-US';
+      utter.rate = Math.min(2, Math.max(0.5, rate));
+      const voice = findBrowserVoiceByName(voiceNameForScene(
+        hooks.scene === 'dialogue' ? 'dialogue' : 'reading')) ||
+        (window.speechSynthesis.getVoices() || []).find((v) => /^en-(US|GB)/i.test(v.lang));
+      if (voice) {
+        utter.voice = voice;
+        if (voice.lang) utter.lang = voice.lang;
+      }
+      if (typeof hooks.onStart === 'function') hooks.onStart();
+      utter.onboundary = (event) => {
+        if (seq !== englishSentenceSeq) return;
+        if (typeof event.charIndex === 'number' && typeof hooks.onBoundary === 'function') {
+          hooks.onBoundary(event.charIndex);
+        }
+      };
+      const done = () => {
+        if (typeof hooks.onEnd === 'function') hooks.onEnd();
+        resolve(true);
+      };
+      utter.onend = () => { if (seq === englishSentenceSeq) done(); else resolve(false); };
+      utter.onerror = (event) => {
+        const reason = event && event.error ? event.error : 'unknown';
+        if (reason === 'interrupted' || reason === 'canceled') { resolve(false); return; }
+        console.warn('english speech failed:', reason);
+        resolve(false);
+      };
+      window.speechSynthesis.speak(utter);
+    } catch (err) {
+      console.warn('english speech failed:', err && err.message ? err.message : err);
+      resolve(false);
+    }
+  });
+}
+
+/**
+ * Speaks one English sentence with the unified reading voice - the same sound
+ * on every device. Signed-in users hear the personal->site neural voice
+ * through the authenticated Edge-TTS proxy; guests fetch the same sentence
+ * from the public /api/narration/en endpoint with the site voice resolved
+ * server-side; any failure falls back to local speechSynthesis so playback
+ * never dead-ends. hooks: { rate, onStart(), onBoundary(charIndex), onEnd() }.
+ * Resolves true when playback finished, false when it failed or was stopped.
+ * Exposed on `window` so sibling client modules share one implementation.
+ */
+async function speakEnglishSentence(text, hooks = {}) {
+  const content = String(text || '').trim();
+  if (!content || typeof window === 'undefined') return false;
+  // Stop any in-flight sentence first: overlapping playbacks must never stack.
+  stopEnglishSentencePlayback();
+  const seq = englishSentenceSeq;
+  const scene = hooks.scene === 'dialogue' ? 'dialogue' : 'reading';
+  const rate = Number(hooks.rate) > 0 ? Number(hooks.rate) : 1;
+  const safeHooks = {
+    scene,
+    rate,
+    onStart: typeof hooks.onStart === 'function' ? hooks.onStart : null,
+    onBoundary: typeof hooks.onBoundary === 'function' ? hooks.onBoundary : null,
+    onEnd: typeof hooks.onEnd === 'function' ? hooks.onEnd : null,
+  };
+  const voiceId = String(voiceNameForScene(scene) || '').trim();
+  if (voiceId && /^[A-Za-z0-9-]{1,64}$/.test(voiceId)) {
+    const completed = state.token
+      ? await speakEnglishViaCloud(content, voiceId, seq, rate, safeHooks)
+      : await speakEnglishViaPublic(content, seq, rate, safeHooks);
+    if (completed || seq !== englishSentenceSeq) return completed;
+  }
+  return speakEnglishLocally(content, seq, rate, safeHooks);
+}
+window.speakEnglishSentence = speakEnglishSentence;
+window.stopEnglishSentencePlayback = stopEnglishSentencePlayback;
+
 /* ---------- Voice demo preview (admin site voices + personal profile) ---------- */
 let voiceDemoAudio = null;
 let voiceDemoButton = null; // the audition button that requested the current demo
