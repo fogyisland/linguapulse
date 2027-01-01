@@ -138,6 +138,23 @@ import {
   readRawBody,
   decodePathSegment,
 } from './http_helpers.js';
+
+/** robots.txt for crawlers: the portal workspaces are public content, while
+ *  the API surface, the TTS proxy, the installer, the admin console and the
+ *  internal hashed assets stay out of search indexes. The file is static and
+ *  intentionally free of absolute URLs so it works on any deployment domain. */
+const ROBOTS_TXT = [
+  'User-agent: *',
+  'Allow: /',
+  'Disallow: /api/',
+  'Disallow: /v1/',
+  'Disallow: /mcp',
+  'Disallow: /init',
+  'Disallow: /admin',
+  'Disallow: /assets/',
+  'Disallow: /portal-assets/',
+  '',
+].join('\n');
 /**
  * Creates the HTTP request handler for LinguaPulse Cloud Platform.
  */
@@ -208,6 +225,17 @@ export function createApp(initialStore, options = {}) {
         const asset = getPortalAsset(pathName);
         if (!asset) return sendJson(res, 404, { error: 'Asset not found' });
         return sendPortalAsset(req, res, asset);
+      }
+
+      // robots.txt is served before the init gate as well: crawlers request
+      // it before any session exists and must never be bounced to /init.
+      if (req.method === 'GET' && pathName === '/robots.txt') {
+        res.writeHead(200, {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Cache-Control': 'public, max-age=86400',
+        });
+        res.end(ROBOTS_TXT);
+        return;
       }
 
       // MCP (Model Context Protocol) endpoint for AI tools. Authentication
