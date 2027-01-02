@@ -2135,3 +2135,14 @@ server.rar 复跑 copy-to-up.py 确认无变化（sha256 `2c75147c…`）。
 - **Windows 桌面**：`flutter build windows --release` → robocopy `/MIR` 到 `Up/windows`（23 文件 / 55,202,734 B，`lingua_pulse.exe` 91,648 B），并重新打包 `Up/lingua_pulse-windows-x64.zip`（24 条目 / 21,919,861 B，SHA-256 `F03C7C44E5FB5D09…`）。
 - **服务端**：`python scripts/copy-to-up.py` 门禁全过（node --check 105、CSS 平衡、`smoke_webpage` / `check_nav_and_forms` / `check_hidden_elements`、`npm test` **96/96**、MySQL **6/6**）→ `Up/server` 3879 文件 / 560,145,241 字节，`Up/server.rar` 4225 条目 / 446,423,234 字节，SHA-256 `C47AE42AC0347A7D…`，59 个关键文件哈希校验通过。
 - **说明**：APK 与 Windows exe 的源码自 13:10 起未再变更，Gradle/CMake 判定为最新而未重新产出（内容与上一版字节一致）；zip / rar / 安装包为重新打包，时间戳已刷新。Rust 与 WPF 产物名仍是 LinguaPulse（独立代码库，未纳入本次「灵光英语」改名范围）。
+
+## 6.75 全端品牌统一为「灵光英语」（2027-01-02 下午）
+
+- **范围**：网站（页面标题、meta description、站点名默认值、初始化向导、PWA manifest、MCP 名称、邮件发件人、评分来源标签）、Flutter App（关于页、provider 名称、登录与朗读文案）、Rust 客户端（窗口标题、首页/登录/关于文案）、WPF 客户端（窗口标题、登录页/关于页文案、Inno Setup 应用名与安装目录）。
+- **本机 MySQL**：`site_settings.site.name` 由空值改为「灵光英语」（此前用默认名 LinguaPulse）；生产环境需同样在后台「站点配置」保存一次，或执行等价的 UPDATE。
+- **桌面产物改名**：`Up/rust/灵光英语.Rust.v0.7.0.zip`（8,096,882 B）、`Up/wpf/灵光英语.Setup.v0.7.0.exe`（51,166,293 B）；`scripts/build_desktop_releases.ps1` 的输出文件名同步调整。
+- **编码坑（重要）**：`scripts/build_desktop_releases.ps1` 与 `client-wpf/installer.iss` 必须存为**带 BOM 的 UTF-8**——Windows PowerShell 5.1 与 Inno Setup 默认按 ANSI 解析，无 BOM 时中文常量变乱码，表现为「产物文件名乱码 + 找不到 installer」。改名前后都踩到过一次。
+- **保持不变的技术标识**：GitHub 仓库地址、包名 `com.docosop.linguapulse`、类与命名空间、Rust keyring 服务名、WPF `%AppData%\LinguaPulse` 本地数据目录（改会丢本地设置）、CSV/PNG 下载文件名（`linguapulse-*.csv`）、API 路径与 MySQL 库名。
+- **门禁**：服务端 `npm test` **96/96**（5 处断言随品牌更新）、MySQL **6/6**、三个门户脚本全过；`flutter analyze lib test --no-pub` 0 issue、`flutter test --no-pub` **116/116**（3 处断言随品牌更新）；桌面客户端 cargo test 15+6 / clippy / dotnet test 14 全过。
+- **重建产物**：`Up/android/…phone.apk` SHA-256 `7342ECD863932886…`、`Up/android pad/…pad.apk` `34C3C3FCE6AFD836…`（均 `application-label:'灵光英语'`）、`Up/windows`（app.so 15:43 重建，exe 版本信息已是「灵光英语」）、`Up/lingua_pulse-windows-x64.zip` `3ABC755380FCB760…`、`Up/server` 3879 文件 / 560,145,312 字节、`Up/server.rar` SHA-256 `97A6B4893DFDD879…`。
+- **发布**：提交 `6350e77`（38 文件，+110/-110）已推送到 `origin/main`。
