@@ -914,7 +914,7 @@ test('Cloud API register -> upload -> fetch level end-to-end', async () => {
     assert.equal(homeRes.status, 200);
     assert.ok(homeRes.headers.get('content-type')?.includes('text/html'));
     const homeHtml = await homeRes.text();
-    assert.ok(homeHtml.includes('LinguaPulse'));
+    assert.ok(homeHtml.includes('灵光英语'));
 
     // 1. Register
     const regRes = await fetch(`${baseUrl}/api/auth/register`, {
@@ -1762,7 +1762,7 @@ test('portal workspaces are served on independent URL routes with refresh-safe m
     const loginHtml = await loginRes.text();
     assert.ok(loginHtml.includes('<html lang="zh-CN" data-route="login">'));
     assert.ok(loginHtml.includes('<body data-tab="login">'));
-    assert.ok(loginHtml.includes('<title>登录 · LinguaPulse</title>'), 'login document title');
+    assert.ok(loginHtml.includes('<title>登录 · 灵光英语</title>'), 'login document title');
     assert.ok(loginHtml.includes('id="tab-login"'), 'login page panel present');
     assert.ok(loginHtml.includes('id="authForm"'), 'login form present');
     assert.ok(!loginHtml.includes('id="authModal"'), 'legacy sign-in modal removed');
@@ -2002,7 +2002,7 @@ test('admin console: user filters/detail/disable/reset, site info, read-only con
     // Public site identity defaults then reflects admin updates.
     const publicBefore = await reqJson('GET', '/api/site-info');
     assert.equal(publicBefore.status, 200);
-    assert.equal(publicBefore.body.site.name, 'LinguaPulse');
+    assert.equal(publicBefore.body.site.name, '灵光英语');
     const badSiteUrl = await reqJson('PUT', '/api/admin/site', { site: { publicUrl: 'ftp://example.com' } }, adminHeaders);
     assert.equal(badSiteUrl.status, 400);
     const emptySiteName = await reqJson('PUT', '/api/admin/site', { site: { name: '   ' } }, adminHeaders);
@@ -2442,7 +2442,7 @@ test('admin enhancements: auth logs, announcements, bulk users, CSV export, site
     assert.equal(publicPolicy.body.policy.allowRegistration, false);
     assert.equal(publicPolicy.body.policy.maintenanceMode, true);
     assert.equal(publicPolicy.body.policy.maintenanceMessage, '今晚 23:00 维护');
-    assert.equal(publicPolicy.body.site.name, 'LinguaPulse');
+    assert.equal(publicPolicy.body.site.name, '灵光英语');
     const blockedRegister = await reqJson('POST', '/api/auth/register', {
       username: 'frank01',
       password: 'FrankPass123',
@@ -5254,7 +5254,7 @@ test('about page: public project metadata plus admin donation settings and QR up
     // 1. The public payload documents the project, the author and the donation block.
     const about = await reqJson('GET', '/api/about');
     assert.equal(about.status, 200);
-    assert.equal(about.body.project.name, 'LinguaPulse');
+    assert.equal(about.body.project.name, '灵光英语');
     assert.ok(about.body.project.architecture.length > 0, 'architecture is documented');
     assert.ok(about.body.project.modules.length > 0, 'module map is documented');
     assert.ok(about.body.project.quality.length > 0, 'quality gates are documented');

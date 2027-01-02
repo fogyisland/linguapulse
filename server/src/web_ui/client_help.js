@@ -393,7 +393,7 @@ function renderHelpPage() {
     '<div class="card help-hero">' +
       '<div class="help-hero-copy">' +
         '<span class="help-eyebrow">FEATURE DIRECTORY · 帮助与功能导航</span>' +
-        '<h2>LinguaPulse 全功能网页导航</h2>' +
+        '<h2>灵光英语 全功能网页导航</h2>' +
         '<p class="sub">集中呈现当前平台的所有学习工作区、资源馆、端云 AI 能力与管理入口。点击任意卡片即可直接跳转到对应网页模块。</p>' +
       '</div>' +
       '<div class="help-toolbar">' +

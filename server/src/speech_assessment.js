@@ -174,7 +174,7 @@ export function assessLocally({ referenceText, spokenText, durationMs = 2400 }) 
     ...result,
     provider: 'local',
     isCloudResult: false,
-    sourceLabel: 'LinguaPulse 本地文本评分',
+    sourceLabel: '灵光英语 本地文本评分',
     latencyMs: Math.max(0, Date.now() - startedAt),
   };
 }

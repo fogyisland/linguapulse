@@ -103,7 +103,7 @@ class SpeechAudioService {
     final sw = Stopwatch()..start();
     try {
       final audio = await synthesizeFromEdgePort(
-        text: 'Hello, LinguaPulse Edge TTS is ready.',
+        text: 'Hello, 灵光英语 Edge TTS is ready.',
         config: config,
         authToken: authToken,
       );

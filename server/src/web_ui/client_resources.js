@@ -1854,7 +1854,7 @@ function renderOnboardPage() {
     body.innerHTML =
       '<div class="onboard-eyebrow">STEP 3 / 4 · 学习方法</div>' +
       '<h2 id="onboardTitle">第 3 步：掌握「听 → 写 → 说」闭环</h2>' +
-      '<p class="sub">LinguaPulse 不是被动刷题，而是用同一句话打通输入与输出。</p>' +
+      '<p class="sub">灵光英语 不是被动刷题，而是用同一句话打通输入与输出。</p>' +
       '<div class="onboard-steps">' +
         '<div class="onboard-step-card"><span class="onboard-step-num">1</span><div><strong>盲听抓连读</strong><p>先用 1.0x / 0.75x 盲听，识别弱读与连读现象。</p></div></div>' +
         '<div class="onboard-step-card"><span class="onboard-step-num">2</span><div><strong>精听逐词校对</strong><p>LCS 算法精准标出漏词与错词，点击即可重听发音。</p></div></div>' +

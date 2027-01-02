@@ -41,7 +41,7 @@ const QR_URL_RE = /^\/assets\/donation\/[A-Za-z0-9._-]+\.(?:png|jpg|jpeg|webp)$/
 
 /** Project metadata shown on the about page. */
 export const ABOUT_PROJECT = Object.freeze({
-  name: 'LinguaPulse',
+  name: '灵光英语',
   tagline: '端云一体的英语精听与口音评估平台',
   summary: '输入（精听听写）→ 输出（音素级口音评测）闭环，以 14 天时间衰减 + 难度校准 + 样本置信度门控的算法给出严谨 CEFR 能力档案。',
   repository: 'https://github.com/fogyisland/linguapulse',
@@ -103,7 +103,7 @@ export const ABOUT_PROJECT = Object.freeze({
 /** Author and contact metadata shown on the about page. */
 export const ABOUT_AUTHOR = Object.freeze({
   name: 'fogyisland',
-  displayName: 'LinguaPulse 项目作者',
+  displayName: '灵光英语 项目作者',
   organization: 'Docosop',
   email: '10853913@qq.com',
   links: Object.freeze([
@@ -122,7 +122,7 @@ export const ABOUT_AUTHOR_DEFAULT_PROJECTS = Object.freeze([
   {
     title: '如果你觉得这个很好，帮助我们 Star 下',
     url: 'https://github.com/fogyisland/linguapulse',
-    summary: '欢迎前往 GitHub 为 LinguaPulse 点亮 Star，你的支持是我们持续维护与完善开源英语学习平台的最大动力。',
+    summary: '欢迎前往 GitHub 为 灵光英语 点亮 Star，你的支持是我们持续维护与完善开源英语学习平台的最大动力。',
   },
 ]);
 

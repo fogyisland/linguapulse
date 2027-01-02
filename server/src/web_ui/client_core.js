@@ -575,7 +575,7 @@ function tabFromPathname(pathname) {
 }
 
 function titleForTab(name, siteName) {
-  const brand = siteName || document.documentElement.dataset.siteName || 'LinguaPulse';
+  const brand = siteName || document.documentElement.dataset.siteName || '灵光英语';
   return name === 'overview'
     ? brand + ' · 端云英语精听与口音评估平台'
     : (TAB_TITLES[name] || brand) + ' · ' + brand;
@@ -1122,7 +1122,7 @@ function clearVoiceDemoPlayingState() {
 function voiceDemoSampleText(voiceName) {
   return /^zh-/i.test(String(voiceName || ''))
     ? '你好，我是中文朗读音色，负责朗读释义、翻译与中文提示。'
-    : 'Hello! I am your LinguaPulse reading voice for lessons and dialogues.';
+    : 'Hello! I am your 灵光英语 reading voice for lessons and dialogues.';
 }
 
 function stopVoiceDemo() {
@@ -2236,13 +2236,13 @@ async function uploadAttempt(att) {
 /* ---------- Auth & profile ---------- */
 const AUTH_PAGE_COPY = {
   login: {
-    title: '登录 LinguaPulse',
+    title: '登录 灵光英语',
     sub: '登录后同步你的 CEFR 档案、训练历史与个人句库。',
     hint: '还没有账号？',
     switchLabel: '立即注册',
   },
   register: {
-    title: '创建 LinguaPulse 账号',
+    title: '创建 灵光英语 账号',
     sub: '注册后即可云端保存学习档案，并与手机端实时同步。',
     hint: '已有账号？',
     switchLabel: '直接登录',

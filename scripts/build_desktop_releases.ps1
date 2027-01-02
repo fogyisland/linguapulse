@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Build the two native desktop clients into release artifacts:
     1. WPF  -> self-contained publish -> Inno Setup installer (.exe)
@@ -56,7 +56,7 @@ if ($Target -eq 'all' -or $Target -eq 'rust') {
     Pop-Location
   }
   $rustVersion = (Select-String -Path "$repo\client-rust\Cargo.toml" -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
-  $rustZip = "$repo\build\releases\desktop\rust\LinguaPulse.Rust.v$rustVersion.zip"
+  $rustZip = "$repo\build\releases\desktop\rust\灵光英语.Rust.v$rustVersion.zip"
   Compress-Archive -Force -Path "$repo\client-rust\target\release\lingua-pulse.exe" -DestinationPath $rustZip
   Write-Host "    -> $rustZip ($([math]::Round((Get-Item $rustZip).Length / 1MB, 1)) MB)"
 }
@@ -80,7 +80,7 @@ if ($Target -eq 'all' -or $Target -eq 'wpf') {
   & $iscc "/DMyAppVersion=$wpfVersion" /Q "$repo\client-wpf\installer.iss"
   if ($LASTEXITCODE -ne 0) { throw 'ISCC failed' }
 
-  $setup = "$repo\build\releases\desktop\wpf\LinguaPulse.Setup.v$wpfVersion.exe"
+  $setup = "$repo\build\releases\desktop\wpf\灵光英语.Setup.v$wpfVersion.exe"
   if (-not (Test-Path $setup)) { throw "installer missing: $setup" }
   Write-Host "    -> $setup ($([math]::Round((Get-Item $setup).Length / 1MB, 1)) MB)"
 }

@@ -49,25 +49,25 @@ const AUTH_ROUTES = ['login'];
 const PORTAL_ROUTES = [...PORTAL_TABS, ...AUTH_ROUTES];
 
 const PORTAL_TITLES = {
-  overview: 'LinguaPulse · 端云英语精听与口音评估平台',
-  daily: '每日一练 · LinguaPulse',
-  curriculum: '课程路径 · LinguaPulse',
-  vocabulary: '分级词汇 · LinguaPulse',
-  wordlists: '考纲与考试词表 · LinguaPulse',
-  wordsprint: '单词快速记忆 · LinguaPulse',
-  wordbook: '生词本 · LinguaPulse',
-  stories: '分级绘本 · LinguaPulse',
-  scenes: '场景式英语对话 · LinguaPulse',
-  dictation: '精听听写 · LinguaPulse',
-  speaking: '口音评测 · LinguaPulse',
-  profile: '学习档案 · LinguaPulse',
-  account: '个人中心 · LinguaPulse',
-  download: '客户端下载 · LinguaPulse',
-  donate: '捐赠支持 · LinguaPulse',
-  help: '帮助导航 · LinguaPulse',
-  about: '关于项目 · LinguaPulse',
-  admin: '管理后台 · LinguaPulse',
-  login: '登录 · LinguaPulse',
+  overview: '灵光英语 · 端云英语精听与口音评估平台',
+  daily: '每日一练 · 灵光英语',
+  curriculum: '课程路径 · 灵光英语',
+  vocabulary: '分级词汇 · 灵光英语',
+  wordlists: '考纲与考试词表 · 灵光英语',
+  wordsprint: '单词快速记忆 · 灵光英语',
+  wordbook: '生词本 · 灵光英语',
+  stories: '分级绘本 · 灵光英语',
+  scenes: '场景式英语对话 · 灵光英语',
+  dictation: '精听听写 · 灵光英语',
+  speaking: '口音评测 · 灵光英语',
+  profile: '学习档案 · 灵光英语',
+  account: '个人中心 · 灵光英语',
+  download: '客户端下载 · 灵光英语',
+  donate: '捐赠支持 · 灵光英语',
+  help: '帮助导航 · 灵光英语',
+  about: '关于项目 · 灵光英语',
+  admin: '管理后台 · 灵光英语',
+  login: '登录 · 灵光英语',
 };
 
 let cachedAssets = null;
@@ -269,7 +269,7 @@ export function renderLandingHtml(route = 'overview') {
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#0f172a" />
-  <meta name="description" content="LinguaPulse 端云英语精听与口音评估平台：分级精听听写、音素级发音评测与严谨 CEFR 能力档案。" />
+  <meta name="description" content="灵光英语 端云英语精听与口音评估平台：分级精听听写、音素级发音评测与严谨 CEFR 能力档案。" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Cpath d='M20 40V24h6a5 5 0 0 1 0 10h-6m6 0l7 6' stroke='%23fff' stroke-width='4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <title>${title}</title>

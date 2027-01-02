@@ -1,15 +1,15 @@
-; Inno Setup script for the LinguaPulse WPF desktop client.
+﻿; Inno Setup script for the LinguaPulse WPF desktop client.
 ; Built by scripts/build_desktop_releases.ps1 against the self-contained
 ; dotnet publish output — every file in that folder ships (256 files,
 ; ~160 MB), so the installer carries the .NET 8 Desktop Runtime inline and
 ; needs no separate runtime install.
 
-#define MyAppName "LinguaPulse Desktop"
+#define MyAppName "灵光英语"
 ; Version can be overridden from the build script: ISCC /DMyAppVersion=x.y.z
 #ifndef MyAppVersion
   #define MyAppVersion "0.7.0"
 #endif
-#define MyAppPublisher "LinguaPulse"
+#define MyAppPublisher "Docosop"
 #define MyAppExeName "LinguaPulse.exe"
 
 [Setup]
@@ -18,11 +18,11 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={autopf}\LinguaPulse
-DefaultGroupName=LinguaPulse
+DefaultDirName={autopf}\灵光英语
+DefaultGroupName=灵光英语
 DisableProgramGroupPage=yes
 OutputDir=..\build\releases\desktop\wpf
-OutputBaseFilename=LinguaPulse.Setup.v{#MyAppVersion}
+OutputBaseFilename=灵光英语.Setup.v{#MyAppVersion}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern

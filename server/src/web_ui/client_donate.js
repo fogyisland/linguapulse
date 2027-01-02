@@ -103,7 +103,7 @@ function donateProgressCardHtml(summary) {
     : '';
   return '<div class="card about-card donate-progress-card">' +
     '<h3 class="about-card-title">服务器费用 · 捐赠进度</h3>' +
-    '<p class="small muted">LinguaPulse 是免费开源项目，服务器、域名与带宽开销全部由作者自费承担；你的每一笔捐赠都会公开记录在本页榜单中。</p>' +
+    '<p class="small muted">灵光英语 是免费开源项目，服务器、域名与带宽开销全部由作者自费承担；你的每一笔捐赠都会公开记录在本页榜单中。</p>' +
     '<div class="donate-progress-numbers">' +
       '<div class="donate-progress-figure"><span class="donate-figure-label">已筹</span>' +
         '<strong>' + donateFormatYuan(raised) + '</strong></div>' +

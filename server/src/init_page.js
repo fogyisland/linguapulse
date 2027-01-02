@@ -33,7 +33,7 @@ export function renderInitHtml() {
   <meta name="theme-color" content="#0f172a" />
   <meta name="robots" content="noindex,nofollow" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Cpath d='M20 40V24h6a5 5 0 0 1 0 10h-6m6 0l7 6' stroke='%23fff' stroke-width='4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-  <title>LinguaPulse · 安装初始化向导</title>
+  <title>灵光英语 · 安装初始化向导</title>
   <style>${styles}</style>
 </head>
 <body>

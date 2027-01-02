@@ -666,7 +666,7 @@ void main() {
       final body = jsonDecode(captured!.body) as Map<String, dynamic>;
       expect(body['spokenText'], 'I want coffee');
       expect(result.overallScore, 88.0);
-      expect(result.sourceLabel, contains('LinguaPulse'));
+      expect(result.sourceLabel, contains('灵光英语'));
     });
 
     test('maps HTTP errors with server message', () async {

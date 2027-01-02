@@ -1,6 +1,6 @@
 /// Supported cloud speech & AI provider types.
 enum CloudProviderType {
-  linguapulseCloud('linguapulse_cloud', 'LinguaPulse 云端评测（服务端托管）'),
+  linguapulseCloud('linguapulse_cloud', '灵光英语 云端评测（服务端托管）'),
   azureSpeech('azure_speech', 'Microsoft Azure AI Speech'),
   speechSuper('speech_super', 'SpeechSuper (驰声)'),
   elsaApi('elsa_api', 'ELSA Speak API'),

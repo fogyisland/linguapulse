@@ -6,7 +6,7 @@ use crate::PulseApp;
 
 impl PulseApp {
     pub fn draw_login(&mut self, ui: &mut egui::Ui) {
-        ui.heading("登录 LinguaPulse");
+        ui.heading("登录 灵光英语");
         ui.label(
             egui::RichText::new("Rust 桌面客户端 v0.7.0 · Phase 3 设置与关于").weak(),
         );

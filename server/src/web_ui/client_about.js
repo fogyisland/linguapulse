@@ -133,7 +133,7 @@ function renderAboutPage(data) {
   root.innerHTML =
     '<div class="card about-hero">' +
       '<span class="about-eyebrow">ABOUT · 关于项目</span>' +
-      '<h2>' + aboutEsc(project.name || 'LinguaPulse') + '</h2>' +
+      '<h2>' + aboutEsc(project.name || '灵光英语') + '</h2>' +
       '<p class="about-tagline">' + aboutEsc(project.tagline || '') + '</p>' +
       '<p class="sub">' + aboutEsc(project.summary || '') + '</p>' +
       '<div class="about-hero-meta">' +

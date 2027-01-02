@@ -161,7 +161,7 @@ function buildSharePosterCanvas() {
 
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 44px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif';
-  ctx.fillText('LinguaPulse 学习打卡', 56, 120);
+  ctx.fillText('灵光英语 学习打卡', 56, 120);
   ctx.font = '24px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif';
   ctx.fillStyle = 'rgba(255,255,255,0.82)';
   ctx.fillText(stats.date + ' · 每天 10 分钟，输入输出闭环', 56, 168);
@@ -201,7 +201,7 @@ async function shareCheckInPoster() {
       if (file && navigator.canShare({ files: [file] })) {
         await navigator.share({
           files: [file],
-          title: 'LinguaPulse 学习打卡',
+          title: '灵光英语 学习打卡',
           text: '今天也在坚持学英语！',
         });
         return;

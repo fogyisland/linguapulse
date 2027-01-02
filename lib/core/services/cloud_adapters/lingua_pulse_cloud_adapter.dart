@@ -31,7 +31,7 @@ class LinguaPulseCloudAdapter implements CloudSpeechAdapter {
   }) async {
     final endpoint = config.endpoint.trim();
     if (endpoint.isEmpty) {
-      throw CloudAdapterException('LinguaPulse 云端评测地址未配置');
+      throw CloudAdapterException('灵光英语 云端评测地址未配置');
     }
     final payload = buildPayload(
       audioBytes: audioBytes,
@@ -62,7 +62,7 @@ class LinguaPulseCloudAdapter implements CloudSpeechAdapter {
     }
     final decoded = jsonDecode(response.body);
     if (decoded is! Map) {
-      throw CloudAdapterException('LinguaPulse 评测接口返回格式无效');
+      throw CloudAdapterException('灵光英语 评测接口返回格式无效');
     }
     return parseResponse(
       Map<String, dynamic>.from(decoded),
@@ -153,23 +153,23 @@ class LinguaPulseCloudAdapter implements CloudSpeechAdapter {
   }
 
   static String _sourceLabel(String provider, bool fallback) {
-    if (provider == 'azure') return 'LinguaPulse 云端 · Azure AI Speech';
+    if (provider == 'azure') return '灵光英语 云端 · Azure AI Speech';
     if (provider == 'local' && fallback) {
-      return 'LinguaPulse 服务器本地评分（云端降级）';
+      return '灵光英语 服务器本地评分（云端降级）';
     }
-    return 'LinguaPulse 服务器本地评分';
+    return '灵光英语 服务器本地评分';
   }
 
   static String _readErrorMessage(String body, int statusCode) {
     try {
       final decoded = jsonDecode(body);
       if (decoded is Map && decoded['error'] is String) {
-        return 'LinguaPulse 评测失败: ${decoded['error']}';
+        return '灵光英语 评测失败: ${decoded['error']}';
       }
     } catch (error) {
       debugPrint('LinguaPulse error body parse failed: $error');
     }
-    return 'LinguaPulse 评测请求失败（HTTP $statusCode）';
+    return '灵光英语 评测请求失败（HTTP $statusCode）';
   }
 
   static double _double(dynamic value) {

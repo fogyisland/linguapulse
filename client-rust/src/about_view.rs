@@ -30,13 +30,13 @@ impl PulseApp {
                 })
                 .weak(),
             );
-            ui.label("LinguaPulse · 流利英语 —— 分级英语学习桌面客户端。");
+            ui.label("灵光英语 —— 分级英语学习桌面客户端。");
             return;
         };
 
         // ---- Hero: project identity ----
         if let Some(project) = &about.project {
-            let name = if project.name.is_empty() { "LinguaPulse · 流利英语" } else { &project.name };
+            let name = if project.name.is_empty() { "灵光英语" } else { &project.name };
             ui.label(egui::RichText::new(name).strong().size(20.0));
             if !project.tagline.is_empty() {
                 ui.label(egui::RichText::new(&project.tagline).weak());

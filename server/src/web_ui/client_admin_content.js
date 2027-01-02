@@ -912,7 +912,7 @@ function adminEmailSettingsPanelHtml(email) {
     '<div class="row">' +
       '<div class="form-row" style="flex:1;">' +
         '<label>发件人名称</label>' +
-        '<input id="adminEmailFromName" type="text" maxlength="80" placeholder="LinguaPulse" value="' + esc(email.fromName || 'LinguaPulse') + '" />' +
+        '<input id="adminEmailFromName" type="text" maxlength="80" placeholder="灵光英语" value="' + esc(email.fromName || '灵光英语') + '" />' +
       '</div>' +
       '<div class="form-row" style="flex:1;">' +
         '<label>发件人邮箱</label>' +

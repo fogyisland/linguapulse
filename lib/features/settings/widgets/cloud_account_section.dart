@@ -202,7 +202,7 @@ class _CloudAccountSectionState extends State<CloudAccountSection> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  '登录 LinguaPulse 云端账号',
+                  '登录 灵光英语 云端账号',
                   style: theme.textTheme.titleMedium
                       ?.copyWith(fontWeight: FontWeight.bold),
                 ),

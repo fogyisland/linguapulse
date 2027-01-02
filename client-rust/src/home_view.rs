@@ -12,7 +12,7 @@ use crate::{truncate_label, PulseApp, View};
 impl PulseApp {
     pub fn draw_home(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.heading("LinguaPulse");
+            ui.heading("灵光英语");
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.button("退出登录").clicked() {
                     self.logout();

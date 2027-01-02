@@ -735,7 +735,7 @@ class _SettingsConfigSectionsState extends State<_SettingsConfigSections> {
         ),
         const SizedBox(height: 4),
         Text(
-          '默认通过 LinguaPulse 云端 Edge-TTS 代理（https://english.docsop.com/v1/audio/speech）合成语音，登录后自动使用账号令牌鉴权；也可改为自建兼容 /v1/audio/speech 的服务。未启用或不可用时将自动降级为系统离线朗读。',
+          '默认通过 灵光英语 云端 Edge-TTS 代理（https://english.docsop.com/v1/audio/speech）合成语音，登录后自动使用账号令牌鉴权；也可改为自建兼容 /v1/audio/speech 的服务。未启用或不可用时将自动降级为系统离线朗读。',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -858,7 +858,7 @@ class _SettingsConfigSectionsState extends State<_SettingsConfigSections> {
                         final audio = SpeechAudioService();
                         final sample = _edgeTtsVoice.startsWith('zh-')
                             ? '你好，我是中文朗读音色，负责朗读释义、翻译与中文提示。'
-                            : 'Hello! I am your LinguaPulse reading voice for lessons and dialogues.';
+                            : 'Hello! I am your 灵光英语 reading voice for lessons and dialogues.';
                         String message;
                         try {
                           await audio.speakText(

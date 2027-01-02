@@ -14,12 +14,12 @@ import { queryVocabulary } from './resources/vocabulary.js';
 
 export const MCP_SERVER_INFO = Object.freeze({
   name: 'linguapulse-mcp',
-  title: 'LinguaPulse 学习助手',
+  title: '灵光英语 学习助手',
   version: '1.0.0',
 });
 
 const MCP_INSTRUCTIONS =
-  'LinguaPulse 学习数据 MCP：在 Authorization 头中携带门户登录令牌 ' +
+  '灵光英语 学习数据 MCP：在 Authorization 头中携带门户登录令牌 ' +
   '(Bearer <token>) 后，可读取当前用户的 CEFR 能力、学习档案、每日趋势、复习建议、' +
   '能力维度分析（技能得分、近 7 天对比、薄弱音素、成就徽章）、绘本与词汇资源。' +
   '所有工具均为只读，且只能访问令牌对应账号的个人数据。';
@@ -438,7 +438,7 @@ export async function handleMcpHttp(req, res, { store, authenticate, url }) {
         error: 'MCP 端点仅支持 POST JSON-RPC 2.0 请求（Streamable HTTP）。',
         endpoint: '/mcp',
         transport: 'streamable-http',
-        authentication: 'Authorization: Bearer <LinguaPulse 登录令牌>',
+        authentication: 'Authorization: Bearer <灵光英语 登录令牌>',
         tools: MCP_TOOLS.map((tool) => tool.name),
       },
       { Allow: 'POST, OPTIONS' },

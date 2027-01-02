@@ -424,7 +424,7 @@ public partial class MainWindow
     private void RenderAbout()
     {
         AboutProject project = aboutContent?.Project ?? new AboutProject();
-        AboutTitleText.Text = project.Name.Length == 0 ? "LinguaPulse · 流利英语" : project.Name;
+        AboutTitleText.Text = project.Name.Length == 0 ? "灵光英语" : project.Name;
         AboutTaglineText.Text = project.Tagline;
         AboutTaglineText.Visibility = project.Tagline.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         AboutSummaryText.Text = project.Summary;

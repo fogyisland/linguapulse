@@ -374,7 +374,7 @@ test('five-step init wizard serves /init, runs initialize job, writes .env and l
     const portal = await fetch(`${baseUrl}/`);
     assert.equal(portal.status, 200);
     const portalHtml = await portal.text();
-    assert.ok(portalHtml.includes('LinguaPulse'));
+    assert.ok(portalHtml.includes('灵光英语'));
 
     const login = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',

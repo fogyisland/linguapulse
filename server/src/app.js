@@ -188,8 +188,8 @@ const ROBOTS_TXT = [
 /** Web App Manifest served at /manifest.webmanifest. */
 const PWA_MANIFEST = JSON.stringify(
   {
-    name: 'LinguaPulse 英语学习',
-    short_name: 'LinguaPulse',
+    name: '灵光英语',
+    short_name: '灵光英语',
     description: '分级精听听写、音素级发音评测与 CEFR 能力档案',
     start_url: '/',
     scope: '/',
@@ -3854,7 +3854,7 @@ async function authenticate(req, store) {
 }
 
 const DEFAULT_SITE_INFO = {
-  name: 'LinguaPulse',
+  name: '灵光英语',
   publicUrl: '',
   description: '',
   defaultVoice: 'en-US-AriaNeural',

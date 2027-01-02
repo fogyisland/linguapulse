@@ -197,7 +197,7 @@ class AboutContent {
 
   /// Bundled copy used before the cloud payload arrives (and when offline).
   static const AboutContent fallback = AboutContent(
-    projectName: 'LinguaPulse',
+    projectName: '灵光英语',
     tagline: '端云一体的英语精听与口音评估平台',
     summary:
         '输入（精听听写）→ 输出（音素级口音评测）闭环，以 14 天时间衰减 + 难度校准 + 样本置信度门控的算法给出严谨 CEFR 能力档案。',
@@ -361,7 +361,7 @@ class AboutContent {
       ),
     ],
     authorName: 'fogyisland',
-    authorDisplayName: 'LinguaPulse 项目作者',
+    authorDisplayName: '灵光英语 项目作者',
     organization: 'Docosop',
     email: '10853913@qq.com',
     authorLinks: [
@@ -379,7 +379,7 @@ class AboutContent {
         title: '如果你觉得这个很好，帮助我们 Star 下',
         url: 'https://github.com/fogyisland/linguapulse',
         summary:
-            '欢迎前往 GitHub 为 LinguaPulse 点亮 Star，你的支持是我们持续维护与完善开源英语学习平台的最大动力。',
+            '欢迎前往 GitHub 为 灵光英语 点亮 Star，你的支持是我们持续维护与完善开源英语学习平台的最大动力。',
       ),
     ],
     donation: AboutDonation.fallback,

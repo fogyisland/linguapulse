@@ -45,7 +45,7 @@ let initSessionFile = null;
 if (initManager.isCompleted()) {
   const configured = await createConfiguredStore();
   store = configured.store;
-  console.log(`LinguaPulse storage: ${configured.label}`);
+  console.log(`灵光英语 storage: ${configured.label}`);
   // Accounts are never seeded automatically: the only built-in administrator
   // is the one created by the /init wizard (or an existing legacy account).
   // Content seeds: curriculum lessons, graded vocabulary and level guides are
@@ -58,15 +58,15 @@ if (initManager.isCompleted()) {
     configured = await createConfiguredStore();
   } catch (error) {
     console.warn(
-      `LinguaPulse: configured storage is not ready yet (${error?.message || error}); starting installer only.`,
+      `灵光英语: configured storage is not ready yet (${error?.message || error}); starting installer only.`,
     );
   }
 
   if (configured && (await initManager.isLegacyInitialized(configured.store))) {
     initManager.markLegacyCompleted();
     store = configured.store;
-    console.log(`LinguaPulse storage: ${configured.label}`);
-    console.log('LinguaPulse: existing installation detected, /init is locked.');
+    console.log(`灵光英语 storage: ${configured.label}`);
+    console.log('灵光英语: existing installation detected, /init is locked.');
   } else {
     if (configured?.store?.close) {
       await configured.store.close().catch((error) => {
@@ -94,7 +94,7 @@ if (initManager.isCompleted()) {
       }
     });
     console.log(
-      `LinguaPulse: first run detected. Open http://localhost:${port}/init in a browser to initialize the site.`,
+      `灵光英语: first run detected. Open http://localhost:${port}/init in a browser to initialize the site.`,
     );
   }
 }
@@ -109,7 +109,7 @@ const server = await startServer({
   init: initManager,
   voiceCatalogScheduler: 'on',
 });
-console.log(`LinguaPulse Cloud listening on http://localhost:${port}`);
+console.log(`灵光英语 Cloud listening on http://localhost:${port}`);
 
 let shuttingDown = false;
 async function gracefulShutdown(signal) {

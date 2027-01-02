@@ -17,7 +17,7 @@ const DEFAULT_EMAIL_SETTINGS = Object.freeze({
   secure: 'tls', // 'tls' | 'starttls' | 'none'
   username: '',
   password: '',
-  fromName: 'LinguaPulse',
+  fromName: '灵光英语',
   fromAddress: '',
   updatedAt: null,
 });
@@ -44,7 +44,7 @@ function normalizeEmailObject(raw) {
     secure,
     username: sanitizeHeaderValue(src.username || ''),
     password: String(src.password || ''),
-    fromName: sanitizeHeaderValue(src.fromName || 'LinguaPulse') || 'LinguaPulse',
+    fromName: sanitizeHeaderValue(src.fromName || '灵光英语') || 'LinguaPulse',
     fromAddress: sanitizeHeaderValue(src.fromAddress || ''),
     updatedAt: src.updatedAt ? String(src.updatedAt) : null,
   };
@@ -145,7 +145,7 @@ export function normalizeEmailSettingsPatch(body, current) {
       secure,
       username,
       password,
-      fromName: fromName || 'LinguaPulse',
+      fromName: fromName || '灵光英语',
       fromAddress,
       updatedAt: new Date().toISOString(),
     },
@@ -347,7 +347,7 @@ export async function testEmailConnection(settings, testTo) {
   return sendMail({
     settings: cfg,
     to: target,
-    subject: 'LinguaPulse 邮件发送测试',
-    text: `这是一封来自 LinguaPulse 云端系统配置的测试邮件。\n发送时间：${new Date().toISOString()}`,
+    subject: '灵光英语 邮件发送测试',
+    text: `这是一封来自 灵光英语 云端系统配置的测试邮件。\n发送时间：${new Date().toISOString()}`,
   });
 }

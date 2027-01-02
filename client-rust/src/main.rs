@@ -1742,7 +1742,7 @@ fn main() -> eframe::Result<()> {
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([980.0, 640.0])
-            .with_title("LinguaPulse · 流利英语"),
+            .with_title("灵光英语"),
         ..Default::default()
     };
     eframe::run_native(

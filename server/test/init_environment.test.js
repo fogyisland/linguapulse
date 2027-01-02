@@ -611,7 +611,7 @@ test('verifyEdgeTts succeeds against a fake Edge endpoint and reports failures',
     assert.ok(result.latencyMs >= 0);
     assert.ok(result.message.includes('Edge TTS 验证成功'));
     assert.equal(fake.requests.length, 1);
-    assert.ok(fake.frames.some((frame) => frame.includes('LinguaPulse voice test')));
+    assert.ok(fake.frames.some((frame) => frame.includes('voice test from 灵光英语')));
     assert.ok(fake.frames.some((frame) => frame.includes('Path:ssml')));
 
     // Unreachable endpoint → structured failure, never throws.

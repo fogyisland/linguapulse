@@ -66,7 +66,7 @@ void main() {
     test('bundled copy documents the project, the author and the donation',
         () {
       const fallback = AboutContent.fallback;
-      expect(fallback.projectName, 'LinguaPulse');
+      expect(fallback.projectName, '灵光英语');
       expect(fallback.principles, isNotEmpty);
       expect(fallback.architecture.length, 4);
       expect(fallback.modules, isNotEmpty);
@@ -149,7 +149,7 @@ void main() {
       await pumpAboutScreen(tester);
 
       expect(find.text('关于项目'), findsOneWidget);
-      expect(find.text('LinguaPulse'), findsOneWidget);
+      expect(find.text('灵光英语'), findsOneWidget);
       expect(find.text('版本 v1.0.0'), findsOneWidget);
       expect(find.text('离线内置信息'), findsOneWidget);
 
