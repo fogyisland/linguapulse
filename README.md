@@ -235,6 +235,12 @@ cd server && npm start
   real_ip_recursive on;
   ```
   排障时可在 Nginx 临时加一个回显路径确认它收到/转发了什么：`echo "remote_addr: $remote_addr"; echo "xff: $http_x_forwarded_for";`
+- **生产发布**：`deploy/DEPLOY.md` 是完整的发布步骤（上传 / 解压 / 依赖 / 重启 / nginx / 验证 / 回滚），`deploy/nginx/english.docsop.com.conf` 是**可直接粘贴**的 nginx 配置（静态资源由 Node 自带，不含任何 assets 目录）。
+  打包脚本 `scripts/copy-to-up.py` 每次会同时产出两个包：
+  | 产物 | 体积 | 内容 | 用途 |
+  |---|---|---|---|---|
+  | `Up/server.rar` | ≈446 MB | 完整服务端（含 526 MB 静态资源） | 全新安装 |
+  | `Up/release/linguapulse-server-<日期>.zip` | ≈9 MB | **不含 asset**（代码 / 文档 / 词库 / 种子 / SQL） | 增量发布，覆盖式解压即可 |
 - 云主机需能出站访问 `speech.platform.bing.com:443`（部署前可用 `curl -I https://speech.platform.bing.com` 验证）。微软接口非官方、无 SLA，若后续协议调整或网络不可达，可切换外部实现：
   - 直接内置 Piper 降级（推荐，无需 5052 等额外常驻服务）：安装 Piper 并配置 `PIPER_MODEL` 后，Edge 合成失败时由现有 Node 服务临时拉起 Piper 进程生成 WAV，结果写入同一磁盘缓存；见下节。
   - `EDGE_TTS_MODE=upstream` + `EDGE_TTS_UPSTREAM_URL=http://127.0.0.1:5050/v1/audio/speech` + `EDGE_TTS_UPSTREAM_API_KEY=<上游密钥>`，直接复用同一 `/v1/audio/speech` 路由。

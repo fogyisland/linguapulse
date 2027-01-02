@@ -2204,3 +2204,13 @@ server.rar 复跑 copy-to-up.py 确认无变化（sha256 `2c75147c…`）。
 - **测试**：新增 `server/test/client_ip.test.js`（2 组共 8 个断言：回环对端默认采信、公网对端不可伪造、取最右项、代理链保留最外层地址、`X-Real-IP` 兜底、`::ffff:` 归一化、无来源为 `unknown`；私网对端需 `TRUST_PROXY=1`），已加入 `npm test`；`npm test` **102/102**、MySQL **6/6**、门禁全过。
 - **端到端实测**（本地 MySQL，**默认配置、未设 TRUST_PROXY**）：带 `X-Forwarded-For: 203.0.113.77, 127.0.0.1` 的失败登录，后台审计日志记录 **ip=203.0.113.77**；不带转发头的本机登录仍为 `127.0.0.1`。
 - **同步**：`Up/server` 3885 文件 / 560,216,141 字节；`Up/server.rar` 4232 条目，SHA-256 `ae24574bd846d066…`。
+
+## 6.81 发布物：可直接粘贴的 nginx 配置 + 不含 asset 的增量发布包（2027-01-02 晚）
+
+- **需求**：运维侧要「直接复制粘贴」就能发布，且**不要**再传 526 MB 的 asset 包（绘本插图 / 模型已经在线上）。
+- **新增 `deploy/nginx/english.docsop.com.conf`**：整段可粘贴的 nginx 配置。关键项——`proxy_set_header X-Real-IP $remote_addr` + `X-Forwarded-For $proxy_add_x_forwarded_for`（Node 取最右侧一项）、`client_max_body_size 100m`（绘本导入包 96 MB 上限）、`proxy_read_timeout 120s`（Edge / Piper 合成耗时）、`http2 on`；**不含任何 assets 目录**（`/assets/`、`/portal-assets/` 都由 Node 自带提供，全部回源 `127.0.0.1:8787`）。附了可选的 realip 段（CDN / SLB 场景）与 `location = /ip_debug` 排障段（用 `return 200` 而非 `echo`，避免依赖未编译的 ngx_http_echo 模块）。
+- **新增 `deploy/DEPLOY.md`**：变量 → 上传解压 → 依赖（`npm install --omit=dev`，运行期只依赖 mysql2）→ 重启（pm2 / systemd）→ 应用 nginx 配置 → 验证 → 本次发布内容 → 回滚命令。
+- **打包脚本新增第 8 步**：`scripts/copy-to-up.py` 在原有 rar 之后额外产出 `Up/release/linguapulse-server-<日期>.zip`——与 `Up/server` 同结构但**剔除 `assets/`**（`RELEASE_ITEMS = RAR_ITEMS - assets`），并把 nginx 配置与 DEPLOY.md 一起打进去。校验：zip 完整性、**确认不含 assets/**、关键文件（`src/server.js`、`src/story_pack.js`、`src/zip_reader.js`、`src/http_helpers.js`、`docs/picture-book-pack.md`、`package.json` 等）在包且与 `server/` 哈希一致。体积 **9.1 MB / 135 条目**（对比完整 rar 446 MB / 4232 条目）。用 **zip 而非 rar**，因为 Linux 服务器默认有 `unzip` 而没有 `unrar`。
+- **增量包实测**（`D:\Temp\opencode\relsim`）：解压 → 拷 `.env` → `npm install --omit=dev`（5s / 11 包）→ `node src/server.js` 启动成功（`storage: MySQL`）→ `/health` 200 → 绘本目录 604 本 → `GET /api/admin/stories/pack-spec` 200（markdown）→ 后台前端包 `/portal-assets/app-*.js` 内含 `adminStoryPackPanel` 与三个按钮（下载规范 / 预检 / 正式导入）。
+- **文档**：README 增加「生产发布」段，说明两个包的体积、内容与用途差异。
+- **门禁**：`npm test` **102/102**、MySQL **6/6**、三个门户门禁脚本全过；`Up/server.rar` SHA-256 `c48f27d35dca0b37…`，增量包 SHA-256 `f022f8bef248f1da…`。

@@ -12,6 +12,9 @@ Default flow (all gates must pass before anything under `Up/` is touched):
      `init-state.json` and sync-drive temp files
   7. Rebuild the flat `Up/server.rar` with WinRAR, run `rar t`, verify the
      flat top-level layout and SHA-256 of key files extracted from the archive
+   8. Build the asset-free incremental release bundle
+      `Up/release/linguapulse-server-<stamp>.zip` (the same tree without the
+      526 MB asset pack) and verify its layout and key file hashes
 
 Usage:
     python scripts/copy-to-up.py [--verbose]
@@ -43,6 +46,9 @@ UP_DIR = ROOT / "Up"
 UP_SERVER_DIR = UP_DIR / "server"
 RAR_PATH = UP_DIR / "server.rar"
 RAR_TMP_PATH = UP_DIR / "server.new.rar"
+RELEASE_DIR = UP_DIR / "release"
+RELEASE_STAMP = os.environ.get("RELEASE_STAMP", time.strftime("%Y%m%d"))
+RELEASE_ZIP = RELEASE_DIR / f"linguapulse-server-{RELEASE_STAMP}.zip"
 TRANSIENT_SUFFIX = ".baiduyun.uploading.cfg"
 DEFAULT_WINRAR = Path(r"C:\Program Files\WinRAR\rar.exe")
 
@@ -59,6 +65,9 @@ RAR_ITEMS = (
     "src",
     "test",
 )
+# Incremental release bundle: the same server tree WITHOUT the asset pack
+# (526 MB of story illustrations / models that already live on the server).
+RELEASE_ITEMS = tuple(item for item in RAR_ITEMS if item != "assets")
 TOP_LEVEL_EXPECTED = frozenset(RAR_ITEMS)
 FORBIDDEN_FILES = (".env", "db.json", "init-state.json", "server.rar")
 # Machine-local runtime data that must never ship in the package: the TTS
@@ -617,6 +626,108 @@ def verify_archive(rar: str) -> dict[str, int]:
     return {"entries": len(entries), "key_files": verified_keys}
 
 
+def build_release_zip() -> tuple[Path, int, int]:
+    """Build the asset-free incremental release bundle.
+
+    The full Up/server.rar carries ~526 MB of illustrations and models that
+    are already deployed; copying them again for a code-only change is pure
+    overhead. This bundle ships everything else (code, docs, word lists,
+    seeds, SQL) in a flat layout so it can be extracted straight over the
+    installation directory.
+    """
+    import zipfile
+
+    LOG.info("========== Build asset-free release bundle ==========")
+    RELEASE_DIR.mkdir(parents=True, exist_ok=True)
+    for item in RELEASE_ITEMS:
+        if not (UP_SERVER_DIR / item).exists():
+            raise BuildError(f"Missing deployment item in Up/server: {item}")
+    temp_path = RELEASE_ZIP.with_suffix(".zip.tmp")
+    if temp_path.exists():
+        temp_path.unlink()
+    written = 0
+    total_bytes = 0
+    with zipfile.ZipFile(temp_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for item in RELEASE_ITEMS:
+            source = UP_SERVER_DIR / item
+            if source.is_file():
+                archive.write(source, item)
+                written += 1
+                total_bytes += source.stat().st_size
+                continue
+            for current, dirs, names in os.walk(source):
+                dirs.sort()
+                for name in sorted(names):
+                    path = Path(current) / name
+                    rel = path.relative_to(UP_SERVER_DIR).as_posix()
+                    if FORBIDDEN_ENTRY_RE.search(rel):
+                        continue
+                    archive.write(path, rel)
+                    written += 1
+                    total_bytes += path.stat().st_size
+        # The nginx config and the deploy guide travel with the bundle so the
+        # operator can paste them without another download.
+        extras = (
+            (ROOT / "deploy" / "nginx" / "english.docsop.com.conf",
+             "nginx-english.docsop.com.conf"),
+            (ROOT / "deploy" / "DEPLOY.md", "DEPLOY.md"),
+        )
+        for extra, archive_name in extras:
+            if extra.is_file():
+                archive.write(extra, archive_name)
+                written += 1
+                total_bytes += extra.stat().st_size
+    os.replace(temp_path, RELEASE_ZIP)
+    size = int(RELEASE_ZIP.stat().st_size)
+    LOG.info(
+        "[release] %s: %d entries / %s bytes (source %s bytes, assets excluded)",
+        RELEASE_ZIP.name,
+        written,
+        f"{size:,}",
+        f"{total_bytes:,}",
+    )
+    return RELEASE_ZIP, written, size
+
+
+def verify_release_zip(archive_path: Path) -> int:
+    """Check the release bundle layout and that key files match server/."""
+    import zipfile
+
+    with zipfile.ZipFile(archive_path, "r") as archive:
+        bad = archive.testzip()
+        if bad is not None:
+            raise BuildError(f"Release bundle is corrupt at entry: {bad}")
+        names = archive.namelist()
+        if not names:
+            raise BuildError("Release bundle contains no entries")
+        if any("/assets/" in name or name.startswith("assets/") for name in names):
+            raise BuildError("Release bundle must not contain the asset pack")
+        for name in ("src/server.js", "src/story_pack.js", "src/zip_reader.js",
+                     "src/http_helpers.js", "docs/picture-book-pack.md",
+                     "package.json", "package-lock.json",
+                     "nginx-english.docsop.com.conf", "DEPLOY.md"):
+            if name not in names:
+                raise BuildError(f"Release bundle is missing a required file: {name}")
+        mismatches: list[str] = []
+        for rel in KEY_FILES:
+            if rel.startswith("assets/"):
+                continue
+            source = SERVER_DIR / rel
+            if not source.is_file() or rel not in names:
+                continue
+            if sha256_file(source) != hashlib.sha256(
+                archive.read(rel)
+            ).hexdigest():
+                mismatches.append(rel)
+        if mismatches:
+            raise BuildError(
+                "Release bundle content differs from server/: " + ", ".join(mismatches)
+            )
+    LOG.info("[release] verified: %d entries, no assets, key files hash-matched",
+             len(names))
+    return len(names)
+
+
 def configure_console() -> None:
     """Force UTF-8 console output so captured Node/npm logs never crash."""
     for stream in (sys.stdout, sys.stderr):
@@ -652,6 +763,9 @@ def main(argv: Sequence[str]) -> int:
         rar_bytes = build_archive(rar)
         archive_info = verify_archive(rar)
         rar_sha = sha256_file(RAR_PATH)
+        release_path, release_entries, release_bytes = build_release_zip()
+        release_verified = verify_release_zip(release_path)
+        release_sha = sha256_file(release_path)
     except BuildError as exc:
         LOG.error("FAILED: %s", exc)
         return 1
@@ -667,6 +781,13 @@ def main(argv: Sequence[str]) -> int:
     )
     LOG.info("rar sha256    : %s", rar_sha)
     LOG.info("key files     : %d hash-verified inside archive", archive_info["key_files"])
+    LOG.info(
+        "release bundle: %s = %d entries / %s bytes (assets excluded)",
+        release_path.name,
+        release_verified,
+        f"{release_bytes:,}",
+    )
+    LOG.info("release sha256: %s", release_sha)
     LOG.info("elapsed       : %.1fs", time.time() - started)
     return 0
 
