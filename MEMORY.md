@@ -2127,3 +2127,11 @@ server.rar 复跑 copy-to-up.py 确认无变化（sha256 `2c75147c…`）。
 - **站点 / 服务端品牌按用户要求暂不改动**，后期在后台「站点配置」里配置。
 
 **§6.73 补丁六（同日，手机包安装）**：`adb -s 2b246389 install -r Up/android/lingua_pulse-android-phone.apk`（小米 25019PNF3C）→ **Success**；`am start -W` → `Status: ok / TotalTime 199ms`，进程与前台 Activity 正常；`dumpsys package` 显示 `versionCode=1 versionName=0.1.0`、`firstInstallTime=2027-01-01 20:50:34` / `lastUpdateTime=2027-01-02 13:27:31` → **覆盖升级**（非卸载重装，账号与本地数据保留）。此时平板 30481af8 已断开连接。
+
+## 6.74 全量重建（2027-01-02 下午）
+
+- **Rust / WPF 桌面客户端**：首次用官方脚本 `scripts/build_desktop_releases.ps1 -Target all` 构建（自带质量门禁：cargo test 15+6 通过、clippy `-D warnings` 通过、`dotnet test` 14 通过）→ `build/releases/desktop/rust/LinguaPulse.Rust.v0.7.0.zip`（8,096,713 B，SHA-256 `9DCB2B847CE1DD21…`）与 `build/releases/desktop/wpf/LinguaPulse.Setup.v0.7.0.exe`（51,174,757 B，`650548FE2B10F15D…`），已复制到 `Up/rust`、`Up/wpf`。
+- **Flutter 三端**：手机包（`main_android_mobile.dart` + `LP_TARGET=androidMobile`）→ `Up/android/lingua_pulse-android-phone.apk` 145,778,217 B，SHA-256 `EC135F3752DDB969…`；平板包（`main_desktop_tablet.dart` + `LP_TARGET=desktopTablet`）→ `Up/android pad/lingua_pulse-android-pad.apk` 同尺寸，SHA-256 `05D2035E5A0899AE…`；两者 `aapt2` 均为 `application-label:'灵光英语'`、包名 `com.docosop.linguapulse` 1/0.1.0。**两个 APK 各自独立构建后立即拷贝**（同一输出路径会互相覆盖）。
+- **Windows 桌面**：`flutter build windows --release` → robocopy `/MIR` 到 `Up/windows`（23 文件 / 55,202,734 B，`lingua_pulse.exe` 91,648 B），并重新打包 `Up/lingua_pulse-windows-x64.zip`（24 条目 / 21,919,861 B，SHA-256 `F03C7C44E5FB5D09…`）。
+- **服务端**：`python scripts/copy-to-up.py` 门禁全过（node --check 105、CSS 平衡、`smoke_webpage` / `check_nav_and_forms` / `check_hidden_elements`、`npm test` **96/96**、MySQL **6/6**）→ `Up/server` 3879 文件 / 560,145,241 字节，`Up/server.rar` 4225 条目 / 446,423,234 字节，SHA-256 `C47AE42AC0347A7D…`，59 个关键文件哈希校验通过。
+- **说明**：APK 与 Windows exe 的源码自 13:10 起未再变更，Gradle/CMake 判定为最新而未重新产出（内容与上一版字节一致）；zip / rar / 安装包为重新打包，时间戳已刷新。Rust 与 WPF 产物名仍是 LinguaPulse（独立代码库，未纳入本次「灵光英语」改名范围）。
