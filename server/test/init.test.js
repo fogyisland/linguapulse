@@ -637,3 +637,33 @@ test('CloudStore merges and persists installed site settings across reloads', ()
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('init wizard ships an external script (CSP forbids inline scripts)', async () => {
+  const { renderInitHtml, getInitAsset } = await import('../src/init_page.js');
+  const html = renderInitHtml();
+
+  // No inline <script> … </script> block may survive: the portal CSP is
+  // "script-src 'self'", so an inlined script is blocked and the installer
+  // never runs.
+  const inlineScripts = html.match(/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/gi);
+  assert.equal(
+    (inlineScripts || []).length,
+    0,
+    'the installer page must not inline scripts',
+  );
+
+  const external = html.match(/<script src="([^"]+)" defer><\/script>/);
+  assert.ok(external, 'the installer page must reference an external script');
+  const assetPath = external[1];
+  assert.match(assetPath, /^\/portal-assets\/init-[a-f0-9]{12}\.js$/);
+
+  const asset = getInitAsset(assetPath);
+  assert.ok(asset, 'the referenced init asset must be served');
+  assert.equal(asset.kind, 'js');
+  assert.ok(asset.bundle.raw.length > 0);
+  assert.ok(asset.bundle.gzip.length > 0);
+  assert.ok(asset.bundle.br.length > 0);
+
+  // Any other path must not resolve.
+  assert.equal(getInitAsset('/portal-assets/init-deadbeef0000.js'), null);
+});

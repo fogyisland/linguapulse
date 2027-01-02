@@ -130,7 +130,7 @@ import {
 } from './donations.js';
 import { getLandingBundle, getPortalAsset, matchPortalRoute } from './web_page.js';
 import { USER_VOICE_PATCH_FIELDS } from './store.js';
-import { getInitBundle } from './init_page.js';
+import { getInitAsset, getInitBundle } from './init_page.js';
 import { getContentManifest } from './resources/content_manifest.js';
 import { wordbookView } from './wordbook.js';
 import {
@@ -348,7 +348,7 @@ export function createApp(initialStore, options = {}) {
       // gate so an already-loaded portal page keeps working even if the site
       // later reports an unfinished initialization.
       if (req.method === 'GET' && pathName.startsWith('/portal-assets/')) {
-        const asset = getPortalAsset(pathName);
+        const asset = getPortalAsset(pathName) || getInitAsset(pathName);
         if (!asset) return sendJson(res, 404, { error: 'Asset not found' });
         return sendPortalAsset(req, res, asset);
       }

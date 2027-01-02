@@ -585,6 +585,7 @@ function renderVocabDrill(autoSpeak = false) {
     '</div>' +
     '<input id="vocabDrillInput" class="drill-input" type="text" placeholder="输入听到的英文单词，按 Enter 校验…" ' +
       'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" ' +
+      'aria-label="输入听到的英文单词并按 Enter 校验" ' +
       'data-lp-keydown="lpVocabDrillEnter" data-lp-event />' +
     '<div class="row" style="margin-top:12px;">' +
       '<button type="button" class="btn-primary" data-lp-click="checkVocabDrill">校验拼写</button>' +

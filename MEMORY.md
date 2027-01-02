@@ -2169,3 +2169,12 @@ server.rar 复跑 copy-to-up.py 确认无变化（sha256 `2c75147c…`）。
 - **修复 5 · 移动端横向溢出**：关于页在 390px 下横向溢出 19px，元凶是 `csukuangfj/sherpa-onnx-moonshine-tiny-en-int8`（45 字符不可断行）撑宽了网格轨道 → 给 `code`/`pre` 与关于页卡片加 `overflow-wrap: anywhere`（`pre` 另加 `white-space: pre-wrap`）。
 - **复测结果**：18 个页面 × 2 个视口 **问题总数 0**（重复 id / 无可访问名称 / 弱标签 / 标签失联 / 横向溢出 / 控件溢出全部清零）；控制台仅剩 Edge TTS 不可达导致的 blob 音频中止（环境问题，与站点无关）。
 - **门禁**：`npm test` **97/97**、MySQL **6/6**、三个门户门禁脚本全过；`Up/server` 3879 文件 / 560,163,965 字节，`Up/server.rar` SHA-256 `3e35fbf74c0a2186…`。
+
+## 6.78 前台与模板页深度体检：修复 /init 安装向导失效（2027-01-02 晚）
+
+- **审计范围再扩大**：除 19 个门户路由与 13 个后台分区外，本轮还**展开所有 `<details>`、点击所有页内分段/页签、打开所有后台编辑器弹窗**，并单独审计 **`/init` 安装向导（独立模板 `init_body.html` + `init_styles.css` + `init_client.js`）** 与 `/login` 独立登录页。
+- **🔴 严重缺陷（已修）**：`src/init_page.js` 把向导脚本**内联**进 `<script>${script}</script>`，而门户 CSP 是 `script-src 'self'` → **内联脚本被拦截，安装向导的 JS 根本不执行**（生产环境首次安装会卡死在第一步）→ 改为内容哈希的外部资源 `/portal-assets/init-<hash>.js`（`getInitAsset()` + `app.js` 的 `/portal-assets/` 路由兼容），`<script src=… defer>` 引入。样式仍内联（CSP 的 `style-src` 允许 `unsafe-inline`）。
+- **修复**：词汇页拼写输入框 `#vocabDrillInput` 只有 placeholder，补 `aria-label`。
+- **复测**：19 个路由 + 13 个后台分区 + `/init` 五步向导 × 桌面/移动，**问题总数 0**；`/init` 功能冒烟确认脚本加载、切换存储类型会联动字段（证明 JS 真的在跑），控制台无 CSP 报错。
+- **回归测试**：`init.test.js` 新增「init wizard ships an external script (CSP forbids inline scripts)」——断言页面内无内联 `<script>`、引用 `/portal-assets/init-<hash>.js`、该资源可被 `getInitAsset()` 解析且带 br/gzip 缓冲。
+- **门禁**：`npm test` **98/98**、MySQL **6/6**、三个门户门禁脚本全过；`Up/server` 3879 文件 / 560,166,511 字节，`Up/server.rar` SHA-256 `18b93594f5488c04…`。

@@ -10,6 +10,7 @@ import zlib from 'node:zlib';
  */
 let cachedAssets = null;
 let cachedBundle = null;
+let cachedScript = null;
 
 function loadAssets() {
   if (cachedAssets) return cachedAssets;
@@ -22,8 +23,35 @@ function loadAssets() {
   return cachedAssets;
 }
 
+/**
+ * Content-hashed external bundle for the wizard. The portal CSP allows
+ * 'self' scripts only, so an inline <script> would be blocked and the
+ * installer would never run.
+ */
+function initScriptAsset() {
+  if (cachedScript) return cachedScript;
+  const { script } = loadAssets();
+  const hash = crypto
+    .createHash('sha256')
+    .update(script, 'utf8')
+    .digest('hex')
+    .slice(0, 12);
+  const raw = Buffer.from(script, 'utf8');
+  cachedScript = {
+    hash,
+    path: `/portal-assets/init-${hash}.js`,
+    raw,
+    gzip: zlib.gzipSync(raw, { level: 6 }),
+    br: zlib.brotliCompressSync(raw, {
+      params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 },
+    }),
+  };
+  return cachedScript;
+}
+
 export function renderInitHtml() {
-  const { styles, body, script } = loadAssets();
+  const { styles, body } = loadAssets();
+  const script = initScriptAsset();
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -38,9 +66,29 @@ export function renderInitHtml() {
 </head>
 <body>
 ${body}
-<script>${script}</script>
+<script src="${script.path}" defer></script>
 </body>
 </html>`;
+}
+
+/**
+ * Serves the external wizard script. Returns null for any other path.
+ *
+ * @param {string} pathname
+ */
+export function getInitAsset(pathname) {
+  const script = initScriptAsset();
+  if (pathname !== script.path) return null;
+  return {
+    kind: 'js',
+    contentType: 'text/javascript; charset=utf-8',
+    bundle: {
+      raw: script.raw,
+      gzip: script.gzip,
+      br: script.br,
+      etag: `"init-${script.hash}"`,
+    },
+  };
 }
 
 /**
