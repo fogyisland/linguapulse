@@ -214,6 +214,27 @@ cd server && npm start
 - 能力：`POST/GET /v1/audio/speech`（OpenAI 兼容，参数 `model/input/voice/response_format/speed`，输入 ≤4096 字符且 XML 转义后 UTF-8 ≤4096 字节（Edge 单请求上限，超出返回 400），内置模式支持 `mp3` 与 `webm`（Microsoft Edge 朗读接口已拒绝 WAV/PCM/OGG；`response_format=wav` 在未配置 Piper 时返回 400，配置 Piper 后由 Piper 返回 WAV））、`GET /v1/models`。
 - 重试与协议对齐：内置客户端握手头与上游 `edge-tts` 7.4.3 一致（含 `Accept-Encoding: gzip, deflate, br, zstd`）；服务端在未收到任何音频即断连时按上游策略最多重试 2 次（1s、2s 指数退避），正常 `turn.end` 无音频不重试；重试等待与单次尝试共享 `EDGE_TTS_TIMEOUT_MS` / `EDGE_TTS_EDGE_ATTEMPT_MS` 总超时预算，不会无限拖长。
 - Nginx 只需把 `https://english.docsop.com` 全站反代到 Node 服务 `127.0.0.1:8787`（`/v1/audio/speech` 已由 Node 路由处理）；建议为该 location 放宽 `client_max_body_size` 与 `proxy_read_timeout 60s`。
+- **真实访客 IP（后台登录日志 / 按 IP 限流）**：Nginx 与 Node 同机时，Node 看到的 TCP 对端永远是 `127.0.0.1`，真实访客只存在于转发头里。服务端按下述规则采信转发头：
+  - **对端是回环地址（`127.0.0.0/8` / `::1`）** → 自动采信。只有本机进程才能建立回环连接，因此同机 Nginx 的转发头天然可信，**不需要任何配置**。
+  - **对端是私网地址（同一 VPC 的另一台机器）** → 需要 `server/.env` 里设 `TRUST_PROXY=1`。
+  - **对端是公网地址（服务直接暴露）** → 永不采信，客户端不能指定自己的限流/审计地址。
+  取值一律是 **X-Forwarded-For 最右侧**的一项（Nginx 用 `$proxy_add_x_forwarded_for` 追加的那一项），客户端伪造的最左侧值因此无效；没有 XFF 时回退 `X-Real-IP`。
+  Nginx 侧只需保证把真实地址传下来：
+  ```nginx
+  location / {
+      proxy_pass http://127.0.0.1:8787;
+      proxy_set_header Host            $host;
+      proxy_set_header X-Real-IP       $remote_addr;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  }
+  ```
+  若 Nginx 前面还有一层 CDN / 负载均衡，先在 Nginx 打开 `realip` 模块还原地址，再由它追加转发头：
+  ```nginx
+  set_real_ip_from <前置代理网段>;   # 例如 10.0.0.0/8
+  real_ip_header  X-Forwarded-For;
+  real_ip_recursive on;
+  ```
+  排障时可在 Nginx 临时加一个回显路径确认它收到/转发了什么：`echo "remote_addr: $remote_addr"; echo "xff: $http_x_forwarded_for";`
 - 云主机需能出站访问 `speech.platform.bing.com:443`（部署前可用 `curl -I https://speech.platform.bing.com` 验证）。微软接口非官方、无 SLA，若后续协议调整或网络不可达，可切换外部实现：
   - 直接内置 Piper 降级（推荐，无需 5052 等额外常驻服务）：安装 Piper 并配置 `PIPER_MODEL` 后，Edge 合成失败时由现有 Node 服务临时拉起 Piper 进程生成 WAV，结果写入同一磁盘缓存；见下节。
   - `EDGE_TTS_MODE=upstream` + `EDGE_TTS_UPSTREAM_URL=http://127.0.0.1:5050/v1/audio/speech` + `EDGE_TTS_UPSTREAM_API_KEY=<上游密钥>`，直接复用同一 `/v1/audio/speech` 路由。

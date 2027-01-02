@@ -2190,3 +2190,17 @@ server.rar 复跑 copy-to-up.py 确认无变化（sha256 `2c75147c…`）。
 - **端到端实测**（本地 MySQL）：预检 200（1 本 / 2 句（重复句去重）/ 2 图 / 1 条警告）→ 正式导入 200（created 1 本）→ `/api/resources/stories` 可见 → 详情可读；测试数据已从库与 assets 目录清理。后台面板实测无 console error，规范文件带令牌可下载。
 - **打包脚本**：`copy-to-up.py` 的 `RAR_ITEMS` 增加 `docs`（否则规范文件不会进压缩包，关键文件校验会失败），`KEY_FILES` 增加 `src/zip_reader.js`、`src/story_pack.js`、`src/web_ui/client_admin_stories.js`、`docs/picture-book-pack.md`。
 - **产物**：`Up/server` 3884 文件 / 560,210,418 字节；`Up/server.rar` 4231 条目，SHA-256 `1b02c7201b79eec4…`；Flutter 端重装：手机包 `AB52B75FEFDD0FEE…`、平板包 `0092CCF21F720F95…`、Windows zip `CC2A586AEF180EA1…`（均含制作工具）。
+
+## 6.80 后台日志显示 127.0.0.1：后端真实访客 IP 解析修正（2027-01-02 晚）
+
+- **现象**：Nginx 与 Node 同机部署时，后台「登录与注册日志」里的 IP 全是 `127.0.0.1`；连带后果是**所有访客共用同一个按 IP 的限流桶**（一个人连续输错密码会把其他人一起挡掉）。
+- **根因（与 Nginx 配置无关的那一半）**：原 `getClientIp()` 只在 `TRUST_PROXY=1` 时读 `X-Forwarded-For` 的**最左端**一项——而 Nginx 默认用 `$proxy_add_x_forwarded_for` **追加**，最左端是客户端可伪造的值；同时默认配置 `TRUST_PROXY=0` 时干脆完全不读转发头，等于同机 Nginx 场景永远拿不到真实 IP。
+- **修正 `src/http_helpers.js`**：新增 `normalizeIpAddress()`（去 `::ffff:` 前缀）、`isLoopbackAddress()`（127.0.0.0/8 + ::1）与 `isPrivateAddress()`（RFC1918 / CGNAT / ULA / link-local）；`getClientIp()` 改为**按对端分级的信任规则**：
+  - 对端是**回环地址** → **自动采信**转发头（只有本机进程能建立回环连接，同机 Nginx 场景**无需任何配置**）；
+  - 对端是**私网地址**（同 VPC 另一台机器）→ 需显式 `TRUST_PROXY=1`；
+  - 对端是**公网地址**（服务直接暴露）→ **永不采信**，客户端不能指定自己的限流/审计地址；
+  - 取值一律是 **X-Forwarded-For 最右侧**的非私网项（Nginx 追加的那一项），客户端伪造的最左端无效；回退 `X-Real-IP`；最后才用 socket 对端地址。
+- **运维文档**：`.env.example` 与 `README.md` 补充了 nginx 片段（`proxy_set_header X-Real-IP $remote_addr;` + `X-Forwarded-For $proxy_add_x_forwarded_for;`）与「Nginx 前还有 CDN 时先开 `set_real_ip_from` / `real_ip_header` / `real_ip_recursive on`」的说明，并按三级信任规则重写了 `TRUST_PROXY` 的含义。
+- **测试**：新增 `server/test/client_ip.test.js`（2 组共 8 个断言：回环对端默认采信、公网对端不可伪造、取最右项、代理链保留最外层地址、`X-Real-IP` 兜底、`::ffff:` 归一化、无来源为 `unknown`；私网对端需 `TRUST_PROXY=1`），已加入 `npm test`；`npm test` **102/102**、MySQL **6/6**、门禁全过。
+- **端到端实测**（本地 MySQL，**默认配置、未设 TRUST_PROXY**）：带 `X-Forwarded-For: 203.0.113.77, 127.0.0.1` 的失败登录，后台审计日志记录 **ip=203.0.113.77**；不带转发头的本机登录仍为 `127.0.0.1`。
+- **同步**：`Up/server` 3885 文件 / 560,216,141 字节；`Up/server.rar` 4232 条目，SHA-256 `ae24574bd846d066…`。

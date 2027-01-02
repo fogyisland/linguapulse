@@ -1,18 +1,100 @@
 import zlib from 'node:zlib';
 
 /**
- * Resolves the caller address used for rate limiting. Forwarded headers are
- * only honoured when TRUST_PROXY=1 (i.e. the service sits behind a trusted
- * reverse proxy on the same host), because they are trivially spoofable.
+ * Strips the IPv4-mapped IPv6 prefix (::ffff:127.0.0.1 -> 127.0.0.1) and trims.
+ */
+function normalizeIpAddress(value) {
+  const raw = String(value === undefined || value === null ? '' : value).trim();
+  if (!raw) return '';
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(raw);
+  if (mapped) return mapped[1];
+  if (raw.startsWith('[') && raw.includes(']')) {
+    const inner = raw.slice(1, raw.indexOf(']'));
+    return inner || raw;
+  }
+  return raw;
+}
+
+/**
+ * True for loopback addresses (127.0.0.0/8, ::1).
+ *
+ * A loopback TCP peer can only be produced by a process on this very host,
+ * so forwarded headers arriving from it are trustworthy by construction.
+ */
+function isLoopbackAddress(ip) {
+  const address = normalizeIpAddress(ip);
+  if (!address) return false;
+  if (address === '::1' || address === '0:0:0:0:0:0:0:1') return true;
+  return /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(address);
+}
+
+/**
+ * True for loopback / private-network addresses - the only peers whose
+ * forwarded headers we may believe.
+ */
+function isPrivateAddress(ip) {
+  const address = normalizeIpAddress(ip);
+  if (!address) return false;
+  if (isLoopbackAddress(address)) return true;
+  if (address.startsWith('10.')) return true;
+  if (address.startsWith('192.168.')) return true;
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(address)) return true;
+  if (address.startsWith('169.254.')) return true;
+  if (address.startsWith('::ffff:')) return isPrivateAddress(address.slice(7));
+  // Unique local (fc00::/7) and link local (fe80::/10).
+  if (/^f[cd][0-9a-f]{2}:/i.test(address)) return true;
+  if (/^fe[89ab][0-9a-f]:/i.test(address)) return true;
+  return false;
+}
+
+/** Header lookup that tolerates array values. */
+function readHeader(req, name) {
+  const value = req && req.headers ? req.headers[name] : '';
+  if (Array.isArray(value)) return value.join(',');
+  return String(value || '');
+}
+
+/**
+ * Resolves the visitor's real IP address.
+ *
+ * Behind a reverse proxy the TCP peer is the proxy itself (127.0.0.1 on the
+ * same host), so the real address only exists in the forwarded headers - but
+ * those headers are supplied by the client unless the proxy overwrites them.
+ *
+ * Trust rules:
+ *
+ *   - A **loopback** peer (127.0.0.0/8 / ::1) can only be a process on this
+ *     host, so its forwarded headers are believed - this covers the standard
+ *     "nginx on the same machine" deployment with no configuration at all.
+ *   - A **private-network** peer (another host inside the same VPC) is only
+ *     believed when TRUST_PROXY=1 is set explicitly.
+ *   - A **public** peer is never believed: a directly exposed server must not
+ *     let a client dictate the address used for rate limiting and audit logs.
+ *
+ * The RIGHT-MOST X-Forwarded-For entry is used: nginx appends the address it
+ * saw (proxy_add_x_forwarded_for), so the last entry is the one our own proxy
+ * added while the left-most ones can be faked by the client. X-Real-IP is the
+ * fallback.
  */
 export function getClientIp(req) {
-  if (String(process.env.TRUST_PROXY || '') === '1') {
-    const forwarded = String(req.headers['x-forwarded-for'] || '')
-      .split(',')[0]
-      .trim();
-    if (forwarded) return forwarded;
+  const peer = normalizeIpAddress(req && req.socket ? req.socket.remoteAddress : '');
+  const trustPrivatePeers = String(process.env.TRUST_PROXY || '') === '1';
+  const trustedPeer = isLoopbackAddress(peer)
+    || (trustPrivatePeers && isPrivateAddress(peer));
+  if (trustedPeer) {
+    const forwarded = readHeader(req, 'x-forwarded-for')
+      .split(',')
+      .map(normalizeIpAddress)
+      .filter(Boolean);
+    for (let index = forwarded.length - 1; index >= 0; index -= 1) {
+      if (!isPrivateAddress(forwarded[index])) return forwarded[index];
+    }
+    const realIp = normalizeIpAddress(readHeader(req, 'x-real-ip'));
+    if (realIp && !isPrivateAddress(realIp)) return realIp;
+    if (forwarded.length) return forwarded[forwarded.length - 1];
+    if (realIp) return realIp;
   }
-  return req.socket?.remoteAddress || 'unknown';
+  return peer || 'unknown';
 }
 
 /**
