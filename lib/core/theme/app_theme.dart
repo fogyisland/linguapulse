@@ -122,10 +122,17 @@ class AppTheme {
           side: BorderSide(color: borderColor),
         ),
       ),
-      chipTheme: const ChipThemeData(
-        shape: RoundedRectangleBorder(borderRadius: borderRadius),
-        side: BorderSide(color: borderSubtle),
-        labelStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+      // Explicit label ink: a colorless labelStyle makes the material_ui
+      // fork resolve chip text to white, which vanishes on light surfaces.
+      chipTheme: ChipThemeData(
+        shape: const RoundedRectangleBorder(borderRadius: borderRadius),
+        side: BorderSide(color: isDark ? borderDark : borderSubtle),
+        backgroundColor: isDark ? surfaceDark : surfaceWhite,
+        selectedColor: brandBlue.withValues(alpha: isDark ? 0.30 : 0.14),
+        labelStyle: TextStyle(
+            fontSize: 13, fontWeight: FontWeight.w700, color: inkColor),
+        secondaryLabelStyle: TextStyle(
+            fontSize: 13, fontWeight: FontWeight.w700, color: inkColor),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: scheme.surface,

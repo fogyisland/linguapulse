@@ -135,6 +135,7 @@ export function readJsonBody(req, maxBytes = 2 * 1024 * 1024) {
       size += chunk.length;
       if (size > limit) {
         settled = true;
+        chunks.length = 0;
         reject(Object.assign(new Error('Payload too large'), { statusCode: 413 }));
         return;
       }
@@ -176,6 +177,7 @@ export function readRawBody(req, maxBytes) {
       size += chunk.length;
       if (size > limit) {
         settled = true;
+        chunks.length = 0;
         reject(Object.assign(new Error(`文件超过 ${Math.floor(limit / (1024 * 1024))} MB 上限`), { statusCode: 413 }));
         return;
       }

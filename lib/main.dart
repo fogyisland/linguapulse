@@ -11,7 +11,9 @@ import 'core/widgets/theme_toggle_button.dart';
 import 'features/dictation/dictation_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/library/library_screen.dart';
+import 'features/library/word_sprint_view.dart';
 import 'features/pronunciation/pronunciation_screen.dart';
+import 'features/scenes/scenes_catalog_screen.dart';
 import 'features/settings/api_settings_screen.dart';
 import 'features/about/about_screen.dart';
 import 'features/splash/splash_screen.dart';
@@ -73,9 +75,11 @@ void openAboutScreen(BuildContext context) {
   );
 }
 
-/// Root shell hosting the five top-level workspaces, adapting across
+/// Root shell hosting the seven top-level workspaces, adapting across
 /// PC/Tablet (NavigationRail), Mobile Android (Material 3 NavigationBar),
-/// and Mobile iOS (CupertinoTabBar).
+/// and Mobile iOS (CupertinoTabBar). The compact phone bars drop the
+/// accent-evaluation destination to stay scannable; speaking then opens as
+/// a pushed route from the home card and the dictation follow-up CTA.
 class MainShell extends StatefulWidget {
   const MainShell({super.key, required this.profile});
 
@@ -86,20 +90,61 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
-  int _currentIndex = 0;
+  /// Canonical tab order: 0 学习路径, 1 单词速记, 2 绘本馆, 3 精听听写,
+  /// 4 场景练习, 5 口音评测, 6 我的. The rail uses these verbatim; the
+  /// compact bottom bars (Material + Cupertino) hide the accent-evaluation
+  /// tab (5) and remap indices around it.
+  static const int _tabHome = 0;
+  static const int _tabDictation = 3;
+  static const int _tabScenes = 4;
+  static const int _tabSpeaking = 5;
+
+  int _currentIndex = _tabHome;
+  final Set<int> _visitedTabs = {_tabHome};
+
+  /// Updated on every layout pass: true when the shell renders a bottom
+  /// bar instead of the rail (phones and narrow windows).
+  bool _isCompactTabs = false;
 
   static const List<String> _titles = [
     '学习路径',
+    '单词速记',
     '绘本馆',
     '精听听写工作室',
+    '场景练习',
     '口音评测工作室',
     '我的',
   ];
 
-  void _goToTab(int index) {
-    if (index == _currentIndex) return;
+  /// The compact bottom bars skip [_tabSpeaking]; bar index [i] above it
+  /// shifts back up by one into canonical space.
+  static int _canonicalTabForBarIndex(int barIndex) =>
+      barIndex < _tabSpeaking ? barIndex : barIndex + 1;
+
+  static int _barIndexForCanonicalTab(int canonicalTab) =>
+      canonicalTab <= _tabScenes ? canonicalTab : canonicalTab - 1;
+
+  void _selectTab(int canonicalTab) {
+    if (canonicalTab == _currentIndex) return;
     AppHaptics.light();
-    setState(() => _currentIndex = index);
+    setState(() {
+      _currentIndex = canonicalTab;
+      _visitedTabs.add(canonicalTab);
+    });
+  }
+
+  /// Opens the accent-evaluation workspace. Wide layouts switch the rail
+  /// tab; compact layouts push it as a route because the bottom bar has no
+  /// speaking destination.
+  void _openSpeaking() {
+    if (_isCompactTabs) {
+      AppHaptics.light();
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => const PronunciationScreen(),
+      ));
+      return;
+    }
+    _selectTab(_tabSpeaking);
   }
 
   @override
@@ -113,13 +158,27 @@ class _MainShellState extends State<MainShell> {
 
     final screens = [
       HomeScreen(
-        onOpenDictation: () => _goToTab(2),
-        onOpenSpeaking: () => _goToTab(3),
+        onOpenDictation: () => _selectTab(_tabDictation),
+        onOpenSpeaking: _openSpeaking,
       ),
-      const LibraryScreen(),
-      DictationScreen(onProceedToSpeaking: () => _goToTab(3)),
-      const PronunciationScreen(),
-      const ApiSettingsScreen(),
+      _visitedTabs.contains(1)
+          ? const WordSprintView()
+          : const SizedBox.shrink(),
+      _visitedTabs.contains(2)
+          ? const LibraryScreen()
+          : const SizedBox.shrink(),
+      _visitedTabs.contains(3)
+          ? DictationScreen(onProceedToSpeaking: _openSpeaking)
+          : const SizedBox.shrink(),
+      _visitedTabs.contains(4)
+          ? const ScenesCatalogScreen()
+          : const SizedBox.shrink(),
+      _visitedTabs.contains(5)
+          ? const PronunciationScreen()
+          : const SizedBox.shrink(),
+      _visitedTabs.contains(6)
+          ? const ApiSettingsScreen()
+          : const SizedBox.shrink(),
     ];
 
     final railDestinations = [
@@ -127,6 +186,11 @@ class _MainShellState extends State<MainShell> {
         icon: Icon(Icons.route_outlined),
         selectedIcon: Icon(Icons.route),
         label: Text('学习路径'),
+      ),
+      const NavigationRailDestination(
+        icon: Icon(Icons.bolt_outlined),
+        selectedIcon: Icon(Icons.bolt),
+        label: Text('单词速记'),
       ),
       const NavigationRailDestination(
         icon: Icon(Icons.auto_stories_outlined),
@@ -137,6 +201,11 @@ class _MainShellState extends State<MainShell> {
         icon: Icon(Icons.headphones_outlined),
         selectedIcon: Icon(Icons.headphones),
         label: Text('精听听写'),
+      ),
+      const NavigationRailDestination(
+        icon: Icon(Icons.theater_comedy_outlined),
+        selectedIcon: Icon(Icons.theater_comedy),
+        label: Text('场景练习'),
       ),
       const NavigationRailDestination(
         icon: Icon(Icons.mic_none),
@@ -150,11 +219,17 @@ class _MainShellState extends State<MainShell> {
       ),
     ];
 
+    // Six short labels keep every destination legible on a 320px phone.
     final barDestinations = [
       const NavigationDestination(
         icon: Icon(Icons.route_outlined),
         selectedIcon: Icon(Icons.route),
-        label: '学习路径',
+        label: '路径',
+      ),
+      const NavigationDestination(
+        icon: Icon(Icons.bolt_outlined),
+        selectedIcon: Icon(Icons.bolt),
+        label: '速记',
       ),
       const NavigationDestination(
         icon: Icon(Icons.auto_stories_outlined),
@@ -167,9 +242,9 @@ class _MainShellState extends State<MainShell> {
         label: '听写',
       ),
       const NavigationDestination(
-        icon: Icon(Icons.mic_none),
-        selectedIcon: Icon(Icons.mic),
-        label: '口音评估',
+        icon: Icon(Icons.theater_comedy_outlined),
+        selectedIcon: Icon(Icons.theater_comedy),
+        label: '场景',
       ),
       const NavigationDestination(
         icon: Icon(Icons.person_outline),
@@ -183,6 +258,9 @@ class _MainShellState extends State<MainShell> {
         final isWide = widget.profile.preferNavigationRail
             ? constraints.maxWidth >= 600
             : constraints.maxWidth >= 760;
+        // Bottom-bar layouts remap indices around the hidden speaking tab;
+        // reading it in [_openSpeaking] keeps callbacks layout-aware.
+        _isCompactTabs = !isWide;
 
         final bodyContent = Center(
           child: ConstrainedBox(
@@ -202,7 +280,7 @@ class _MainShellState extends State<MainShell> {
                 children: [
                   NavigationRail(
                     selectedIndex: _currentIndex,
-                    onDestinationSelected: _goToTab,
+                    onDestinationSelected: _selectTab,
                     extended: isExtended,
                     backgroundColor: Theme.of(context).colorScheme.surface,
                     indicatorColor: AppTheme.brandBlue.withValues(alpha: 0.12),
@@ -238,7 +316,7 @@ class _MainShellState extends State<MainShell> {
                           if (isExtended) ...[
                             const SizedBox(height: 8),
                             const Text(
-                              'LinguaPulse',
+                              '灵光英语',
                               style: TextStyle(
                                   fontWeight: FontWeight.w800, fontSize: 15),
                             ),
@@ -316,8 +394,8 @@ class _MainShellState extends State<MainShell> {
             ),
             body: bodyContent,
             bottomNavigationBar: CupertinoTabBar(
-              currentIndex: _currentIndex,
-              onTap: _goToTab,
+              currentIndex: _barIndexForCanonicalTab(_currentIndex),
+              onTap: (index) => _selectTab(_canonicalTabForBarIndex(index)),
               activeColor: AppTheme.brandBlue,
               inactiveColor: AppTheme.muted(context),
               backgroundColor:
@@ -326,7 +404,12 @@ class _MainShellState extends State<MainShell> {
                 BottomNavigationBarItem(
                   icon: Icon(CupertinoIcons.compass),
                   activeIcon: Icon(CupertinoIcons.compass_fill),
-                  label: '学习路径',
+                  label: '路径',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(CupertinoIcons.bolt),
+                  activeIcon: Icon(CupertinoIcons.bolt_fill),
+                  label: '速记',
                 ),
                 BottomNavigationBarItem(
                   icon: Icon(CupertinoIcons.book),
@@ -338,9 +421,9 @@ class _MainShellState extends State<MainShell> {
                   label: '听写',
                 ),
                 BottomNavigationBarItem(
-                  icon: Icon(CupertinoIcons.mic),
-                  activeIcon: Icon(CupertinoIcons.mic_fill),
-                  label: '口音',
+                  icon: Icon(CupertinoIcons.chat_bubble_2),
+                  activeIcon: Icon(CupertinoIcons.chat_bubble_2_fill),
+                  label: '场景',
                 ),
                 BottomNavigationBarItem(
                   icon: Icon(CupertinoIcons.person),
@@ -371,8 +454,9 @@ class _MainShellState extends State<MainShell> {
           ),
           body: bodyContent,
           bottomNavigationBar: NavigationBar(
-            selectedIndex: _currentIndex,
-            onDestinationSelected: _goToTab,
+            selectedIndex: _barIndexForCanonicalTab(_currentIndex),
+            onDestinationSelected: (index) =>
+                _selectTab(_canonicalTabForBarIndex(index)),
             destinations: barDestinations,
           ),
         );

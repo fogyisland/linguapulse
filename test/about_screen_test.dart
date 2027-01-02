@@ -1,9 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:lingua_pulse/core/services/app_state.dart';
 import 'package:lingua_pulse/features/about/about_content.dart';
 import 'package:lingua_pulse/features/about/about_screen.dart';
 import 'package:lingua_pulse/features/about/about_service.dart';
+import 'package:lingua_pulse/features/about/encrypted_donation_qr.dart';
 import 'package:provider/provider.dart';
 
 /// Stub loader: returns the canned cloud payload (or `null` when offline).
@@ -227,6 +229,29 @@ void main() {
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('EncryptedDonationQr', () {
+    testWidgets('decrypts bundled QR asset and rejects tampered bytes',
+        (tester) async {
+      final data = await rootBundle.load(EncryptedDonationQr.assetPath);
+      final raw = data.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
+      final decrypted = EncryptedDonationQr.decryptAndVerify(raw);
+      expect(decrypted, isNotNull);
+      expect(decrypted!.length, greaterThan(1000));
+      // JPEG magic header FF D8 FF
+      expect(decrypted[0], 0xFF);
+      expect(decrypted[1], 0xD8);
+      expect(decrypted[2], 0xFF);
+
+      // Tampering with even one byte must fail HMAC verification.
+      final tampered = Uint8List.fromList(raw);
+      tampered[30] ^= 0x01;
+      expect(EncryptedDonationQr.decryptAndVerify(tampered), isNull);
     });
   });
 }

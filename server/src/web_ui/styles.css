@@ -3127,7 +3127,7 @@ a.btn-primary, a.btn-outline, a.btn-ghost {
   .download-grid { grid-template-columns: 1fr; }
 }
 
-/* ---------- Word-list workspace (初高中词表) ---------- */
+/* ---------- Word-list workspace (考纲与考试词表) ---------- */
 .wordlist-shell { max-width: 1040px; margin: 0 auto; }
 .wordlist-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
 .wordlist-head-copy { max-width: 720px; min-width: 0; }
@@ -3733,6 +3733,12 @@ a.btn-primary, a.btn-outline, a.btn-ghost {
   gap: 10px;
   align-items: center;
   margin-top: 12px;
+}
+/* The stage filter carries every word list (初高中 / 四六级 / GRE / 托福), so it
+   wraps onto a second row instead of overflowing on narrow screens. */
+.ws-controls .seg-wrap {
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 .ws-search {
   flex: 1 1 240px;
@@ -4439,3 +4445,56 @@ input:focus, textarea:focus, select:focus {
 
 /* ---------- Selection: Apple blue tint ---------- */
 ::selection { background: rgba(0, 113, 227, 0.22); }
+
+/* ---------- Admin: word-list extensions ---------- */
+.admin-callout {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--blue);
+  background: var(--surface-2);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-top: 12px;
+}
+.admin-callout ul { margin: 6px 0 0; padding-left: 18px; }
+.admin-status.is-info { background: var(--info-bg); color: var(--info-ink); border-color: var(--border); }
+.au-mb-8 { margin-bottom: 8px; }
+
+/* ---------- Global search overlay ---------- */
+.gs-modal { max-width: 640px; width: 100%; }
+.gs-search { margin-bottom: 10px; }
+.gs-results {
+  max-height: 60vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.gs-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+.gs-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.gs-item:hover { border-color: var(--border-strong); }
+.gs-item-sub { font-size: 12px; color: var(--muted); }
+
+/* ---------- Study plan card ---------- */
+.plan-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}

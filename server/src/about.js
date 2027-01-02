@@ -57,7 +57,7 @@ export const ABOUT_PROJECT = Object.freeze({
     { title: 'Flutter 多端客户端', detail: 'lib/ 下按 core / features / 主题组件分层，三套入口：main_android_mobile.dart（Material 3 底部导航）、main_desktop_tablet.dart（PC + 平板）、main_ios_mobile.dart（Cupertino）。' },
     { title: 'Node 云端服务', detail: 'server/src/ 原生 Node ESM 实现，Express 风格路由；JSON 与 MySQL 双存储引擎共用 getSiteSettings / saveSiteSettings 等契约，schema_migrations.js 负责 v1→v8 幂等迁移。' },
     { title: 'Web 门户', detail: 'server/src/web_ui/ 下的原生 HTML/CSS/JS 拼装成单页应用，12 个独立工作区路由；样式与脚本外置为内容哈希静态资源，支持 br/gzip 与 ETag/304。' },
-    { title: '内容与数据', detail: 'server/data/wordlists 提供初中 / 高中词表（BSD-3-Clause 词源），server/seeds/<version>/ 是可版本化的内容种子包，server/assets/ 存放绘本插图与离线 ASR 模型。' },
+    { title: '内容与数据', detail: 'server/data/wordlists 提供初中 / 高中 / 四级 / 六级 / GRE / 托福六册词表（BSD-3-Clause 词源），server/seeds/<version>/ 是可版本化的内容种子包，server/assets/ 存放绘本插图与离线 ASR 模型。' },
   ]),
   dataFlow: Object.freeze([
     { direction: '上行（客户端 → 云端）', detail: '听写 / 评测记录（含本地日历日）、不可派生的计数型进度、自建句子与端云配置，900ms 防抖自动上传。' },
@@ -71,7 +71,7 @@ export const ABOUT_PROJECT = Object.freeze({
     { path: 'server/src/evaluator.js', detail: 'CEFR 严谨评估（时间衰减 + 难度校准 + 置信度门控）' },
     { path: 'server/src/speaking_scorer.js', detail: '音素级发音评分与逐词拆解' },
     { path: 'server/src/speech_assessment.js', detail: '分层口语评测：本地评分 / Azure 短音频 REST + 本地回退' },
-    { path: 'server/src/word_lists.js', detail: '初高中词表读取与检索' },
+    { path: 'server/src/word_lists.js', detail: '考纲与考试词表读取、检索与学段合并' },
     { path: 'server/src/client_releases.js', detail: '客户端安装包上传、校验与下载' },
     { path: 'server/src/web_page.js', detail: '门户 HTML 拼装与内容哈希静态资源' },
     { path: 'scripts/copy-to-up.py', detail: '质量门禁 + 部署包生成（Up/server 与 Up/server.rar）' },

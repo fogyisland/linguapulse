@@ -86,6 +86,13 @@ export const SCHEMA_MIGRATIONS = Object.freeze([
     description:
       '为 users 表补充 preferred_voice、preferred_reading_voice、preferred_dialogue_voice、preferred_chinese_voice 字段，与 JSON 存储保持一致。',
   }),
+  Object.freeze({
+    version: 12,
+    id: 'word_list_extensions',
+    title: '后台词表与词组扩展',
+    description:
+      '创建 custom_word_lists 与 word_list_overrides 表：管理员在后台新建词表、给已有单词补充词组/例句/音标时写入，读取时与内置词表合并去重，无需重新部署。',
+  }),
 ]);
 
 /** Latest architecture version understood by this server release. */

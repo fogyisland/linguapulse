@@ -144,7 +144,9 @@ class SpeechAudioService {
     return config;
   }
 
-  Future<void> speakText({
+  /// Returns whether audible speech was actually produced (web: throws when
+  /// no engine is available so callers can surface the error).
+  Future<bool> speakText({
     required String text,
     double speed = 1.0,
     String? audioAssetPath,
@@ -172,7 +174,7 @@ class SpeechAudioService {
         await player.setAudioSource(AudioSource.uri(dataUri));
         await player.play();
         _isPlaying = false;
-        return;
+        return true;
       } catch (error) {
         _isPlaying = false;
         debugPrint('Edge-TTS Web playback fallback: $error');
@@ -187,7 +189,7 @@ class SpeechAudioService {
         await player.setSpeed(speed.clamp(0.5, 2.0));
         await player.play();
         _isPlaying = false;
-        return;
+        return true;
       } catch (_) {
         _isPlaying = false;
       }

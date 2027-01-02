@@ -210,6 +210,7 @@ export function startVoiceCatalogScheduler(store, { logger = console, fetchImpl 
       await runAudit('每日定时');
       scheduleNext();
     }, delayMs);
+    if (typeof timer.unref === 'function') timer.unref();
   };
 
   (async () => {

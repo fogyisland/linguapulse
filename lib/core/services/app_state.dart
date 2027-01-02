@@ -18,6 +18,7 @@ import 'spaced_repetition.dart';
 import 'config_repository.dart';
 import 'edge_speech_engine.dart';
 import 'hybrid_speech_router.dart';
+import 'offline_content_cache.dart';
 import 'tts_model_manager.dart';
 
 /// Central application state.
@@ -131,6 +132,12 @@ class AppState extends ChangeNotifier {
       ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
     return List<ReviewCard>.unmodifiable(cards);
   }
+
+  /// Look-up for a single scheduled card by its exact key
+  /// (`vocab:<word>` / `wordbook:<word>`). The word-sprint smart ordering
+  /// uses it to bucket words by learning state without walking the whole
+  /// sorted [reviewCards] list.
+  ReviewCard? reviewCardByKey(String key) => _reviewCards[key];
 
   /// All cards due for review today (sentences + wordbook + vocabulary).
   List<ReviewCard> get dueAllReviewCards {
@@ -455,12 +462,50 @@ class AppState extends ChangeNotifier {
     _newBestCount = reviewState.newBestCount;
     _customLessons = await _configRepo.loadCustomLessons();
     _dailyPractice = await _configRepo.loadDailyPractice();
+    _cloudLessons = await _configRepo.loadCloudLessons();
     _refreshLessonCache();
     _isLoaded = true;
     notifyListeners();
     // A cached session continues from the cloud right away.
     if (_cloudSyncConfig.isLoggedIn) {
-      unawaited(syncWithCloud().catchError((_) => null));
+      unawaited(syncWithCloud().catchError((Object _) => null));
+    }
+    // Refresh the offline content snapshot in the background once per day
+    // ("每日缓存"); failures stay silent — the last snapshot remains usable.
+    if (!kIsWeb) {
+      unawaited(_autoRefreshOfflineCache());
+    }
+  }
+
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
+
+  /// Re-downloads the offline content snapshot when the last full cache is
+  /// older than 20 hours. Never surfaces errors: offline caching is a
+  /// background convenience, not a blocking boot step.
+  Future<void> _autoRefreshOfflineCache() async {
+    try {
+      final cache = OfflineContentCache.instance;
+      if (!await cache.isStorageAvailable()) return;
+      final manifest = await cache.loadManifest();
+      if (!manifest.isStale || cache.isCachingAll) return;
+      debugPrint('[AppState] offline cache stale; refreshing in background');
+      if (_cloudSyncConfig.isLoggedIn) {
+        try {
+          await syncWithCloud();
+        } catch (error) {
+          debugPrint('[AppState] offline auto-sync skipped: $error');
+        }
+      }
+      await cache.cacheAll(baseUrl: _cloudSyncConfig.baseUrl);
+      debugPrint('[AppState] offline cache refreshed');
+    } catch (error) {
+      debugPrint('[AppState] offline cache refresh failed: $error');
     }
   }
 
@@ -631,11 +676,24 @@ class AppState extends ChangeNotifier {
     _cloudSyncConfig = CloudSyncConfig(baseUrl: _cloudSyncConfig.baseUrl);
     _cloudLevel = null;
     _cloudLessons = const [];
+    _pendingAttempts = const [];
+    _dailyPractice = null;
+    _progress = const UserProgress();
     _lastCloudSyncAt = null;
     _lastCloudSyncError = null;
     _refreshLessonCache();
     await _configRepo.saveCloudSyncConfig(_cloudSyncConfig);
     await _configRepo.saveCachedCloudLevel(null);
+    await _configRepo.savePendingAttempts(const []);
+    await _configRepo.saveDailyPractice(null);
+    await _configRepo.saveUserProgress(_progress);
+    // Personal sentences must not leak across accounts; the offline cache
+    // file snapshot (public word/scene/story content) is intentionally kept.
+    try {
+      await _configRepo.saveCloudLessons(const []);
+    } catch (error) {
+      debugPrint('[AppState] clear saved cloud lessons failed: $error');
+    }
     notifyListeners();
     if (previous.isLoggedIn) {
       unawaited(_cloudSync.logout(previous));
@@ -895,7 +953,7 @@ class AppState extends ChangeNotifier {
     _isSyncing = true;
     notifyListeners();
     try {
-      final attempts = _pendingAttempts;
+      final attempts = List<LearningAttemptRecord>.from(_pendingAttempts);
       final includedReviewState = _reviewStateDirty;
       final result = await _stateSync.push(
         config: _cloudSyncConfig,
@@ -904,7 +962,10 @@ class AppState extends ChangeNotifier {
         settings: _buildSettingsPayload(),
       );
       if (attempts.isNotEmpty) {
-        _pendingAttempts = const [];
+        final uploadedIds = attempts.map((a) => a.clientAttemptId).toSet();
+        _pendingAttempts = _pendingAttempts
+            .where((a) => !uploadedIds.contains(a.clientAttemptId))
+            .toList(growable: false);
         await _configRepo.savePendingAttempts(_pendingAttempts);
       }
       if (includedReviewState) {
@@ -941,15 +1002,30 @@ class AppState extends ChangeNotifier {
   Future<void> _applyCloudResult(CloudSyncResult result) async {
     if (result.progress != null) {
       _progress = result.progress!;
-      await _configRepo.saveUserProgress(_progress);
+      try {
+        await _configRepo.saveUserProgress(_progress);
+      } catch (error) {
+        debugPrint('[AppState] saveUserProgress failed: $error');
+      }
     }
     if (result.level != null) {
       _cloudLevel = result.level;
-      await _configRepo.saveCachedCloudLevel(_cloudLevel);
+      try {
+        await _configRepo.saveCachedCloudLevel(_cloudLevel);
+      } catch (error) {
+        debugPrint('[AppState] saveCachedCloudLevel failed: $error');
+      }
     }
     if (result.curriculum.isNotEmpty) {
       _cloudLessons = result.curriculum;
       _refreshLessonCache();
+      // Persist the cloud-owned curriculum so an offline restart still
+      // serves the real lesson list instead of the built-in samples.
+      try {
+        await _configRepo.saveCloudLessons(_cloudLessons);
+      } catch (error) {
+        debugPrint('[AppState] saveCloudLessons failed: $error');
+      }
     }
     if (result.settings != null) {
       await _applySettingsDocument(result.settings!);
@@ -1006,14 +1082,30 @@ class AppState extends ChangeNotifier {
     }
     for (final entry in doc.providerConfigs.entries) {
       final existing = _configs[entry.key];
-      if (existing == null || !_sameProviderConfig(existing, entry.value)) {
-        _configs[entry.key] = entry.value;
-        await _configRepo.saveProviderConfig(entry.value);
+      // Cloud settings documents omit secrets; preserve locally stored keys
+      // so a routine sync never overwrites them with empty strings.
+      final merged = existing == null
+          ? entry.value
+          : entry.value.copyWith(
+              apiKey: entry.value.apiKey.isEmpty
+                  ? existing.apiKey
+                  : entry.value.apiKey,
+              secondaryKey: entry.value.secondaryKey.isEmpty
+                  ? existing.secondaryKey
+                  : entry.value.secondaryKey,
+            );
+      if (existing == null || !_sameProviderConfig(existing, merged)) {
+        _configs[entry.key] = merged;
+        await _configRepo.saveProviderConfig(merged);
         hasConfigChanged = true;
       }
     }
     if (doc.edgeTtsConfig != null) {
-      final incoming = doc.edgeTtsConfig!;
+      final rawIncoming = doc.edgeTtsConfig!;
+      final incoming = rawIncoming.apiKey.isEmpty &&
+              _edgeTtsConfig.apiKey.isNotEmpty
+          ? rawIncoming.copyWith(apiKey: _edgeTtsConfig.apiKey)
+          : rawIncoming;
       if (!_sameEdgeTtsConfig(_edgeTtsConfig, incoming)) {
         _edgeTtsConfig = incoming;
         await _configRepo.saveEdgeTtsConfig(_edgeTtsConfig);
@@ -1193,6 +1285,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _syncTimer?.cancel();
     _counterPushTimer?.cancel();
     _settingsPushTimer?.cancel();

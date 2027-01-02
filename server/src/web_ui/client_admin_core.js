@@ -7,7 +7,7 @@
    ========================================================================== */
 
 /* ---------- Admin console ---------- */
-const ADMIN_SECTIONS = ['overview', 'tracking', 'users', 'logs', 'announcements', 'content', 'site', 'donations', 'links', 'releases', 'speech', 'system'];
+const ADMIN_SECTIONS = ['overview', 'tracking', 'users', 'logs', 'announcements', 'content', 'wordlists', 'site', 'donations', 'links', 'releases', 'speech', 'system'];
 const ADMIN_SECTION_META = {
   overview: { title: '系统概览', subtitle: '站点关键指标、近 7 日趋势、近期注册/登录/审计动态与快捷入口。' },
   tracking: { title: '数据追踪', subtitle: '跨用户追踪训练量、平均分、达标率、绘本阅读与词汇练习，含分布分析、待关注用户与 CSV 导出。' },
@@ -15,6 +15,7 @@ const ADMIN_SECTION_META = {
   logs: { title: '登录与注册日志', subtitle: '记录登录成功/失败、账号禁用拦截与注册事件，便于安全排查。' },
   announcements: { title: '站点公告', subtitle: '发布门户总览展示的公告，支持置顶、草稿与发布状态管理。' },
   content: { title: '内容校对', subtitle: '检索绘本并在阅读器中校对句子与绘本信息。' },
+  wordlists: { title: '词表与词组扩展', subtitle: '给已有单词补充词组 / 释义 / 例句，或新建后台词表；写入时按内容去重，无需重新部署。' },
   site: { title: '站点配置', subtitle: '站点身份、场景音色、开放注册/维护模式等运行策略，以及关于页与微信收款码设置。' },
   donations: { title: '捐赠管理', subtitle: '确认或谢绝门户提交的捐赠意向、登记线下捐赠，并维护捐赠目标与进度。' },
   links: { title: '友情链接', subtitle: '维护门户首页右侧与课程库页边栏展示的友情链接，支持启用/停用、排序与描述。' },
@@ -61,6 +62,12 @@ const ADMIN_AUDIT_LABELS = {
   'friend-link.delete': '删除友情链接',
   'content.story.update': '更新绘本信息',
   'content.sentence.update': '校对绘本句子',
+  'wordlist.create': '新建后台词表',
+  'wordlist.update': '更新后台词表',
+  'wordlist.delete': '删除后台词表',
+  'wordlist.extend': '扩展词表词条',
+  'wordlist.entry_update': '更新词条扩展',
+  'wordlist.entry_delete': '移除词条扩展',
   'schema.upgrade': '升级架构',
   'release.upload': '上传客户端安装包',
   'release.update': '更新客户端发布',
@@ -118,6 +125,7 @@ const adminState = {
   donations: { q: '', status: '', limit: 10, offset: 0, total: 0, items: [], stats: null, loading: false, requestId: 0 },
   links: { items: [], loading: false, requestId: 0 },
   content: { q: '', level: '', limit: 10, offset: 0, total: 0, items: [], status: null, loading: false, requestId: 0 },
+  wordlists: { listId: 'gre-core', q: '', page: 1, pageSize: 20, total: 0, items: [], lists: [], report: null, loading: false, requestId: 0 },
   site: { info: null, policy: null, donation: null, donationQr: null, donationLimits: null, about: null, storageType: '', updatedAt: null, loading: false },
   releases: { items: [], platforms: [], limits: { maxBytes: 200 * 1024 * 1024 }, storageType: '', loading: false, requestId: 0 },
   speech: { data: null, storageType: '', loading: false, requestId: 0 },
@@ -428,6 +436,7 @@ function refreshAdminSection() {
   if (adminState.section === 'logs') return loadAdminLogsSection();
   if (adminState.section === 'announcements') return loadAdminAnnouncementsSection();
   if (adminState.section === 'content') return loadAdminContentSection();
+  if (adminState.section === 'wordlists') return loadAdminWordlistsSection();
   if (adminState.section === 'site') return loadAdminSiteSection();
   if (adminState.section === 'donations') return loadAdminDonationsSection();
   if (adminState.section === 'links') return loadAdminLinksSection();
@@ -559,6 +568,8 @@ function adminDispatchContentAction(action, arg, arg2, element) {
   if (action === 'refreshAdminVoiceCatalog') { refreshAdminVoiceCatalogAction(); return true; }
   if (action === 'saveAdminAiSettings') { saveAdminAiSettings(); return true; }
   if (action === 'testAdminAiConnection') { testAdminAiConnection(); return true; }
+  if (action === 'saveAdminEmailSettings') { saveAdminEmailSettings(); return true; }
+  if (action === 'testAdminEmailConnection') { testAdminEmailConnection(); return true; }
   if (action === 'saveAdminSite') { saveAdminSite(); return true; }
   if (action === 'saveAdminPolicy') { saveAdminPolicy(); return true; }
   if (action === 'saveAdminDonation') { saveAdminDonation(); return true; }
@@ -616,6 +627,7 @@ function adminDispatchAction(action, arg, arg2, element) {
   if (adminDispatchReleasesAction(action, arg, arg2)) return;
   if (adminDispatchSpeechAction(action)) return;
   if (adminDispatchLinksAction(action, arg, arg2)) return;
+  if (adminDispatchWordlistsAction(action, arg, arg2)) return;
   if (adminDispatchAuditAction(action, arg, arg2, element)) return;
   console.warn('[admin] Unknown delegated action:', action);
 }

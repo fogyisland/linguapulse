@@ -18,8 +18,11 @@ class ScenesService {
 
   static const Duration _timeout = Duration(seconds: 12);
 
+  String _cleanBase(String baseUrl) =>
+      baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+
   Future<List<SceneSummary>> fetchCatalog(String baseUrl) async {
-    final uri = Uri.parse('$baseUrl/api/scenes');
+    final uri = Uri.parse('${_cleanBase(baseUrl)}/api/scenes');
     final response = await _client.get(uri).timeout(_timeout);
     final decoded = _decodeOrThrow(response);
     final rawScenes = decoded['scenes'];
@@ -33,7 +36,8 @@ class ScenesService {
   }
 
   Future<SceneDetail> fetchScene(String baseUrl, String sceneId) async {
-    final uri = Uri.parse('$baseUrl/api/scenes/${Uri.encodeComponent(sceneId)}');
+    final uri = Uri.parse(
+        '${_cleanBase(baseUrl)}/api/scenes/${Uri.encodeComponent(sceneId)}');
     final response = await _client.get(uri).timeout(_timeout);
     final decoded = _decodeOrThrow(response);
     final rawScene = decoded['scene'];
@@ -49,7 +53,7 @@ class ScenesService {
   ) async {
     final token = authToken.trim();
     if (token.isEmpty) return const {};
-    final uri = Uri.parse('$baseUrl/api/scenes/progress');
+    final uri = Uri.parse('${_cleanBase(baseUrl)}/api/scenes/progress');
     final response = await _client
         .get(uri, headers: {'Authorization': 'Bearer $token'})
         .timeout(_timeout);
@@ -77,15 +81,20 @@ class ScenesService {
     final body = utf8.decode(response.bodyBytes, allowMalformed: true);
     if (response.statusCode != 200) {
       String message = '场景接口返回 ${response.statusCode}';
-      try {
-        final decoded = jsonDecode(body);
-        if (decoded is Map && decoded['error'] is String) {
-          message = decoded['error'] as String;
+      if (body.trim().isNotEmpty) {
+        try {
+          final decoded = jsonDecode(body);
+          if (decoded is Map && decoded['error'] is String) {
+            message = decoded['error'] as String;
+          }
+        } on FormatException catch (error) {
+          debugPrint('ScenesService error payload unparsable: $error');
         }
-      } on FormatException catch (error) {
-        debugPrint('ScenesService error payload unparsable: $error');
       }
       throw ScenesServiceException(message);
+    }
+    if (body.trim().isEmpty) {
+      throw const ScenesServiceException('场景接口返回空内容');
     }
     final decoded = jsonDecode(body);
     if (decoded is! Map) {

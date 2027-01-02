@@ -144,6 +144,20 @@ class StorySummaryData {
   final bool isSynced;
 }
 
+/// Parity type with the io build (never thrown on web).
+class StoryCatalogOfflineException implements Exception {
+  const StoryCatalogOfflineException({
+    required this.summaries,
+    required this.note,
+  });
+
+  final List<StorySummaryData> summaries;
+  final String note;
+
+  @override
+  String toString() => note;
+}
+
 /// Web implementation of [StoryLibraryService]: reads directly from the cloud
 /// without `dart:io` filesystem caching.
 class StoryLibraryService {

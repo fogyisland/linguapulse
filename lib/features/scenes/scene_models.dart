@@ -34,6 +34,9 @@ class SceneChoice {
       feedback: (json['feedback'] ?? '').toString(),
     );
   }
+
+  Map<String, dynamic> toJson() =>
+      {'en': en, 'zh': zh, 'quality': quality, 'feedback': feedback};
 }
 
 @immutable
@@ -49,6 +52,8 @@ class SceneLine {
       zh: (json['zh'] ?? '').toString(),
     );
   }
+
+  Map<String, dynamic> toJson() => {'en': en, 'zh': zh};
 }
 
 @immutable
@@ -93,6 +98,8 @@ class ScenePhrase {
       zh: (json['zh'] ?? '').toString(),
     );
   }
+
+  Map<String, dynamic> toJson() => {'en': en, 'zh': zh};
 }
 
 @immutable
@@ -108,6 +115,8 @@ class SceneRole {
       nameZh: (json['nameZh'] ?? json['name'] ?? '').toString(),
     );
   }
+
+  Map<String, dynamic> toJson() => {'name': name, 'nameZh': nameZh};
 }
 
 @immutable
@@ -141,6 +150,16 @@ class SceneSummary {
       turnCount: (json['turnCount'] as num?)?.toInt() ?? 0,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'level': level,
+        'category': category,
+        'title': title,
+        'titleZh': titleZh,
+        'minutes': minutes,
+        'turnCount': turnCount,
+      };
 }
 
 @immutable
@@ -209,6 +228,32 @@ class SceneDetail {
       ),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'level': level,
+        'category': category,
+        'title': title,
+        'titleZh': titleZh,
+        'minutes': minutes,
+        'intro': intro.toJson(),
+        'roles': {'system': systemRole.toJson(), 'user': userRole.toJson()},
+        'tips': tips,
+        'keyPhrases': [
+          for (final phrase in keyPhrases) phrase.toJson(),
+        ],
+        'turns': [
+          for (final turn in turns)
+            {
+              'system': turn.system.toJson(),
+              'choices': [
+                for (final choice in turn.choices) choice.toJson(),
+              ],
+              'speechTip': turn.speechTip,
+            },
+        ],
+        'completion': completion.toJson(),
+      };
 }
 
 /// Per-scene progress derived server-side from pronunciation attempts.

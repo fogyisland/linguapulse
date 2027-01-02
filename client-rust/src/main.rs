@@ -165,6 +165,7 @@ pub struct VocabReview {
 
 pub struct PulseApp {
     pub view: View,
+    pub splash_started_at: Option<std::time::Instant>,
     pub events_tx: Sender<BackgroundEvent>,
     pub events_rx: Receiver<BackgroundEvent>,
 
@@ -368,6 +369,7 @@ impl PulseApp {
             active_story: None,
             story_show_translation: true,
             tts_voice: String::from(DICTATION_VOICE),
+            splash_started_at: Some(std::time::Instant::now()),
             tts_speed: 1.0,
             voice_options: Vec::new(),
             voice_selected: String::new(),
@@ -1498,6 +1500,22 @@ impl eframe::App for PulseApp {
             self.handle_event(event);
         }
 
+        if let Some(started) = self.splash_started_at {
+            let elapsed = started.elapsed().as_secs_f32();
+            let dismissed = ui.input(|i| {
+                i.pointer.any_click()
+                    || i.key_pressed(egui::Key::Enter)
+                    || i.key_pressed(egui::Key::Space)
+                    || i.key_pressed(egui::Key::Escape)
+            });
+            if elapsed < 1.4 && !dismissed {
+                draw_brand_splash(ui, elapsed);
+                ui.ctx().request_repaint();
+                return;
+            }
+            self.splash_started_at = None;
+        }
+
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| match self.view {
@@ -1514,6 +1532,78 @@ impl eframe::App for PulseApp {
                 View::Settings => self.draw_settings(ui),
                 View::About => self.draw_about(ui),
             });
+    }
+}
+
+/// Brand splash rendered on launch (matches Flutter/WPF/Web "灵光英语").
+fn draw_brand_splash(ui: &mut egui::Ui, elapsed: f32) {
+    let rect = ui.available_rect_before_wrap();
+    let painter = ui.painter_at(rect);
+    let bg_top = egui::Color32::from_rgb(0x25, 0x63, 0xEB);
+    let bg_bottom = egui::Color32::from_rgb(0x4F, 0x46, 0xE5);
+
+    // Subtle vertical gradient approximation using two blended bands.
+    let mut mesh = egui::Mesh::default();
+    mesh.colored_vertex(rect.left_top(), bg_top);
+    mesh.colored_vertex(rect.right_top(), bg_top);
+    mesh.colored_vertex(rect.right_bottom(), bg_bottom);
+    mesh.colored_vertex(rect.left_bottom(), bg_bottom);
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(0, 2, 3);
+    painter.add(egui::Shape::mesh(mesh));
+
+    let center = rect.center();
+    let badge_rect = egui::Rect::from_center_size(
+        egui::pos2(center.x, center.y - 78.0),
+        egui::vec2(84.0, 84.0),
+    );
+    painter.rect_filled(
+        badge_rect,
+        20.0,
+        egui::Color32::from_rgba_unmultiplied(255, 255, 255, 42),
+    );
+    painter.rect_stroke(
+        badge_rect,
+        20.0,
+        egui::Stroke::new(1.5, egui::Color32::from_rgba_unmultiplied(255, 255, 255, 96)),
+        egui::StrokeKind::Inside,
+    );
+    painter.text(
+        badge_rect.center(),
+        egui::Align2::CENTER_CENTER,
+        "LP",
+        egui::FontId::proportional(32.0),
+        egui::Color32::WHITE,
+    );
+    painter.text(
+        egui::pos2(center.x, center.y + 4.0),
+        egui::Align2::CENTER_CENTER,
+        "灵光英语",
+        egui::FontId::proportional(32.0),
+        egui::Color32::WHITE,
+    );
+    painter.text(
+        egui::pos2(center.x, center.y + 40.0),
+        egui::Align2::CENTER_CENTER,
+        "你的口语学习助手",
+        egui::FontId::proportional(15.0),
+        egui::Color32::from_rgba_unmultiplied(255, 255, 255, 200),
+    );
+
+    // 5 animated equalizer bars echoing the LinguaPulse logo.
+    for i in 0..5 {
+        let phase = elapsed * 6.0 + (i as f32) * 0.7;
+        let h = 10.0 + (phase.sin() * 0.5 + 0.5) * 18.0;
+        let x = center.x + (i as f32 - 2.0) * 12.0;
+        let bar = egui::Rect::from_center_size(
+            egui::pos2(x, center.y + 92.0),
+            egui::vec2(5.0, h),
+        );
+        painter.rect_filled(
+            bar,
+            2.5,
+            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 220),
+        );
     }
 }
 

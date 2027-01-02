@@ -5,9 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/services/app_state.dart';
+import '../../core/services/offline_content_cache.dart';
 import '../../core/services/speech_audio_service.dart';
+import '../../core/services/word_sprint_ordering.dart';
 import '../../core/services/word_sprint_service.dart';
 import '../../core/theme/app_theme.dart';
+import 'wordbook_view.dart';
 
 enum _SprintQuizMode { mixed, en2zh, zh2en, card }
 
@@ -33,8 +36,8 @@ class _WordSprintViewState extends State<WordSprintView> {
     (id: 'junior', label: '初中'),
     (id: 'senior', label: '高中'),
     (id: 'cet46', label: '大学 4-6 级'),
-    (id: 'cet4', label: '四级'),
-    (id: 'cet6', label: '六级'),
+    (id: 'gre', label: 'GRE'),
+    (id: 'toefl', label: '托福'),
   ];
 
   late final WordSprintService _service = widget.service ?? WordSprintService();
@@ -44,6 +47,8 @@ class _WordSprintViewState extends State<WordSprintView> {
 
   String _stage = 'all';
   _SprintQuizMode _mode = _SprintQuizMode.mixed;
+  /// 「只练错词」: narrows the page to words with FSRS lapses > 0.
+  bool _wrongOnly = false;
   int _page = 1;
   int _total = 0;
   int _index = 0;
@@ -51,6 +56,11 @@ class _WordSprintViewState extends State<WordSprintView> {
   bool _loading = true;
   String? _error;
   List<WordSprintEntry> _items = const [];
+  List<WordSprintEntry> _allItems = const [];
+
+  /// True while the current page was served from the offline content cache
+  /// (network unreachable) — renders a subtle banner above the cards.
+  bool _isOfflineCache = false;
 
   bool _isZh2EnTurn = false;
   List<_QuizChoice> _choices = const [];
@@ -76,8 +86,11 @@ class _WordSprintViewState extends State<WordSprintView> {
   WordSprintEntry? get _current =>
       _items.isEmpty ? null : _items[_index.clamp(0, _items.length - 1)];
 
+  int _pageRequestGen = 0;
+
   Future<void> _loadPage(int page, {bool goLast = false}) async {
     _autoNextTimer?.cancel();
+    final gen = ++_pageRequestGen;
     setState(() {
       _loading = true;
       _error = null;
@@ -91,22 +104,77 @@ class _WordSprintViewState extends State<WordSprintView> {
         page: page,
         pageSize: 80,
       );
-      if (!mounted) return;
-      setState(() {
-        _page = res.page;
-        _total = res.total;
-        _items = res.items;
-        _index = goLast && res.items.isNotEmpty ? res.items.length - 1 : 0;
-        _loading = false;
-      });
+      if (!mounted || gen != _pageRequestGen) return;
+      // Write-through: keep every page the user actually saw available for
+      // offline sessions.
+      unawaited(OfflineContentCache.instance.writeWordPage(
+        stage: _stage,
+        query: _searchCtrl.text.trim(),
+        page: page,
+        result: res,
+      ));
+      _adoptPage(page, goLast: goLast, res: res, offline: false);
       _prepareTurn();
     } on Exception catch (e) {
-      if (!mounted) return;
+      if (!mounted || gen != _pageRequestGen) return;
+      final cached = await OfflineContentCache.instance.readWordPage(
+        stage: _stage,
+        query: _searchCtrl.text.trim(),
+        page: page,
+      );
+      if (!mounted || gen != _pageRequestGen) return;
+      if (cached != null && cached.items.isNotEmpty) {
+        _adoptPage(page, goLast: goLast, res: cached, offline: true);
+        _prepareTurn();
+        return;
+      }
       setState(() {
         _error = e.toString().replaceFirst(RegExp(r'^Exception: '), '');
         _loading = false;
       });
     }
+  }
+
+  /// Applies a fetched (or cached) page to the state: smart-orders the items,
+  /// resets the index and flags the offline banner when served from cache.
+  void _adoptPage(
+    int page, {
+    required bool goLast,
+    required WordSprintPage res,
+    required bool offline,
+  }) {
+    // Smart session ordering (ported from the web portal): bucket by
+    // FSRS state, interleave 新词:答错:已掌握 at 7:2:1, shuffle inside —
+    // so every entry walks the words in a different sequence.
+    final appState = context.read<AppState>();
+    final ordered = smartOrderWordSprintItems(
+      res.items,
+      cardLookup: appState.reviewCardByKey,
+      rng: _rng,
+    );
+    final visible = _applyPoolFilter(ordered);
+    setState(() {
+      _page = res.page;
+      _total = res.total;
+      _allItems = ordered;
+      _items = visible;
+      _index = goLast && visible.isNotEmpty ? visible.length - 1 : 0;
+      _isOfflineCache = offline;
+      _loading = false;
+    });
+  }
+
+  /// 「只练错词」pool filter: keep only words with FSRS lapses > 0.
+  List<WordSprintEntry> _applyPoolFilter(List<WordSprintEntry> items) {
+    if (!_wrongOnly) return items;
+    final appState = context.read<AppState>();
+    return items.where((entry) {
+      final word = entry.word.trim().toLowerCase();
+      if (word.isEmpty) return false;
+      final card = appState.reviewCardByKey('vocab:$word') ??
+          appState.reviewCardByKey('wordbook:$word');
+      return card != null && card.lapses > 0;
+    }).toList(growable: false);
   }
 
   void _prepareTurn() {
@@ -139,8 +207,14 @@ class _WordSprintViewState extends State<WordSprintView> {
       _pickedIndex = null;
     });
 
-    if (_mode != _SprintQuizMode.card && !zh2en) {
-      _speak(cur.word);
+    if (_mode != _SprintQuizMode.card) {
+      // Mirror the web portal: zh->en turns announce the prompt, en->zh
+      // turns play the word itself, so every turn opens with audio.
+      if (zh2en) {
+        _speak('请选择正确的英文单词');
+      } else {
+        _speak(cur.word);
+      }
     }
     _loadContext(cur.word);
   }
@@ -171,7 +245,26 @@ class _WordSprintViewState extends State<WordSprintView> {
   Future<void> _loadContext(String word) async {
     setState(() => _loadingContext = true);
     final baseUrl = context.read<AppState>().cloudSyncConfig.baseUrl;
-    final data = await _service.fetchContext(baseUrl, word);
+    WordSprintContext data;
+    try {
+      data = await _service.fetchContext(baseUrl, word, stage: _stage);
+      if (_current?.word == word) {
+        unawaited(
+            OfflineContentCache.instance.writeWordContext(word, data));
+      }
+    } on Exception catch (error) {
+      // Offline (or slow network): fall back to the cached context panel if
+      // this word was opened before, otherwise show the panel without it.
+      final cached =
+          await OfflineContentCache.instance.readWordContext(word);
+      if (cached == null) {
+        debugPrint('[WordSprint] context load failed: $error');
+        if (!mounted || _current?.word != word) return;
+        setState(() => _loadingContext = false);
+        return;
+      }
+      data = cached;
+    }
     if (!mounted || _current?.word != word) return;
     setState(() {
       _contextData = data;
@@ -179,21 +272,32 @@ class _WordSprintViewState extends State<WordSprintView> {
     });
   }
 
+  /// One-time notice flag: a toast on every turn would be too noisy.
+  bool _ttsUnavailableNoted = false;
+
   Future<void> _speak(String text) async {
     if (text.trim().isEmpty) return;
     final appState = context.read<AppState>();
     try {
-      await _audio.speakText(
+      final spoken = await _audio.speakText(
         text: text,
         edgeTtsConfig: appState.edgeTtsConfig,
         authToken: appState.cloudSyncConfig.token,
         localTtsEngine: appState.localTts,
         ttsModelDirPath: appState.ttsModels.localModelPath,
       );
-    } catch (_) {}
+      if (!spoken && mounted && !_ttsUnavailableNoted) {
+        _ttsUnavailableNoted = true;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('本机暂无可用的朗读引擎：请登录账号启用云端朗读，或在系统设置中安装语音包'),
+        ));
+      }
+    } on Exception catch (error) {
+      debugPrint('[WordSprint] speak failed: $error');
+    }
   }
 
-  void _pickChoice(int idx) {
+  Future<void> _pickChoice(int idx) async {
     if (_pickedIndex != null || idx < 0 || idx >= _choices.length) return;
     final cur = _current;
     if (cur == null) return;
@@ -205,11 +309,17 @@ class _WordSprintViewState extends State<WordSprintView> {
       word: cur.word,
       accuracyPercent: chosen.isCorrect ? 88 : 40,
     );
-    _speak(cur.word);
+
+    // 先把当前单词读完，再停顿约 1.2 秒才自动进入下一题：await 语音播放
+    // 结束，避免下一 turn 的 stop() 把还没读完的发音掐断。
+    final targetWord = cur.word;
+    await _speak(targetWord);
+    if (!mounted) return;
 
     if (chosen.isCorrect) {
-      _autoNextTimer = Timer(const Duration(milliseconds: 800), () {
-        if (mounted) _step(1);
+      _autoNextTimer = Timer(const Duration(milliseconds: 1200), () {
+        // 停顿期间用户手动翻页/切词时不再自动前进。
+        if (mounted && _current?.word == targetWord) _step(1);
       });
     } else {
       appState.recordWordbookReview(word: cur.word, accuracyPercent: 0);
@@ -311,9 +421,52 @@ class _WordSprintViewState extends State<WordSprintView> {
                 }),
               ),
             ),
+            const SizedBox(width: 8),
+            FilterChip(
+              label: const Text('只练错词'),
+              selected: _wrongOnly,
+              onSelected: (value) {
+                setState(() {
+                  _wrongOnly = value;
+                  _items = _applyPoolFilter(_allItems);
+                  _index = 0;
+                });
+                _prepareTurn();
+              },
+            ),
+            const SizedBox(width: 8),
+            IconButton(
+              tooltip: '生词本',
+              icon: const Icon(Icons.bookmark_outline),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const WordbookView()),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 14),
+        if (_isOfflineCache)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.cloud_off_outlined,
+                  size: 16,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    '离线模式：展示本地缓存词库（连接服务器后自动更新）',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (_loading)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 48),

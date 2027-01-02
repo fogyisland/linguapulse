@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/services/app_state.dart';
+import '../../core/services/offline_content_cache.dart';
 import '../../core/theme/app_theme.dart';
 import 'scene_models.dart';
 import 'scene_player_screen.dart';
@@ -24,6 +27,9 @@ class _ScenesCatalogScreenState extends State<ScenesCatalogScreen> {
   String _levelFilter = '';
   bool _isLoading = true;
   String? _errorMessage;
+
+  /// True while the catalog came from the offline content cache.
+  bool _isOfflineCache = false;
   List<SceneSummary> _scenes = const [];
   Map<String, SceneProgress> _progress = const {};
 
@@ -48,13 +54,27 @@ class _ScenesCatalogScreenState extends State<ScenesCatalogScreen> {
         _service.fetchProgress(baseUrl, token),
       ]);
       if (!mounted) return;
+      final scenes = results[0] as List<SceneSummary>;
+      // Write-through: keep the catalog playable offline.
+      unawaited(OfflineContentCache.instance.writeScenesCatalog(scenes));
       setState(() {
-        _scenes = results[0] as List<SceneSummary>;
+        _scenes = scenes;
         _progress = results[1] as Map<String, SceneProgress>;
+        _isOfflineCache = false;
         _isLoading = false;
       });
     } on Exception catch (error) {
+      final cached = await OfflineContentCache.instance.readScenesCatalog();
       if (!mounted) return;
+      if (cached != null && cached.isNotEmpty) {
+        setState(() {
+          _scenes = cached;
+          _isOfflineCache = true;
+          _isLoading = false;
+          _errorMessage = null;
+        });
+        return;
+      }
       setState(() {
         _isLoading = false;
         _errorMessage = error.toString();
@@ -69,11 +89,32 @@ class _ScenesCatalogScreenState extends State<ScenesCatalogScreen> {
   int get _completedCount =>
       _progress.values.where((entry) => entry.completed).length;
 
+  bool _openingScene = false;
+
   Future<void> _openScene(SceneSummary summary) async {
+    if (_openingScene) return;
+    _openingScene = true;
     final appState = context.read<AppState>();
     try {
+      if (_isOfflineCache) {
+        final cached =
+            await OfflineContentCache.instance.readSceneDetail(summary.id);
+        if (!mounted) return;
+        if (cached != null) {
+          await Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => ScenePlayerScreen(
+              scene: cached,
+              initialProgress: _progress[summary.id],
+            ),
+          ));
+          await _reload();
+          return;
+        }
+      }
       final detail = await _service.fetchScene(appState.cloudBaseUrl, summary.id);
       if (!mounted) return;
+      // Write-through: downloaded scripts replay offline.
+      unawaited(OfflineContentCache.instance.writeSceneDetail(detail));
       await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => ScenePlayerScreen(
           scene: detail,
@@ -83,10 +124,24 @@ class _ScenesCatalogScreenState extends State<ScenesCatalogScreen> {
       // Progress may have advanced during the run; refresh quietly.
       await _reload();
     } on Exception catch (error) {
+      final cached =
+          await OfflineContentCache.instance.readSceneDetail(summary.id);
       if (!mounted) return;
+      if (cached != null) {
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => ScenePlayerScreen(
+            scene: cached,
+            initialProgress: _progress[summary.id],
+          ),
+        ));
+        await _reload();
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('场景加载失败：$error')),
       );
+    } finally {
+      _openingScene = false;
     }
   }
 
@@ -131,6 +186,32 @@ class _ScenesCatalogScreenState extends State<ScenesCatalogScreen> {
                         ),
                     ],
                   ),
+                  if (_isOfflineCache) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.cloud_off_outlined,
+                          size: 16,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '离线模式：展示缓存的场景（连接服务器后自动更新）',
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                    ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

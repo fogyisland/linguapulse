@@ -20,6 +20,13 @@ function aboutEsc(value) {
   return esc(String(value === undefined || value === null ? '' : value));
 }
 
+/** Rejects javascript: / data: schemes on external links. */
+function aboutSafeHref(url) {
+  const s = String(url === undefined || url === null ? '' : url).trim();
+  if (/^(https?:\/\/|mailto:|\/)/i.test(s)) return s;
+  return '#';
+}
+
 /** Renders one titled card list (principles / architecture / data flow …). */
 function aboutCardListHtml(items, className) {
   const rows = (Array.isArray(items) ? items : []).map(function (item) {
@@ -69,7 +76,7 @@ function aboutProjectsHtml(projects) {
     return '<article class="about-item">' +
       '<h4>' + aboutEsc(item.title) + '</h4>' +
       '<p>' + aboutEsc(item.summary || '') + '</p>' +
-      '<a class="about-link" href="' + aboutEsc(item.url) + '" target="_blank" rel="noopener noreferrer">' +
+      '<a class="about-link" href="' + aboutEsc(aboutSafeHref(item.url)) + '" target="_blank" rel="noopener noreferrer">' +
         aboutEsc(item.url) + '<span aria-hidden="true"> ↗</span></a>' +
     '</article>';
   });
@@ -120,7 +127,7 @@ function renderAboutPage(data) {
     .map(function (item) { return '<li>' + aboutEsc(item) + '</li>'; })
     .join('');
   const links = (Array.isArray(author.links) ? author.links : []).map(function (link) {
-    return '<a class="about-link" href="' + aboutEsc(link.url) + '" target="_blank" rel="noopener noreferrer">' +
+    return '<a class="about-link" href="' + aboutEsc(aboutSafeHref(link.url)) + '" target="_blank" rel="noopener noreferrer">' +
       aboutEsc(link.label) + '<span aria-hidden="true"> ↗</span></a>';
   }).join('');
   root.innerHTML =
@@ -133,7 +140,7 @@ function renderAboutPage(data) {
         '<span>版本 v' + aboutEsc(project.version || '1.0.0') + '</span>' +
         '<span>·</span>' +
         '<span>源码 ' + (project.repository
-          ? '<a href="' + aboutEsc(project.repository) + '" target="_blank" rel="noopener noreferrer">GitHub</a>'
+          ? '<a href="' + aboutEsc(aboutSafeHref(project.repository)) + '" target="_blank" rel="noopener noreferrer">GitHub</a>'
           : '未公开') + '</span>' +
       '</div>' +
     '</div>' +

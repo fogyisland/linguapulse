@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../core/models/cloud_provider_config.dart';
 import '../../core/models/cloud_sync_models.dart';
 import '../../core/services/app_state.dart';
+import '../../core/services/offline_content_cache.dart';
 import '../../core/services/speech_audio_service.dart';
 import '../../core/theme/theme_controller.dart';
 import '../about/about_screen.dart';
+import 'edge_voice_picker.dart';
 import 'widgets/asr_model_card.dart';
 import 'widgets/cloud_account_section.dart';
 import 'widgets/tts_model_card.dart';
@@ -31,6 +35,8 @@ class ApiSettingsScreen extends StatelessWidget {
         const CloudAccountSection(),
         const SizedBox(height: 12),
         const AppearanceCard(),
+        const SizedBox(height: 12),
+        const OfflineCacheCard(),
         if (isLoggedIn) ...[
           const SizedBox(height: 8),
           _SettingsConfigSections(
@@ -71,6 +77,196 @@ class AppearanceCard extends StatelessWidget {
         onChanged: (value) {
           controller.setThemeMode(value ? ThemeMode.dark : ThemeMode.light);
         },
+      ),
+    );
+  }
+}
+
+/// One-tap offline snapshot of the day's site content (缓存站点 / 缓存今日
+/// 内容): curriculum + daily pack ride the cloud sync, and the word-sprint
+/// pages, scene scripts and picture-book catalog go through
+/// [OfflineContentCache]. With the local TTS model installed the app stays
+/// fully usable offline; story illustrations follow the per-book 同步 badge.
+class OfflineCacheCard extends StatefulWidget {
+  const OfflineCacheCard({super.key});
+
+  @override
+  State<OfflineCacheCard> createState() => _OfflineCacheCardState();
+}
+
+class _OfflineCacheCardState extends State<OfflineCacheCard> {
+  OfflineCacheManifest? _manifest;
+  bool _busy = false;
+  OfflineCacheProgress? _progress;
+  String? _message;
+  bool _messageIsError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadManifest());
+  }
+
+  Future<void> _loadManifest() async {
+    try {
+      final manifest = await OfflineContentCache.instance.loadManifest();
+      if (!mounted) return;
+      setState(() => _manifest = manifest.isEmpty ? null : manifest);
+    } catch (error) {
+      debugPrint('[OfflineCacheCard] loadManifest failed: $error');
+    }
+  }
+
+  String _formatTime(DateTime time) {
+    final local = time.toLocal();
+    final now = DateTime.now();
+    final sameDay = local.year == now.year &&
+        local.month == now.month &&
+        local.day == now.day;
+    String two(int value) => value.toString().padLeft(2, '0');
+    final hhmm = '${two(local.hour)}:${two(local.minute)}';
+    return sameDay ? '今天 $hhmm' : '${local.month}-${two(local.day)} $hhmm';
+  }
+
+  Future<void> _runCache() async {
+    if (_busy) return;
+    final appState = context.read<AppState>();
+    setState(() {
+      _busy = true;
+      _progress = null;
+      _message = null;
+    });
+    try {
+      // Curriculum and the daily pack ride the existing cloud sync
+      // (best-effort: they need a signed-in account, everything else does not).
+      if (appState.cloudSyncConfig.isLoggedIn) {
+        try {
+          await appState.syncWithCloud();
+        } catch (error) {
+          debugPrint('[OfflineCacheCard] curriculum sync failed: $error');
+        }
+        try {
+          await appState.syncDailyPractice();
+        } catch (error) {
+          debugPrint('[OfflineCacheCard] daily pack sync failed: $error');
+        }
+      }
+      final manifest = await OfflineContentCache.instance.cacheAll(
+        baseUrl: appState.cloudSyncConfig.baseUrl,
+        onProgress: (progress) {
+          if (mounted) setState(() => _progress = progress);
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _manifest = manifest;
+        _busy = false;
+        _progress = null;
+        _messageIsError = false;
+        _message = '缓存完成：词库 ${manifest.words} 词 · 场景剧本 '
+            '${manifest.scenes} 个 · 绘本目录 ${manifest.stories} 本'
+            '${appState.cloudSyncConfig.isLoggedIn ? ' · 课程与每日一练已同步' : ''}';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _progress = null;
+        _messageIsError = true;
+        _message = '缓存失败：$error';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final subtle = Theme.of(context).colorScheme.onSurfaceVariant;
+    final manifest = _manifest;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.downloading_outlined),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '离线缓存站点',
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '把今日内容下载到本机，断网也能继续学：学习路径、每日一练、'
+              '单词速记、场景剧本、绘本目录（绘本插画按单本「同步」为准）。'
+              '朗读在断网时自动使用本地语音模型。',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: subtle),
+            ),
+            if (manifest != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                '最近缓存：${_formatTime(manifest.cachedAt!)} · 词库 '
+                '${manifest.words} 词 · 场景剧本 ${manifest.scenes} 个 · '
+                '绘本目录 ${manifest.stories} 本',
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: subtle),
+              ),
+            ],
+            if (_busy && _progress != null) ...[
+              const SizedBox(height: 10),
+              LinearProgressIndicator(
+                value: _progress!.total > 0
+                    ? (_progress!.done / _progress!.total).clamp(0.0, 1.0)
+                    : null,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '缓存中 (${_progress!.done}/${_progress!.total})：'
+                '${_progress!.step}',
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: subtle),
+              ),
+            ],
+            if (_message != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _message!,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: _messageIsError
+                          ? Theme.of(context).colorScheme.error
+                          : subtle,
+                    ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _busy ? null : _runCache,
+              icon: _busy
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.sync),
+              label: Text(_busy ? '缓存中…' : '缓存今日内容'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -562,83 +758,12 @@ class _SettingsConfigSectionsState extends State<_SettingsConfigSections> {
           ),
         ),
         const SizedBox(height: 12),
-        DropdownButtonFormField<String>(
-          initialValue: _edgeTtsVoice,
-          isExpanded: true,
-          decoration: const InputDecoration(
-            labelText: 'Edge 神经网络音色 (Voice)',
-            border: OutlineInputBorder(),
-          ),
-          items: const [
-            DropdownMenuItem(
-              value: 'en-US-AriaNeural',
-              child: Text('en-US-AriaNeural (美式女声 · 自然推荐)',
-                  overflow: TextOverflow.ellipsis),
-            ),
-            DropdownMenuItem(
-              value: 'en-US-JennyNeural',
-              child: Text('en-US-JennyNeural (美式女声 · 清晰)',
-                  overflow: TextOverflow.ellipsis),
-            ),
-            DropdownMenuItem(
-              value: 'en-US-GuyNeural',
-              child: Text('en-US-GuyNeural (美式男声)',
-                  overflow: TextOverflow.ellipsis),
-            ),
-            DropdownMenuItem(
-              value: 'en-GB-SoniaNeural',
-              child: Text('en-GB-SoniaNeural (英式女声)',
-                  overflow: TextOverflow.ellipsis),
-            ),
-            DropdownMenuItem(
-              value: 'en-GB-RyanNeural',
-              child: Text('en-GB-RyanNeural (英式男声)',
-                  overflow: TextOverflow.ellipsis),
-            ),
-            DropdownMenuItem(
-              value: 'en-AU-NatashaNeural',
-              child: Text('en-AU-NatashaNeural (澳式女声)',
-                  overflow: TextOverflow.ellipsis),
-            ),
-            DropdownMenuItem(
-              value: 'zh-CN-XiaoxiaoNeural',
-              child: Text('zh-CN-XiaoxiaoNeural (中文普通话 · 女声温暖推荐)',
-                  overflow: TextOverflow.ellipsis),
-            ),
-            DropdownMenuItem(
-              value: 'zh-CN-XiaoyiNeural',
-              child: Text('zh-CN-XiaoyiNeural (中文普通话 · 女声活泼)',
-                  overflow: TextOverflow.ellipsis),
-            ),
-            DropdownMenuItem(
-              value: 'zh-CN-YunjianNeural',
-              child: Text('zh-CN-YunjianNeural (中文普通话 · 男声激昂)',
-                  overflow: TextOverflow.ellipsis),
-            ),
-            DropdownMenuItem(
-              value: 'zh-CN-YunxiNeural',
-              child: Text('zh-CN-YunxiNeural (中文普通话 · 男声阳光)',
-                  overflow: TextOverflow.ellipsis),
-            ),
-            DropdownMenuItem(
-              value: 'zh-CN-YunyangNeural',
-              child: Text('zh-CN-YunyangNeural (中文普通话 · 男声新闻)',
-                  overflow: TextOverflow.ellipsis),
-            ),
-            DropdownMenuItem(
-              value: 'en-US-AvaMultilingualNeural',
-              child: Text('en-US-AvaMultilingualNeural (多语言女声 · 中英皆可)',
-                  overflow: TextOverflow.ellipsis),
-            ),
-            DropdownMenuItem(
-              value: 'en-US-AndrewMultilingualNeural',
-              child: Text('en-US-AndrewMultilingualNeural (多语言男声 · 中英皆可)',
-                  overflow: TextOverflow.ellipsis),
-            ),
-          ],
-          onChanged: (v) {
-            if (v != null) setState(() => _edgeTtsVoice = v);
-          },
+        // Opens the searchable catalogue sheet: the full cloud voice list
+        // (315+ voices) once the server has audited the Microsoft catalog,
+        // the bundled curated list otherwise.
+        EdgeVoiceField(
+          voice: _edgeTtsVoice,
+          onChanged: (v) => setState(() => _edgeTtsVoice = v),
         ),
         const SizedBox(height: 12),
         TextField(
@@ -650,10 +775,13 @@ class _SettingsConfigSectionsState extends State<_SettingsConfigSections> {
           ),
         ),
         const SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton.icon(
+        LayoutBuilder(
+          builder: (context, constraints) {
+            // Narrow phones: three inline buttons crush the Chinese labels
+            // into two-line wraps; stack them full-width instead. Tablets and
+            // desktop keep the single-row layout.
+            final bool isNarrow = constraints.maxWidth < 520;
+            final Widget saveButton = FilledButton.icon(
                 onPressed: () async {
                   final cfg = EdgeTtsConfig(
                     enabled: _edgeTtsEnabled,
@@ -672,10 +800,8 @@ class _SettingsConfigSectionsState extends State<_SettingsConfigSections> {
                 },
                 icon: const Icon(Icons.save),
                 label: const Text('保存 Edge 端口配置'),
-              ),
-            ),
-            const SizedBox(width: 10),
-            OutlinedButton.icon(
+            );
+            final Widget testButton = OutlinedButton.icon(
               onPressed: _testingEdgeTts
                   ? null
                   : () async {
@@ -707,10 +833,8 @@ class _SettingsConfigSectionsState extends State<_SettingsConfigSections> {
                     },
               icon: const Icon(Icons.graphic_eq),
               label: Text(_testingEdgeTts ? '测试中...' : '测试 Edge 代理'),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: OutlinedButton.icon(
+            );
+            final Widget demoButton = OutlinedButton.icon(
                 onPressed: _demoVoicePlaying
                     ? null
                     : () async {
@@ -756,9 +880,29 @@ class _SettingsConfigSectionsState extends State<_SettingsConfigSections> {
                       },
                 icon: const Icon(Icons.play_arrow),
                 label: Text(_demoVoicePlaying ? '播放中...' : '试听音色'),
-              ),
-            ),
-          ],
+            );
+            if (isNarrow) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  saveButton,
+                  const SizedBox(height: 8),
+                  testButton,
+                  const SizedBox(height: 8),
+                  demoButton,
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: saveButton),
+                const SizedBox(width: 10),
+                testButton,
+                const SizedBox(width: 10),
+                Expanded(child: demoButton),
+              ],
+            );
+          },
         ),
         if (_edgeTtsStatus != null) ...[
           const SizedBox(height: 10),

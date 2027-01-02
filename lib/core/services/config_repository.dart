@@ -59,6 +59,7 @@ class ConfigRepository {
   static const _keyCloudLevelCache = 'cloud_level_cache_v1';
   static const _keyPendingAttempts = 'pending_attempts_v1';
   static const _keyDailyPractice = 'daily_practice_v1';
+  static const _keyCloudLessons = 'cloud_lessons_v1';
   static const _keySettingsUpdatedAt = 'settings_sync_updated_at_v1';
   static const _keyReviewState = 'review_state_v1';
 
@@ -321,15 +322,43 @@ class ConfigRepository {
     } catch (_) {
       return null;
     }
-  }
-
-  Future<void> saveDailyPractice(DailyPracticePack? pack) async {
+  }  Future<void> saveDailyPractice(DailyPracticePack? pack) async {
     final prefs = await SharedPreferences.getInstance();
     if (pack == null) {
       await prefs.remove(_keyDailyPractice);
-    } else {
-      await prefs.setString(_keyDailyPractice, jsonEncode(pack.toJson()));
+      return;
     }
+    await prefs.setString(_keyDailyPractice, jsonEncode(pack.toJson()));
+  }
+
+  /// Offline mirror of the cloud curriculum so the real lesson list survives
+  /// an app restart (and a dead network) instead of falling back to the
+  /// built-in sample sentences.
+  Future<List<LessonSentence>> loadCloudLessons() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_keyCloudLessons);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final list = jsonDecode(raw) as List<dynamic>;
+      return list
+          .whereType<Map<String, dynamic>>()
+          .map(LessonSentence.fromJson)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> saveCloudLessons(List<LessonSentence> lessons) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (lessons.isEmpty) {
+      await prefs.remove(_keyCloudLessons);
+      return;
+    }
+    await prefs.setString(
+      _keyCloudLessons,
+      jsonEncode(lessons.map((l) => l.toJson()).toList()),
+    );
   }
 
   Future<List<LearningAttemptRecord>> loadPendingAttempts() async {

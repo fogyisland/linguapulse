@@ -4,7 +4,7 @@
    State, utilities, theme, toasts, API layer, curriculum, auth, profile.
    ========================================================================== */
 const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1'];
-const TAB_ORDER = ['overview', 'daily', 'curriculum', 'vocabulary', 'wordlists', 'wordsprint', 'cetsprint', 'stories', 'scenes', 'dictation', 'speaking', 'profile', 'account', 'download', 'donate', 'help', 'about', 'admin'];
+const TAB_ORDER = ['overview', 'daily', 'curriculum', 'vocabulary', 'wordlists', 'wordsprint', 'wordbook', 'stories', 'scenes', 'dictation', 'speaking', 'profile', 'account', 'download', 'donate', 'help', 'about', 'admin'];
 // The curriculum library reveals lessons progressively: only the first batch
 // renders on entry, and a "继续展开" control unveils further batches so the page
 // never opens as one very long list.
@@ -538,9 +538,9 @@ const TAB_TITLES = {
   daily: '每日一练',
   curriculum: '课程路径',
   vocabulary: '分级词汇',
-  wordlists: '初高中词表',
+  wordlists: '考纲与考试词表',
   wordsprint: '单词速记',
-  cetsprint: '4-6级速记',
+  wordbook: '生词本',
   stories: '分级绘本',
   dictation: '精听听写',
   speaking: '口音评测',
@@ -1414,8 +1414,10 @@ function switchTab(name, btnEl, options = {}) {
     loadVocabulary();
   }
   if (tab === 'wordlists' && typeof loadWordListCatalog === 'function') loadWordListCatalog();
-  if (tab === 'wordsprint' && typeof loadWordSprint === 'function') loadWordSprint(false, 'school');
-  if (tab === 'cetsprint' && typeof loadWordSprint === 'function') loadWordSprint(false, 'cet');
+  if (tab === 'wordsprint' && typeof loadWordSprint === 'function') loadWordSprint(false);
+  if (tab === 'wordbook' && typeof loadWordbookWorkspace === 'function') loadWordbookWorkspace();
+  if (tab === 'profile' && typeof renderStudyPlanCard === 'function') renderStudyPlanCard();
+  if (tab === 'curriculum' && typeof loadStoryLessonOptions === 'function') loadStoryLessonOptions();
   if (tab === 'stories' && !$id('storyGrid').dataset.loaded) {
     $id('storyGrid').dataset.loaded = '1';
     loadStories();

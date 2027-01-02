@@ -8,6 +8,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { CloudStore } from '../src/store.js';
+import { clearWordListCache } from '../src/word_lists.js';
 import { evaluateUserProficiency } from '../src/evaluator.js';
 import { deriveProgress } from '../src/progress_engine.js';
 import { startServer } from '../src/app.js';
@@ -2648,7 +2649,7 @@ test('learning records, event tracking, admin analytics & MCP endpoint', async (
     return { status: res.status, body, headers: res.headers };
   };
   try {
-    assert.equal(SCHEMA_VERSION, 11);
+    assert.equal(SCHEMA_VERSION, 12);
     const adminReg = await reqJson('POST', '/api/auth/register', {
       username: 'trackadmin',
       password: 'AdminPass123',
@@ -5122,14 +5123,21 @@ test('word lists: the portal serves the junior/senior catalogues with search, le
     return { status: res.status, body: parsed };
   };
   try {
-    // 1. The catalogue lists both curated word lists with provenance.
+    // 1. The catalogue lists every curated word list with provenance.
     const catalog = await reqJson('GET', '/api/wordlists');
     assert.equal(catalog.status, 200);
     assert.equal(catalog.body.available, true);
     assert.deepEqual(catalog.body.warnings, []);
-    assert.equal(catalog.body.total, 4);
+    assert.equal(catalog.body.total, 6);
     const ids = catalog.body.items.map((entry) => entry.id);
-    assert.deepEqual(ids, ['junior-3000', 'senior-5000', 'cet4-4500', 'cet6-6000']);
+    assert.deepEqual(ids, [
+      'junior-3000',
+      'senior-5000',
+      'cet4-4500',
+      'cet6-6000',
+      'gre-core',
+      'toefl-core',
+    ]);
     const junior = catalog.body.items[0];
     const senior = catalog.body.items[1];
     assert.equal(junior.title, '初中英语 3000 词');
@@ -5204,8 +5212,7 @@ test('word lists: the portal serves the junior/senior catalogues with search, le
     assert.ok(html.includes('id="tab-wordlists"'), 'word list workspace panel');
     assert.ok(html.includes('id="wordListCatalog"'), 'word list catalogue container');
     assert.ok(html.includes('id="wordListBrowser"'), 'word list browser container');
-    assert.ok(html.includes('初中英语 3000 词'), 'junior word list headline');
-    assert.ok(html.includes('高中英语 5000 词'), 'senior word list headline');
+    assert.ok(html.includes('初中 · 高中 · 四级 · 六级 · GRE · 托福'), 'word list headline covers every shipped list');
   } finally {
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });
@@ -6177,6 +6184,172 @@ test('Edge-TTS voice preview: preview=true bypasses the personal voice override'
     }
     server.close();
     upstream.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('admin word-list extensions: phrase import de-duplicates against existing words', async () => {
+  const { dir, store } = createTempStore();
+  const server = await startServer({ store, port: 0, host: '127.0.0.1' });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const reqJson = async (method, pathName, body, headers = {}) => {
+    const res = await fetch(`${baseUrl}${pathName}`, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const parsed = await res.json().catch(() => ({}));
+    return { status: res.status, body: parsed };
+  };
+  try {
+    const adminReg = await reqJson('POST', '/api/auth/register', {
+      username: 'wordadmin',
+      password: 'AdminPass123',
+      displayName: 'Word Admin',
+      email: 'wordadmin@example.com',
+    });
+    assert.equal(adminReg.status, 201);
+    store.findUserByUsername('wordadmin').role = 'admin';
+    store._save();
+    const login = await reqJson('POST', '/api/auth/login', {
+      username: 'wordadmin',
+      password: 'AdminPass123',
+    });
+    assert.equal(login.status, 200);
+    const adminHeaders = { Authorization: `Bearer ${login.body.token}` };
+    const userReg = await reqJson('POST', '/api/auth/register', {
+      username: 'worduser',
+      password: 'UserPass123',
+    });
+    const userHeaders = { Authorization: `Bearer ${userReg.body.token}` };
+
+    // Guests and normal users cannot reach the console API.
+    assert.equal((await reqJson('GET', '/api/admin/wordlists')).status, 401);
+    assert.equal(
+      (await reqJson('GET', '/api/admin/wordlists', undefined, userHeaders)).status,
+      403,
+    );
+
+    // 1. The overview lists the six shipped lists.
+    const overview = await reqJson('GET', '/api/admin/wordlists', undefined, adminHeaders);
+    assert.equal(overview.status, 200);
+    assert.equal(overview.body.lists.length, 6);
+    assert.ok(overview.body.lists.every((item) => item.bundled === true));
+
+    const before = await reqJson('GET', '/api/wordlists/gre-core/entries/abacus');
+    assert.equal(before.status, 200);
+    const shippedPhrases = before.body.entry.phrases.length;
+
+    // 2. Extending an existing word merges into it instead of duplicating it.
+    const importText = [
+      '# 单词 | 释义 | 词组 | 例句',
+      'abacus | n. 算盘 | abacus beads=算盘珠 | He used an abacus to count.',
+      'zzznewword | n. 新词测试 | zzz phrase=测试词组',
+    ].join('\n');
+    const first = await reqJson(
+      'POST',
+      '/api/admin/wordlists/gre-core/entries',
+      { text: importText },
+      adminHeaders,
+    );
+    assert.equal(first.status, 200);
+    assert.equal(first.body.merged, 1);
+    assert.equal(first.body.created, 1);
+    assert.equal(first.body.skipped, 0);
+
+    const extended = await reqJson('GET', '/api/wordlists/gre-core/entries/abacus');
+    assert.equal(extended.status, 200);
+    assert.ok(
+      extended.body.entry.phrases.some((item) => item.phrase === 'abacus beads'),
+      'the new phrase is merged into the existing entry',
+    );
+    assert.equal(
+      extended.body.entry.phrases.length,
+      shippedPhrases + 1,
+      'the shipped phrases are preserved and nothing is duplicated',
+    );
+
+    // 3. Re-importing the same content changes nothing.
+    const second = await reqJson(
+      'POST',
+      '/api/admin/wordlists/gre-core/entries',
+      { text: importText },
+      adminHeaders,
+    );
+    assert.equal(second.status, 200);
+    assert.equal(second.body.merged, 0);
+    assert.equal(second.body.created, 0);
+    assert.equal(second.body.skipped, 2);
+
+    // 4. The new word is visible in the merged sprint pool.
+    const pool = await reqJson('GET', '/api/wordlists/all/entries?stage=gre&q=zzznewword');
+    assert.equal(pool.body.total, 1);
+    assert.equal(pool.body.items[0].word, 'zzznewword');
+
+    // 5. An admin-created list joins the catalogue and the merged pool.
+    const created = await reqJson(
+      'POST',
+      '/api/admin/wordlists',
+      { id: 'my-phrases', title: '我的词组', stage: 'myphrases', stageLabel: '我的词组' },
+      adminHeaders,
+    );
+    assert.equal(created.status, 201);
+    const seeded = await reqJson(
+      'POST',
+      '/api/admin/wordlists/my-phrases/entries',
+      { text: 'alpha | n. 阿尔法 | alpha test=阿尔法测试' },
+      adminHeaders,
+    );
+    assert.equal(seeded.body.created, 1);
+    const catalog = await reqJson('GET', '/api/wordlists');
+    assert.equal(catalog.body.total, 7);
+    const customPool = await reqJson('GET', '/api/wordlists/all/entries?stage=myphrases');
+    assert.equal(customPool.body.total, 1);
+
+    // 6. dedupeAcrossLists skips words that already exist in another list.
+    const skipped = await reqJson(
+      'POST',
+      '/api/admin/wordlists/my-phrases/entries',
+      { text: 'abacus | n. 算盘 | dup phrase=重复', dedupeAcrossLists: true },
+      adminHeaders,
+    );
+    assert.equal(skipped.body.skipped, 1);
+    assert.equal(skipped.body.items[0].reason, '其他词表已收录该词');
+    assert.ok(skipped.body.items[0].existingIn.includes('gre-core'));
+
+    // 7. Dropping an override restores the shipped entry.
+    const removed = await reqJson(
+      'DELETE',
+      '/api/admin/wordlists/gre-core/entries/zzznewword',
+      undefined,
+      adminHeaders,
+    );
+    assert.equal(removed.status, 200);
+    const afterRemove = await reqJson('GET', '/api/wordlists/all/entries?stage=gre&q=zzznewword');
+    assert.equal(afterRemove.body.total, 0);
+
+    // 8. Deleting the admin list removes it together with its entries.
+    const deleted = await reqJson('DELETE', '/api/admin/wordlists/my-phrases', undefined, adminHeaders);
+    assert.equal(deleted.status, 200);
+    assert.equal((await reqJson('GET', '/api/wordlists')).body.total, 6);
+
+    // 9. Every write is audited.
+    const audit = await reqJson(
+      'GET',
+      '/api/admin/audit?action=wordlist.extend&limit=20',
+      undefined,
+      adminHeaders,
+    );
+    assert.equal(audit.status, 200);
+    assert.ok(audit.body.total >= 2);
+  } finally {
+    // The catalogue merge reads extensions through a process-wide provider, so
+    // the leftovers of this test must not leak into the next one.
+    store.data.wordListOverrides = [];
+    store.data.customWordLists = [];
+    store._save();
+    clearWordListCache();
+    server.close();
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

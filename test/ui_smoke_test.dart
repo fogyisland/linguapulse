@@ -73,7 +73,7 @@ void main() {
   });
 
   group('Phone-size UI smoke', () {
-    testWidgets('all four tabs render and dictation flow works at 390x844',
+    testWidgets('all six tabs render and dictation flow works at 390x844',
         (tester) async {
       await pumpPhoneShell(tester);
 
@@ -82,14 +82,24 @@ void main() {
       expect(find.textContaining('继续学习 · 第'), findsOneWidget);
       expect(find.text('1. 精听听写'), findsWidgets);
 
-      // Navigate through every tab to make sure each screen lays out.
+      // Navigate through every bottom-bar tab so each screen lays out. The
+      // compact bar has six destinations; 口音评测 intentionally has none
+      // and is covered by the home card / dictation CTA push route.
+      await tapNavLabel(tester, '速记');
+      await tester.pumpAndSettle();
+      expect(find.text('初高中 5000+'), findsWidgets);
+
+      await tapNavLabel(tester, '绘本');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('本绘本'), findsWidgets);
+
+      await tapNavLabel(tester, '场景');
+      await tester.pumpAndSettle();
+      expect(find.text('场景式英语对话'), findsWidgets);
+
       await tapNavLabel(tester, '听写');
       await tester.pumpAndSettle();
       expect(find.text('提交听写校验'), findsOneWidget);
-
-      await tapNavLabel(tester, '口音评估');
-      await tester.pumpAndSettle();
-      expect(find.text('点击开始跟读评测'), findsOneWidget);
 
       await tapNavLabel(tester, '我的');
       await tester.pumpAndSettle();

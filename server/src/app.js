@@ -17,6 +17,12 @@ import {
   testAiConnection,
 } from './ai_client.js';
 import {
+  maskEmailSettings,
+  normalizeEmailSettingsPatch,
+  readEmailSettings,
+  testEmailConnection,
+} from './email_client.js';
+import {
   getSceneById,
   listSceneSummaries,
   SCENE_LEVELS,
@@ -76,12 +82,28 @@ import {
   LOGIN_IP_MAX_FAILURES,
 } from './auth_guard.js';
 import {
+  clearWordListCache,
+  collectWordListEntries,
+  findWordListIds,
   findWordWithRelated,
+  getWordList,
   getWordListEntry,
+  lookupWords,
   queryAllWordLists,
   queryWordList,
+  setWordListExtensionProvider,
   wordListCatalog,
 } from './word_lists.js';
+import {
+  WordListOverrideError,
+  diffPayload,
+  mergeEntryPayload,
+  normalizeCustomList,
+  normalizeEntryPayload,
+  normalizeWord,
+  parseBulkText,
+  wordKey,
+} from './word_list_overrides.js';
 import {
   DONATION_QR_TARGET_BYTES,
   MAX_DONATION_QR_BYTES,
@@ -162,6 +184,94 @@ const ROBOTS_TXT = [
 /**
  * Creates the HTTP request handler for LinguaPulse Cloud Platform.
  */
+
+/** Web App Manifest served at /manifest.webmanifest. */
+const PWA_MANIFEST = JSON.stringify(
+  {
+    name: 'LinguaPulse 英语学习',
+    short_name: 'LinguaPulse',
+    description: '分级精听听写、音素级发音评测与 CEFR 能力档案',
+    start_url: '/',
+    scope: '/',
+    display: 'standalone',
+    background_color: '#0f172a',
+    theme_color: '#2563eb',
+    icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+  },
+  null,
+  2,
+);
+
+/** App icon served at /icon.svg (same mark as the favicon). */
+const PWA_ICON_SVG =
+  "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>" +
+  "<rect width='64' height='64' rx='14' fill='#2563eb'/>" +
+  "<path d='M20 40V24h6a5 5 0 0 1 0 10h-6m6 0l7 6' stroke='#fff' stroke-width='4' fill='none' " +
+  "stroke-linecap='round' stroke-linejoin='round'/></svg>";
+
+/**
+ * Offline service worker.
+ *
+ * Network-first for pages and public read-only APIs (so a deploy is picked up
+ * immediately while online), cache-first only for the content-hashed assets.
+ * Private endpoints (auth, user data, admin, sync) are never cached.
+ */
+const PWA_SERVICE_WORKER = `
+const CACHE = 'lp-portal-v1';
+const NEVER_CACHE = [
+  '/api/users', '/api/admin', '/api/auth', '/api/sync', '/api/learning',
+  '/api/assess', '/api/speech', '/api/wordlists/lookup', '/mcp', '/init',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE).then((cache) => cache.addAll(['/', '/manifest.webmanifest', '/icon.svg']))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (NEVER_CACHE.some((prefix) => url.pathname.startsWith(prefix))) return;
+
+  // Content-hashed assets never change: serve them from the cache first.
+  if (url.pathname.startsWith('/portal-assets/')) {
+    event.respondWith(
+      caches.match(request).then((cached) => cached || fetch(request).then((response) => {
+        const copy = response.clone();
+        caches.open(CACHE).then((cache) => cache.put(request, copy));
+        return response;
+      })),
+    );
+    return;
+  }
+
+  // Everything else: network first, cache fallback for offline reading.
+  event.respondWith(
+    fetch(request)
+      .then((response) => {
+        if (response && response.status === 200) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      })
+      .catch(() => caches.match(request).then((cached) => cached || caches.match('/'))),
+  );
+});
+`;
+
 export function createApp(initialStore, options = {}) {
   const init = options.init || null;
   const loginLimiter = options.loginLimiter || new LoginRateLimiter();
@@ -195,9 +305,19 @@ export function createApp(initialStore, options = {}) {
     options.donationLimiter ||
     new DonationRateLimiter(donationSubmitMax, 60 * 60 * 1000);
   const storeRef = { current: initialStore };
+  // The word-list catalogue merges admin extensions synchronously, so the
+  // provider resolves them from the active store's in-memory snapshot.
+  setWordListExtensionProvider(() => {
+    const store = storeRef.current;
+    if (!store || typeof store.getCachedWordListExtensions !== 'function') {
+      return { customLists: [], overrides: [] };
+    }
+    return store.getCachedWordListExtensions();
+  });
   if (init) {
     init.activateStore = async (activeStore) => {
       storeRef.current = activeStore;
+      clearWordListCache();
     };
   }
 
@@ -233,6 +353,42 @@ export function createApp(initialStore, options = {}) {
 
       // robots.txt is served before the init gate as well: crawlers request
       // it before any session exists and must never be bounced to /init.
+      // PWA assets: manifest, icon and the offline service worker. They are
+      // public and static, so they are answered before the init gate.
+      if (req.method === 'GET' && pathName === '/manifest.webmanifest') {
+        const raw = Buffer.from(PWA_MANIFEST, 'utf8');
+        res.writeHead(200, {
+          'Content-Type': 'application/manifest+json; charset=utf-8',
+          'Content-Length': raw.length,
+          'Cache-Control': 'no-cache',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        res.end(raw);
+        return;
+      }
+      if (req.method === 'GET' && pathName === '/icon.svg') {
+        const raw = Buffer.from(PWA_ICON_SVG, 'utf8');
+        res.writeHead(200, {
+          'Content-Type': 'image/svg+xml; charset=utf-8',
+          'Content-Length': raw.length,
+          'Cache-Control': 'public, max-age=86400',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        res.end(raw);
+        return;
+      }
+      if (req.method === 'GET' && pathName === '/sw.js') {
+        const raw = Buffer.from(PWA_SERVICE_WORKER, 'utf8');
+        res.writeHead(200, {
+          'Content-Type': 'text/javascript; charset=utf-8',
+          'Content-Length': raw.length,
+          'Cache-Control': 'no-cache',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        res.end(raw);
+        return;
+      }
+
       if (req.method === 'GET' && pathName === '/robots.txt') {
         res.writeHead(200, {
           'Content-Type': 'text/plain; charset=utf-8',
@@ -268,6 +424,18 @@ export function createApp(initialStore, options = {}) {
             redirect: '/init',
           });
         }
+      }
+
+      // Legacy route: 大学 4-6 级速记 used to be its own workspace; it now lives
+      // in the 单词速记 stage filter, so old links and bookmarks land on that
+      // filter instead of 404.
+      if (req.method === 'GET' && (pathName === '/cetsprint' || pathName === '/cetsprint/')) {
+        res.writeHead(302, {
+          Location: '/wordsprint?stage=cet46',
+          'Cache-Control': 'no-store',
+        });
+        res.end();
+        return;
       }
 
       // Every portal workspace has its own URL (/daily, /curriculum, …), and
@@ -542,7 +710,9 @@ export function createApp(initialStore, options = {}) {
       if (req.method === 'GET' && pathName === '/api/wordlists/context') {
         const word = String(url.searchParams.get('word') || '').trim();
         if (!word) return sendJson(res, 400, { error: '缺少 word 参数' });
-        const { entry, relatedWords } = findWordWithRelated(word);
+        const { entry, relatedWords } = findWordWithRelated(word, {
+          stage: url.searchParams.get('stage') || '',
+        });
         const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const wordRe = new RegExp(`\\b${escaped}\\b`, 'i');
 
@@ -594,6 +764,99 @@ export function createApp(initialStore, options = {}) {
         });
       }
 
+      // Batch entry lookup for the wordbook workspace and the global search.
+      if (req.method === 'POST' && pathName === '/api/wordlists/lookup') {
+        const body = await readJsonBody(req);
+        const words = Array.isArray(body.words) ? body.words.slice(0, 200) : [];
+        if (!words.length) return sendJson(res, 400, { error: '缺少 words 数组' });
+        return sendJson(res, 200, { items: lookupWords(words) });
+      }
+
+      // CSV / Anki export of one list, using the same filters as the browser.
+      const wordListExportMatch = pathName.match(/^\/api\/wordlists\/([^/]+)\/export$/);
+      if (req.method === 'GET' && wordListExportMatch) {
+        const listId = decodePathSegment(wordListExportMatch[1]);
+        const format = url.searchParams.get('format') === 'anki' ? 'anki' : 'csv';
+        const result = collectWordListEntries(listId, {
+          q: url.searchParams.get('q') || '',
+          letter: url.searchParams.get('letter') || '',
+          limit: Number(url.searchParams.get('limit')) || 20000,
+        });
+        if (!result) return sendJson(res, 404, { error: '词表不存在' });
+        const safeName = String(result.list.id).replace(/[^a-z0-9-]/gi, '-');
+        if (format === 'anki') {
+          const rows = result.items.map((entry) =>
+            [
+              entry.word + (entry.phonetic ? ' /' + entry.phonetic + '/' : ''),
+              [
+                ...entry.translations.map((item) => (item.pos ? item.pos + ' ' : '') + item.mean),
+                ...entry.phrases.map((item) => item.phrase + ' — ' + item.mean),
+                ...entry.examples.map((item) => (item.zh ? item.en + '（' + item.zh + '）' : item.en)),
+              ].join('\n'),
+              entry.translations.map((item) => item.pos).filter(Boolean).join('/'),
+            ].join('\t'),
+          );
+          const raw = Buffer.from(rows.join('\r\n'), 'utf8');
+          res.writeHead(200, {
+            'Content-Type': 'text/tab-separated-values; charset=utf-8',
+            'Content-Disposition': `attachment; filename="${safeName}-anki.tsv"`,
+            'Content-Length': raw.length,
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+            'X-Export-Rows': String(result.items.length),
+            'X-Export-Truncated': result.truncated ? '1' : '0',
+            'X-Export-Total': String(result.total),
+          });
+          res.end(raw);
+          return;
+        }
+        const rows = result.items.map((entry) => [
+          entry.word,
+          entry.phonetic || '',
+          entry.translations.map((item) => (item.pos ? item.pos + ' ' : '') + item.mean).join('；'),
+          entry.phrases.map((item) => item.phrase + ' = ' + item.mean).join('；'),
+          entry.examples.map((item) => item.en).join(' / '),
+          entry.examples.map((item) => item.zh).filter(Boolean).join(' / '),
+        ]);
+        return sendCsv(
+          res,
+          `${safeName}.csv`,
+          ['单词', '音标', '释义', '词组', '例句', '例句翻译'],
+          rows,
+          { total: result.total, truncated: result.truncated },
+        );
+      }
+
+      // Cross-content search for the global search box (words / stories / lessons).
+      if (req.method === 'GET' && pathName === '/api/search') {
+        const q = String(url.searchParams.get('q') || '').trim();
+        if (!q) return sendJson(res, 400, { error: '缺少 q 参数' });
+        const words = queryAllWordLists({ stage: 'every', q, page: 1, pageSize: 8 });
+        const stories = await store.queryStories({ q, limit: 6, offset: 0 });
+        const needle = q.toLowerCase();
+        const lessons = BUILTIN_LESSONS.filter(
+          (lesson) =>
+            String(lesson.text || '').toLowerCase().includes(needle) ||
+            String(lesson.translation || '').includes(q),
+        )
+          .slice(0, 6)
+          .map((lesson) => ({
+            id: lesson.id,
+            text: lesson.text,
+            translation: lesson.translation || '',
+            difficulty: lesson.difficulty || 'B1',
+            category: lesson.category || '',
+          }));
+        return sendJson(res, 200, {
+          q,
+          words: words ? words.items : [],
+          wordTotal: words ? words.total : 0,
+          stories: Array.isArray(stories && stories.items) ? stories.items : [],
+          storyTotal: Number(stories && stories.total) || 0,
+          lessons,
+        });
+      }
+
       const wordListEntriesMatch = pathName.match(/^\/api\/wordlists\/([^/]+)\/entries$/);
       if (req.method === 'GET' && wordListEntriesMatch) {
         const listId = decodePathSegment(wordListEntriesMatch[1]);
@@ -636,14 +899,19 @@ export function createApp(initialStore, options = {}) {
       }
 
       if (req.method === 'GET' && pathName === '/api/resources/vocabulary') {
-        const result = queryVocabulary({
-          level: url.searchParams.get('level') || '',
-          track: url.searchParams.get('track') || '',
-          q: url.searchParams.get('q') || '',
-          limit: Number(url.searchParams.get('limit')) || 40,
-          offset: Number(url.searchParams.get('offset')) || 0,
+        const level = url.searchParams.get('level') || '';
+        const track = url.searchParams.get('track') || '';
+        const q = url.searchParams.get('q') || '';
+        const limit = Number(url.searchParams.get('limit')) || 40;
+        const offset = Number(url.searchParams.get('offset')) || 0;
+        const bundled = queryVocabulary({ level, track, q, limit: 10000, offset: 0 });
+        const merged = [...bundled.items, ...customCefrVocabulary({ level, track, q })];
+        return sendJson(res, 200, {
+          total: merged.length,
+          offset,
+          limit,
+          items: merged.slice(offset, offset + limit),
         });
-        return sendJson(res, 200, result);
       }
 
       if (req.method === 'GET' && pathName === '/api/resources/stories') {
@@ -664,6 +932,32 @@ export function createApp(initialStore, options = {}) {
         return sendJson(res, 200, { story });
       }
 
+      // Turns one picture book into a dictation lesson pack (course expansion).
+      const storyLessonMatch = pathName.match(/^\/api\/resources\/stories\/([^/]+)\/lesson$/);
+      if (req.method === 'GET' && storyLessonMatch) {
+        const story = await store.getStory(decodePathSegment(storyLessonMatch[1]));
+        if (!story) return sendJson(res, 404, { error: 'Story not found' });
+        const sentences = Array.isArray(story.sentences) ? story.sentences : [];
+        const items = sentences
+          .slice(0, 20)
+          .map((sentence, index) => ({
+            id: `${story.id}#${index}`,
+            text: String(sentence.en || sentence.text || '').trim(),
+            translation: String(sentence.zh || sentence.translation || '').trim(),
+            ipa: '',
+            cues: [],
+            difficulty: story.difficulty || 'B1',
+            category: '绘本 · ' + (story.title || story.id),
+            track: 'story',
+          }))
+          .filter((item) => item.text);
+        return sendJson(res, 200, {
+          storyId: story.id,
+          title: story.title || story.id,
+          items,
+        });
+      }
+
       // Public learning leaderboard: ranks active learners by the progress
       // derived from their cloud attempt log. Guests may view the board; a
       // signed-in caller additionally receives their own entry as `me`.
@@ -671,18 +965,7 @@ export function createApp(initialStore, options = {}) {
         const limit = positiveIntParam(url, 'limit', 10, 1, 50);
         const metric = url.searchParams.get('metric') === 'streak' ? 'streak' : 'xp';
         const boardUser = await authenticate(req, store);
-        const users = await store.listUsers();
-        const ranked = [];
-        for (const user of users) {
-          if (!user || (user.status || 'active') === 'disabled') continue;
-          const attempts = await store.getUserAttempts(user.id);
-          const progress = await store.getProgress(user.id);
-          ranked.push(buildLeaderboardEntry(user, attempts, progress));
-        }
-        ranked.sort((left, right) => compareLeaderboardEntries(left, right, metric));
-        ranked.forEach((entry, index) => {
-          entry.rank = index + 1;
-        });
+        const ranked = await getCachedLeaderboardEntries(store, metric);
         const meId = boardUser ? boardUser.id : '';
         const mine = meId ? ranked.find((entry) => entry.id === meId) || null : null;
         const items = ranked.slice(0, limit).map((entry) => ({
@@ -875,6 +1158,13 @@ export function createApp(initialStore, options = {}) {
         if (!referenceText) {
           return sendJson(res, 400, { error: 'referenceText 不能为空' });
         }
+        if (referenceText.length > 2000) {
+          return sendJson(res, 400, { error: 'referenceText 长度不能超过 2000 字符' });
+        }
+        if (spokenText.length > 4000) {
+          return sendJson(res, 400, { error: 'spokenText 长度不能超过 4000 字符' });
+        }
+        const sentenceId = String(body.sentenceId || 'custom').slice(0, 120);
         const assessment = assessSpeakingTranscript({
           referenceText,
           spokenText,
@@ -888,7 +1178,7 @@ export function createApp(initialStore, options = {}) {
             {
               clientAttemptId:
                 body.clientAttemptId || `web_spk_${crypto.randomUUID()}`,
-              sentenceId: String(body.sentenceId || 'custom'),
+              sentenceId,
               mode: 'pronunciation',
               difficulty: String(body.difficulty || 'B1').toUpperCase(),
               overallScore: assessment.overallScore,
@@ -1324,6 +1614,11 @@ export function createApp(initialStore, options = {}) {
           invalidateTrackingSnapshotCache(store);
         }
 
+        // Word-list extensions: custom lists + 词组/词条扩展（写入时对已有单词去重）.
+        if (pathName === '/api/admin/wordlists' || pathName.startsWith('/api/admin/wordlists/')) {
+          return await handleAdminWordLists(req, res, { store, authUser, url, pathName });
+        }
+
         // Users: unfiltered legacy call returns every user (capped at one
         // admin page); filtered calls also return `users` (current page) for
         // backwards compatibility.
@@ -1732,6 +2027,44 @@ export function createApp(initialStore, options = {}) {
           } catch (error) {
             await recordAdminAudit(store, authUser, 'ai.settings_test', 'ai', 'settings', `failed: ${String(error?.message || error).slice(0, 180)}`);
             return sendJson(res, 400, { ok: false, error: error?.message || 'AI 连接测试失败' });
+          }
+        }
+
+        // ---------------- Admin: SMTP email settings ----------------
+        if (pathName === '/api/admin/email-settings') {
+          if (req.method === 'GET') {
+            const masked = maskEmailSettings(await readEmailSettings(store));
+            return sendJson(res, 200, { email: masked });
+          }
+          if (req.method === 'PUT') {
+            const body = await readJsonBody(req);
+            const current = await readEmailSettings(store);
+            const normalized = normalizeEmailSettingsPatch(body, current);
+            if (!normalized.ok) {
+              return sendJson(res, 400, { error: normalized.error });
+            }
+            await store.saveSiteSettings({ email: normalized.email });
+            await recordAdminAudit(
+              store,
+              authUser,
+              'email.settings_update',
+              'email',
+              'settings',
+              `enabled=${normalized.email.enabled} host=${normalized.email.host || '-'}:${normalized.email.port} secure=${normalized.email.secure} passwordChanged=${body?.password ? 'yes' : 'no'}`,
+            );
+            return sendJson(res, 200, { ok: true, email: maskEmailSettings(normalized.email) });
+          }
+        }
+        if (req.method === 'POST' && pathName === '/api/admin/email-settings/test') {
+          const body = await readJsonBody(req);
+          const email = await readEmailSettings(store);
+          try {
+            const result = await testEmailConnection(email, body?.to);
+            await recordAdminAudit(store, authUser, 'email.settings_test', 'email', 'settings', `ok to=${result.to} latency=${result.latencyMs}ms`);
+            return sendJson(res, 200, { ok: true, ...result });
+          } catch (error) {
+            await recordAdminAudit(store, authUser, 'email.settings_test', 'email', 'settings', `failed: ${String(error?.message || error).slice(0, 180)}`);
+            return sendJson(res, 400, { ok: false, error: error?.message || '邮件发送测试失败' });
           }
         }
 
@@ -3233,6 +3566,30 @@ async function handleInitApi(req, res, pathName, init) {
   if (!isSameOriginRequest(req)) {
     return sendJson(res, 403, { error: 'Forbidden origin' });
   }
+  if (req.method === 'POST') {
+    const setupToken = String(init.processEnv?.INIT_SETUP_TOKEN || '').trim();
+    const allowRemote = String(init.processEnv?.INIT_ALLOW_REMOTE || '').trim() === '1';
+    const hasProxy = Boolean(
+      req.headers['x-forwarded-for'] ||
+        req.headers['x-forwarded-host'] ||
+        req.headers['x-real-ip'] ||
+        req.headers.forwarded,
+    );
+    const isDirectLoopback = !hasProxy && isLoopbackAddress(req.socket?.remoteAddress);
+    if (setupToken) {
+      const provided = String(
+        req.headers['x-init-token'] ||
+          String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''),
+      ).trim();
+      if (provided !== setupToken) {
+        return sendJson(res, 403, { error: '缺少或无效的初始化令牌（INIT_SETUP_TOKEN）' });
+      }
+    } else if (!isDirectLoopback && !allowRemote) {
+      return sendJson(res, 403, {
+        error: '为防止未授权初始化，请通过本机回环地址访问或配置 INIT_SETUP_TOKEN',
+      });
+    }
+  }
   if (init.isCompleted()) {
     return sendJson(res, 403, {
       error: '站点已完成初始化，安装向导已锁定',
@@ -3899,6 +4256,357 @@ function speechCallerBucketKey(req, authUser) {
   return `speech:ip:${getClientIp(req)}`;
 }
 
+/**
+ * Admin word lists whose stage is a CEFR band (A2 / B1 / B2 / C1) extend the
+ * bundled graded vocabulary, so the 分级词汇 page can grow without a redeploy.
+ */
+function customCefrVocabulary({ level = '', track = '', q = '' } = {}) {
+  const needle = String(q || '').trim().toLowerCase();
+  const upper = String(level || '').trim().toUpperCase();
+  const trackFilter = String(track || '').trim().toLowerCase();
+  if (trackFilter && trackFilter !== 'custom') return [];
+  const items = [];
+  for (const meta of wordListCatalog().lists) {
+    const band = String(meta.stage || '').toUpperCase();
+    if (!['A2', 'B1', 'B2', 'C1'].includes(band)) continue;
+    if (upper && band !== upper) continue;
+    const list = getWordList(meta.id);
+    if (!list) continue;
+    for (const entry of list.entries) {
+      if (
+        needle &&
+        !entry.search.includes(needle) &&
+        !entry.translations.some((item) => item.mean.toLowerCase().includes(needle))
+      ) {
+        continue;
+      }
+      const first = entry.translations[0] || { pos: '', mean: '' };
+      const example = entry.examples[0] || { en: '', zh: '' };
+      items.push({
+        id: `voc_custom_${entry.search}`,
+        word: entry.word,
+        ipa: entry.phonetic ? `/${entry.phonetic}/` : '',
+        pos: first.pos || '',
+        meaning: first.mean || '',
+        example: example.en || '',
+        translation: example.zh || '',
+        tags: ['custom'],
+        track: 'custom',
+        level: band,
+      });
+    }
+  }
+  return items;
+}
+
+/** Effective payload of a catalogue entry (what the merge operates on). */
+function wordListEntryPayload(entry) {
+  if (!entry) return {};
+  return {
+    phonetic: entry.phonetic || '',
+    phoneticUk: entry.phoneticUk || '',
+    phoneticUs: entry.phoneticUs || '',
+    translations: Array.isArray(entry.translations) ? entry.translations : [],
+    phrases: Array.isArray(entry.phrases) ? entry.phrases : [],
+    examples: Array.isArray(entry.examples) ? entry.examples : [],
+  };
+}
+
+/**
+ * Admin console API for word-list extensions.
+ *
+ *   GET    /api/admin/wordlists                      catalogue + extension counters
+ *   POST   /api/admin/wordlists                      create an admin-owned list
+ *   PUT    /api/admin/wordlists/:id                  update its metadata
+ *   DELETE /api/admin/wordlists/:id                  delete it and its entries
+ *   GET    /api/admin/wordlists/:id/entries          list the stored overrides
+ *   POST   /api/admin/wordlists/:id/entries          bulk import (paste / JSON)
+ *   PUT    /api/admin/wordlists/:id/entries/:word    upsert one entry
+ *   DELETE /api/admin/wordlists/:id/entries/:word    drop the override
+ *   GET    /api/admin/wordlists/:id/lookup?word=     preview the merged entry
+ *
+ * Every write de-duplicates against the word that already exists in the target
+ * list: translations / phrases / examples are unioned by content and phonetics
+ * only fill empty fields, so nothing is ever duplicated or overwritten.
+ */
+async function handleAdminWordLists(req, res, { store, authUser, url, pathName }) {
+  const method = req.method;
+  const rest = pathName.slice('/api/admin/wordlists'.length) || '/';
+  const actor = authUser ? authUser.username : '';
+
+  try {
+    const catalog = wordListCatalog();
+    const customLists = await store.listCustomWordLists();
+    const customIds = new Set(customLists.map((item) => item.id));
+    const catalogIds = new Set(catalog.lists.map((item) => item.id));
+
+    if (method === 'GET' && rest === '/') {
+      const overrides = await store.listWordListOverrides({ limit: 1000, offset: 0 });
+      const perList = new Map();
+      for (const item of overrides.items) {
+        perList.set(item.listId, (perList.get(item.listId) || 0) + 1);
+      }
+      return sendJson(res, 200, {
+        lists: catalog.lists.map((item) => ({
+          id: item.id,
+          title: item.title,
+          subtitle: item.subtitle,
+          stage: item.stage,
+          stageLabel: item.stageLabel,
+          total: item.total,
+          bundled: !customIds.has(item.id),
+          overrides: perList.get(item.id) || 0,
+        })),
+        customTotal: customIds.size,
+        overrideTotal: overrides.total,
+      });
+    }
+
+    if (method === 'POST' && rest === '/') {
+      const body = await readJsonBody(req);
+      const meta = normalizeCustomList(body);
+      if (catalogIds.has(meta.id)) {
+        return sendJson(res, 409, { error: `词表 id 已存在：${meta.id}` });
+      }
+      const saved = await store.saveCustomWordList(meta, actor);
+      clearWordListCache();
+      await recordAdminAudit(store, authUser, 'wordlist.create', 'wordlist', meta.id, `新建词表「${meta.title}」`);
+      return sendJson(res, 201, { ok: true, list: saved });
+    }
+
+    const listMatch = /^\/([^/]+)$/.exec(rest);
+    if (listMatch) {
+      const listId = decodePathSegment(listMatch[1]);
+      if (method === 'PUT') {
+        if (!customIds.has(listId)) {
+          return sendJson(res, 409, { error: '内置词表的元数据不可修改（仍可对其词条做扩展）' });
+        }
+        const body = await readJsonBody(req);
+        const meta = normalizeCustomList({ ...body, id: listId });
+        const saved = await store.saveCustomWordList(meta, actor);
+        clearWordListCache();
+        await recordAdminAudit(store, authUser, 'wordlist.update', 'wordlist', listId, `更新词表「${meta.title}」`);
+        return sendJson(res, 200, { ok: true, list: saved });
+      }
+      if (method === 'DELETE') {
+        if (!customIds.has(listId)) {
+          return sendJson(res, 409, { error: '内置词表不可删除' });
+        }
+        const result = await store.deleteCustomWordList(listId);
+        clearWordListCache();
+        await recordAdminAudit(
+          store,
+          authUser,
+          'wordlist.delete',
+          'wordlist',
+          listId,
+          `删除词表 ${listId}（含 ${result.removedOverrides} 条扩展词条）`,
+        );
+        return sendJson(res, 200, { ok: true, ...result });
+      }
+    }
+
+    const entriesMatch = /^\/([^/]+)\/entries$/.exec(rest);
+    if (entriesMatch) {
+      const listId = decodePathSegment(entriesMatch[1]);
+      if (!catalogIds.has(listId)) return sendJson(res, 404, { error: '词表不存在' });
+
+      if (method === 'GET') {
+        const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('pageSize')) || 50));
+        const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
+        const result = await store.listWordListOverrides({
+          listId,
+          q: url.searchParams.get('q') || '',
+          limit,
+          offset: (page - 1) * limit,
+        });
+        return sendJson(res, 200, { listId, page, pageSize: limit, ...result });
+      }
+
+      if (method === 'POST') {
+        const body = await readJsonBody(req, 4 * 1024 * 1024);
+        const list = getWordList(listId);
+        if (!list) return sendJson(res, 404, { error: '词表不存在' });
+
+        let parsed;
+        if (typeof body.text === 'string') {
+          parsed = parseBulkText(body.text);
+        } else if (Array.isArray(body.entries)) {
+          const entries = [];
+          const errors = [];
+          body.entries.forEach((item, index) => {
+            try {
+              entries.push({
+                word: normalizeWord(item && item.word),
+                payload: normalizeEntryPayload(item),
+                line: index + 1,
+              });
+            } catch (err) {
+              errors.push({ line: index + 1, message: err.message });
+            }
+          });
+          parsed = { entries, errors };
+        } else {
+          return sendJson(res, 400, { error: '请提供 text（粘贴内容）或 entries（JSON 数组）' });
+        }
+
+        const dedupeAcrossLists = Boolean(body.dedupeAcrossLists);
+        const working = new Map();
+        const report = {
+          received: parsed.entries.length,
+          created: 0,
+          merged: 0,
+          skipped: 0,
+          errors: parsed.errors,
+          items: [],
+        };
+
+        for (const item of parsed.entries) {
+          const key = wordKey(item.word);
+          const inLists = findWordListIds(item.word);
+          const others = inLists.filter((id) => id !== listId);
+
+          if (!inLists.includes(listId) && dedupeAcrossLists && others.length > 0) {
+            report.skipped += 1;
+            report.items.push({
+              word: item.word,
+              line: item.line,
+              status: 'skipped',
+              reason: '其他词表已收录该词',
+              existingIn: others,
+            });
+            continue;
+          }
+
+          let before = working.get(key);
+          if (!before) {
+            const current = list.entries.find((entry) => entry.search === key) || null;
+            before = wordListEntryPayload(current);
+            working.set(key, before);
+          }
+
+          const next = mergeEntryPayload(before, item.payload);
+          const added = diffPayload(before, next);
+          const filledPhonetics =
+            (next.phonetic && !before.phonetic) ||
+            (next.phoneticUk && !before.phoneticUk) ||
+            (next.phoneticUs && !before.phoneticUs);
+
+          if (!added.translations && !added.phrases && !added.examples && !filledPhonetics) {
+            report.skipped += 1;
+            report.items.push({
+              word: item.word,
+              line: item.line,
+              status: 'skipped',
+              reason: '内容已存在（去重）',
+              existingIn: others,
+            });
+            continue;
+          }
+
+          await store.saveWordListOverride(listId, item.word, next, actor);
+          working.set(key, next);
+          const created = !inLists.includes(listId);
+          if (created) report.created += 1;
+          else report.merged += 1;
+          report.items.push({
+            word: item.word,
+            line: item.line,
+            status: created ? 'created' : 'merged',
+            added,
+            existingIn: others,
+          });
+        }
+
+        clearWordListCache();
+        if (report.created || report.merged) {
+          await recordAdminAudit(
+            store,
+            authUser,
+            'wordlist.extend',
+            'wordlist',
+            listId,
+            `扩展词表 ${listId}：新增 ${report.created} 词、合并 ${report.merged} 词、跳过 ${report.skipped} 条`,
+          );
+        }
+        return sendJson(res, 200, { ok: true, listId, ...report });
+      }
+    }
+
+    const entryMatch = /^\/([^/]+)\/entries\/([^/]+)$/.exec(rest);
+    if (entryMatch) {
+      const listId = decodePathSegment(entryMatch[1]);
+      const wordParam = decodePathSegment(entryMatch[2]);
+      if (!catalogIds.has(listId)) return sendJson(res, 404, { error: '词表不存在' });
+
+      if (method === 'PUT') {
+        const body = await readJsonBody(req);
+        const list = getWordList(listId);
+        const key = wordKey(wordParam);
+        const current = list ? list.entries.find((entry) => entry.search === key) : null;
+        const before = wordListEntryPayload(current);
+        const incoming = normalizeEntryPayload(body.entry || body);
+        const next = body.mode === 'replace' ? incoming : mergeEntryPayload(before, incoming);
+        const added = diffPayload(before, next);
+        const saved = await store.saveWordListOverride(listId, current ? current.word : wordParam, next, actor);
+        clearWordListCache();
+        await recordAdminAudit(
+          store,
+          authUser,
+          'wordlist.entry_update',
+          'wordlist',
+          `${listId}:${key}`,
+          `更新词条 ${wordParam}（新增 释义 ${added.translations} / 词组 ${added.phrases} / 例句 ${added.examples}）`,
+        );
+        return sendJson(res, 200, { ok: true, listId, word: saved.entry.word, added, entry: saved.entry });
+      }
+
+      if (method === 'DELETE') {
+        const removed = await store.deleteWordListOverride(listId, wordKey(wordParam));
+        if (!removed) return sendJson(res, 404, { error: '该词条没有后台扩展记录' });
+        clearWordListCache();
+        await recordAdminAudit(
+          store,
+          authUser,
+          'wordlist.entry_delete',
+          'wordlist',
+          `${listId}:${wordKey(wordParam)}`,
+          `移除词条扩展 ${wordParam}`,
+        );
+        return sendJson(res, 200, { ok: true, listId, word: wordParam });
+      }
+    }
+
+    const lookupMatch = /^\/([^/]+)\/lookup$/.exec(rest);
+    if (lookupMatch && method === 'GET') {
+      const listId = decodePathSegment(lookupMatch[1]);
+      const word = String(url.searchParams.get('word') || '').trim();
+      if (!word) return sendJson(res, 400, { error: '缺少 word 参数' });
+      const list = getWordList(listId);
+      if (!list) return sendJson(res, 404, { error: '词表不存在' });
+      const key = wordKey(word);
+      const entry = list.entries.find((item) => item.search === key) || null;
+      const override = await store.getWordListOverride(listId, key);
+      return sendJson(res, 200, {
+        listId,
+        word,
+        entry,
+        hasOverride: Boolean(override),
+        override,
+        existingIn: findWordListIds(word),
+      });
+    }
+
+    return sendJson(res, 404, { error: '未知的词表管理接口' });
+  } catch (err) {
+    if (err instanceof WordListOverrideError) {
+      return sendJson(res, err.status || 400, { error: err.message });
+    }
+    console.error('[admin/wordlists] 处理失败:', err && err.message ? err.message : err);
+    return sendJson(res, 500, { error: '词表扩展处理失败' });
+  }
+}
+
 /** Writes an administrator action into the audit trail without failing the request. */
 async function recordAdminAudit(store, actor, action, targetType, targetId, detail) {
   if (!actor || typeof store.addAuditLog !== 'function') return;
@@ -4028,9 +4736,50 @@ function sortFriendLinks(items) {
 const TRACKING_SNAPSHOT_TTL_MS = 30 * 1000;
 const TRACKING_SNAPSHOT_MAX_DAYS = 6;
 const trackingSnapshotCache = new WeakMap();
+const leaderboardCache = new WeakMap();
 
 function invalidateTrackingSnapshotCache(store) {
-  if (store && typeof store === 'object') trackingSnapshotCache.delete(store);
+  if (store && typeof store === 'object') {
+    trackingSnapshotCache.delete(store);
+    leaderboardCache.delete(store);
+  }
+}
+
+async function getCachedLeaderboardEntries(store, metric) {
+  const canCache = Boolean(store) && typeof store === 'object';
+  let perStore = canCache ? leaderboardCache.get(store) : null;
+  const cached = perStore ? perStore.get(metric) : null;
+  if (
+    cached &&
+    cached.expiresAt > Date.now() &&
+    cached.seq === store._mutationSeq
+  ) {
+    return cached.ranked;
+  }
+  const users = await store.listUsers();
+  const ranked = [];
+  for (const user of users) {
+    if (!user || (user.status || 'active') === 'disabled') continue;
+    const attempts = await store.getUserAttempts(user.id);
+    const progress = await store.getProgress(user.id);
+    ranked.push(buildLeaderboardEntry(user, attempts, progress));
+  }
+  ranked.sort((left, right) => compareLeaderboardEntries(left, right, metric));
+  ranked.forEach((entry, index) => {
+    entry.rank = index + 1;
+  });
+  if (canCache) {
+    if (!perStore) {
+      perStore = new Map();
+      leaderboardCache.set(store, perStore);
+    }
+    perStore.set(metric, {
+      ranked,
+      seq: store._mutationSeq,
+      expiresAt: Date.now() + TRACKING_SNAPSHOT_TTL_MS,
+    });
+  }
+  return ranked;
 }
 
 async function loadTrackingSnapshotInputs(store, days, now) {

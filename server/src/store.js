@@ -63,6 +63,8 @@ export class CloudStore {
       announcements: [],
       donations: [],
       learningEvents: [],
+      customWordLists: [],
+      wordListOverrides: [],
     };
     this._load();
   }
@@ -109,6 +111,12 @@ export class CloudStore {
         learningEvents: Array.isArray(parsed.learningEvents)
           ? parsed.learningEvents
           : [],
+        customWordLists: Array.isArray(parsed.customWordLists)
+          ? parsed.customWordLists
+          : [],
+        wordListOverrides: Array.isArray(parsed.wordListOverrides)
+          ? parsed.wordListOverrides
+          : [],
       };
     } catch (error) {
       const backupPath = `${this.dbPath}.corrupt-${Date.now()}`;
@@ -131,6 +139,7 @@ export class CloudStore {
   }
 
   _save() {
+    this._mutationSeq = (this._mutationSeq || 0) + 1;
     fs.mkdirSync(path.dirname(this.dbPath), { recursive: true });
     const tmpPath = `${this.dbPath}.tmp`;
     fs.writeFileSync(tmpPath, JSON.stringify(this.data, null, 2), 'utf8');
@@ -534,14 +543,18 @@ export class CloudStore {
     const last24hFailed = failures.filter(
       (log) => Date.parse(log.createdAt || '') >= windowCutoff,
     ).length;
-    const seenIps = new Set();
-    const ips = [];
+    const ipMap = new Map();
     for (const log of failures) {
       const ip = String(log.ip || '').trim();
-      if (!ip || seenIps.has(ip)) continue;
-      seenIps.add(ip);
-      ips.push({ ip, lastAt: log.createdAt, count: 1 });
+      if (!ip) continue;
+      const existing = ipMap.get(ip);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        ipMap.set(ip, { ip, lastAt: log.createdAt, count: 1 });
+      }
     }
+    const ips = [...ipMap.values()];
     return {
       total: logs.length,
       loginSuccess: logs.filter((log) => log.event === 'login' && log.status === 'success').length,
@@ -1302,6 +1315,131 @@ export class CloudStore {
 
   updateStorySentence() {
     return { ok: false, status: 409, error: JSON_CONTENT_READONLY_ERROR };
+  }
+
+  /* ---------- Admin word-list extensions (custom lists + entry overrides) ---------- */
+
+  listCustomWordLists() {
+    return this.data.customWordLists
+      .slice()
+      .sort(
+        (a, b) =>
+          (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0) ||
+          String(a.id).localeCompare(String(b.id)),
+      );
+  }
+
+  getCustomWordList(id) {
+    const key = String(id || '').trim();
+    return this.data.customWordLists.find((item) => item.id === key) || null;
+  }
+
+  saveCustomWordList(meta, actor = '') {
+    const now = new Date().toISOString();
+    const existing = this.getCustomWordList(meta.id);
+    const doc = {
+      id: meta.id,
+      title: meta.title,
+      subtitle: meta.subtitle || '',
+      stage: meta.stage,
+      stageLabel: meta.stageLabel || meta.title,
+      targetWords: Number(meta.targetWords) || 0,
+      sortOrder: Number(meta.sortOrder) || 0,
+      createdAt: existing ? existing.createdAt : now,
+      updatedAt: now,
+      updatedBy: String(actor || ''),
+    };
+    if (existing) Object.assign(existing, doc);
+    else this.data.customWordLists.push(doc);
+    this._save();
+    return { ...doc };
+  }
+
+  deleteCustomWordList(id) {
+    const key = String(id || '').trim();
+    const index = this.data.customWordLists.findIndex((item) => item.id === key);
+    if (index < 0) return { removed: false, removedOverrides: 0 };
+    this.data.customWordLists.splice(index, 1);
+    const before = this.data.wordListOverrides.length;
+    this.data.wordListOverrides = this.data.wordListOverrides.filter(
+      (item) => item.listId !== key,
+    );
+    this._save();
+    return { removed: true, removedOverrides: before - this.data.wordListOverrides.length };
+  }
+
+  listWordListOverrides({ listId = '', q = '', limit = 50, offset = 0 } = {}) {
+    const needle = String(q || '').trim().toLowerCase();
+    const filtered = this.data.wordListOverrides.filter((item) => {
+      if (listId && item.listId !== listId) return false;
+      if (needle && !String(item.word).toLowerCase().includes(needle)) return false;
+      return true;
+    });
+    filtered.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+    return {
+      total: filtered.length,
+      items: filtered.slice(offset, offset + limit).map((item) => ({ ...item })),
+    };
+  }
+
+  getWordListOverride(listId, key) {
+    const list = String(listId || '').trim();
+    const word = String(key || '').trim().toLowerCase();
+    return (
+      this.data.wordListOverrides.find(
+        (item) => item.listId === list && item.wordKey === word,
+      ) || null
+    );
+  }
+
+  saveWordListOverride(listId, word, payload, actor = '') {
+    const now = new Date().toISOString();
+    const key = String(word || '').trim().toLowerCase();
+    const existing = this.getWordListOverride(listId, key);
+    const doc = {
+      listId: String(listId || '').trim(),
+      word: String(word || '').trim(),
+      wordKey: key,
+      payload,
+      createdAt: existing ? existing.createdAt : now,
+      updatedAt: now,
+      updatedBy: String(actor || ''),
+    };
+    if (existing) Object.assign(existing, doc);
+    else this.data.wordListOverrides.push(doc);
+    this._save();
+    return { entry: { ...doc }, created: !existing };
+  }
+
+  deleteWordListOverride(listId, key) {
+    const list = String(listId || '').trim();
+    const word = String(key || '').trim().toLowerCase();
+    const index = this.data.wordListOverrides.findIndex(
+      (item) => item.listId === list && item.wordKey === word,
+    );
+    if (index < 0) return false;
+    this.data.wordListOverrides.splice(index, 1);
+    this._save();
+    return true;
+  }
+
+  countWordListOverrides() {
+    return this.data.wordListOverrides.length;
+  }
+
+  /**
+   * Synchronous snapshot consumed by `word_lists.js` while building the
+   * catalogue (the merge itself stays in the pure module).
+   */
+  getCachedWordListExtensions() {
+    return {
+      customLists: this.listCustomWordLists(),
+      overrides: this.data.wordListOverrides.map((item) => ({
+        listId: item.listId,
+        word: item.word,
+        payload: item.payload,
+      })),
+    };
   }
 }
 

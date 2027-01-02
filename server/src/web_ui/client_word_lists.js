@@ -1,5 +1,6 @@
 /* ==========================================================================
-   LinguaPulse Cloud Portal — 初高中词表 (junior / senior word lists)
+   LinguaPulse Cloud Portal — 考纲与考试词表 (junior / senior / CET-4 / CET-6 /
+   GRE / TOEFL word lists)
 
    The catalogue is served by `/api/wordlists`; entries of a single list are
    served by `/api/wordlists/<id>/entries?q=&letter=&page=&pageSize=`. The
@@ -53,6 +54,7 @@ function renderWordListCard(list) {
     '</div>' +
     '<div class="wordlist-card-actions">' +
       '<button type="button" class="btn-primary btn-sm" data-lp-click="openWordList" data-lp-args="' + lpJsonArgs([list.id]) + '">浏览词表</button>' +
+      '<button type="button" class="btn-outline btn-sm" data-lp-click="sprintWordList" data-lp-args="' + lpJsonArgs([list.stage || list.id]) + '">速记这册</button>' +
       '<span class="small muted">' + esc(repo) + (license ? ' · ' + esc(license) : '') + '</span>' +
     '</div>' +
   '</article>';
@@ -176,6 +178,7 @@ function renderWordListEntry(entry) {
       '</div>' +
       '<button type="button" class="btn-ghost btn-sm" title="朗读单词" data-lp-click="speakWord" data-lp-args="' + lpJsonArgs([entry.word]) + '">' +
         lpIcon('speaker', 14) + ' 发音</button>' +
+      '<button type="button" class="btn-ghost btn-sm" title="加入生词本" data-lp-click="addWordToWordbook" data-lp-args="' + lpJsonArgs([entry.word]) + '">＋ 生词本</button>' +
     '</div>' +
     '<ul class="wordlist-senses">' + senses + '</ul>' +
     (phraseHtml || exampleHtml
@@ -322,4 +325,36 @@ function gotoWordListPage(delta) {
   if (next < 1) return;
   wordListState.page = next;
   loadWordListEntries();
+}
+
+/** Opens the word sprint on the stage of one list (catalogue card / browser). */
+function sprintWordList(stage) {
+  if (typeof openWordSprintStage !== 'function') return;
+  openWordSprintStage(String(stage || 'all'));
+}
+
+/** Opens the word sprint on the list currently open in the browser. */
+function sprintCurrentWordList() {
+  const id = wordListState.listId;
+  const list = wordListState.catalog.find(function (item) { return item.id === id; });
+  sprintWordList(list ? list.stage || list.id : 'all');
+}
+
+/** Downloads the open list (honouring the current search / letter filters). */
+function exportWordList(format) {
+  const id = wordListState.listId;
+  if (!id) {
+    if (typeof toast === 'function') toast('请先打开一册词表', 'warn');
+    return;
+  }
+  const params = new URLSearchParams();
+  params.set('format', format === 'anki' ? 'anki' : 'csv');
+  if (wordListState.query) params.set('q', wordListState.query);
+  if (wordListState.letter) params.set('letter', wordListState.letter);
+  const link = document.createElement('a');
+  link.href = '/api/wordlists/' + encodeURIComponent(id) + '/export?' + params.toString();
+  link.rel = 'noopener';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
 }

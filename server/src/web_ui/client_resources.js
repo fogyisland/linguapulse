@@ -33,8 +33,80 @@ function cachedApi(url) {
 
 /* ---------- Overview dashboard ---------- */
 function openTrackFromHome(track) {
+  // 考试赛道现在有专属词库（GRE / 托福），直接进入对应的速记筛选。
+  if ((track === 'toefl' || track === 'gre') && typeof openWordSprintStage === 'function') {
+    openWordSprintStage(track);
+    return;
+  }
   if (typeof setLessonTrack === 'function') setLessonTrack(track);
   switchTabByName('curriculum');
+}
+
+/* ---------- Course expansion: turn a picture book into a dictation lesson ---------- */
+
+let storyLessonOptionsLoaded = false;
+
+async function loadStoryLessonOptions() {
+  if (storyLessonOptionsLoaded) return;
+  const select = $id('storyLessonSelect');
+  if (!select) return;
+  storyLessonOptionsLoaded = true;
+  try {
+    const data = await cachedApi('/api/resources/stories?limit=40');
+    const items = Array.isArray(data && data.items) ? data.items : [];
+    select.innerHTML =
+      '<option value="">选择绘本…</option>' +
+      items
+        .map(function (item) {
+          return (
+            '<option value="' + esc(item.id) + '">' +
+            esc((item.title || item.id) + ' · ' + (item.level || '')) +
+            '</option>'
+          );
+        })
+        .join('');
+  } catch (err) {
+    storyLessonOptionsLoaded = false;
+    console.warn('story lesson options failed:', err && err.message ? err.message : err);
+  }
+}
+
+async function generateStoryLesson() {
+  const select = $id('storyLessonSelect');
+  const id = select ? String(select.value || '') : '';
+  const hint = $id('storyLessonHint');
+  if (!id) {
+    toast('请先选择一本绘本', 'warn');
+    return;
+  }
+  try {
+    const data = await api('/api/resources/stories/' + encodeURIComponent(id) + '/lesson');
+    const items = Array.isArray(data && data.items) ? data.items : [];
+    if (!items.length) {
+      toast('这本绘本没有可用句子', 'warn');
+      return;
+    }
+    const existing = new Set((state.lessons || []).map(function (lesson) { return lesson.id; }));
+    const fresh = items.filter(function (item) { return !existing.has(item.id); });
+    state.lessons = [...(state.lessons || []), ...fresh];
+    if (typeof resetLessonFilters === 'function') resetLessonFilters();
+    else if (typeof renderLessonList === 'function') renderLessonList();
+    if (state.token) {
+      for (const lesson of fresh) {
+        api('/api/lessons', { method: 'POST', body: lesson }).catch(function (err) {
+          console.warn('save generated lesson failed:', err && err.message ? err.message : err);
+        });
+      }
+    }
+    if (hint) {
+      hint.textContent =
+        '已生成 ' + fresh.length + ' 句（' + (data.title || id) + '）' +
+        (state.token ? '，并保存到我的课程。' : '，登录后可保存到我的课程。');
+    }
+    toast('已生成 ' + fresh.length + ' 句精听课', 'ok');
+  } catch (err) {
+    toast('生成失败：' + (err && err.message ? err.message : '请稍后重试'), 'error');
+  }
 }
 
 function openFeaturedStory(id) {
@@ -151,8 +223,8 @@ async function loadOverview() {
   const tracks = [
     { id: 'daily_spoken', tone: 'is-teal', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>', badge: 'A2–B1', title: '日常口语交流', desc: '点餐、机场出行、酒店入住、电话改期与生活高频连读' },
     { id: 'business', tone: 'is-blue', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>', badge: 'B2–C1', title: '复杂商务对话', desc: '预算对齐、商务谈判、架构评审、异议处理与高管沟通' },
-    { id: 'toefl', tone: 'is-indigo', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>', badge: 'B2–C1', title: 'TOEFL 听说专项', desc: '生物/历史/天文学学术讲座、校园答疑与综合口语模板' },
-    { id: 'gre', tone: 'is-violet', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>', badge: 'C1', title: 'GRE 学术长难句', desc: '修辞对比、悖论转折、核心高阶词与严谨论证精听' },
+    { id: 'toefl', tone: 'is-indigo', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>', badge: 'B2–C1', title: 'TOEFL 核心词汇', desc: '托福核心词沉浸速记：4 选 1 双向测验 + 例句与绘本联动' },
+    { id: 'gre', tone: 'is-violet', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>', badge: 'C1', title: 'GRE 核心词汇', desc: 'GRE 高阶核心词沉浸速记：FSRS 调度 + 搭配与例句' },
   ];
   const tracksEl = $id('overviewTracks');
   if (tracksEl) {
@@ -1586,13 +1658,19 @@ async function returnToStory() {
   switchTabByName('stories');
 }
 
+function safeResourceHref(url) {
+  const s = String(url || '').trim();
+  if (/^(https?:\/\/|mailto:|\/)/i.test(s)) return s;
+  return '#';
+}
+
 function creditLine(story) {
   const a = story.attribution;
   const source = esc(story.source || 'Global Storybooks / African Storybook');
   if (!a) return source;
   const license = a.nonCommercial ? a.license + '（非商业使用）' : a.license;
   return '文字：' + esc(a.author || '未知') + ' · 插画：' + esc(a.illustrator || '未知') +
-    ' · 授权：<a href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(license) + '</a>' +
+    ' · 授权：<a href="' + esc(safeResourceHref(a.url)) + '" target="_blank" rel="noopener">' + esc(license) + '</a>' +
     ' · 来源：' + source;
 }
 

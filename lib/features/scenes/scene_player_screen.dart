@@ -71,6 +71,10 @@ class _ScenePlayerScreenState extends State<ScenePlayerScreen> {
     _bestScores = List<int>.filled(_scene.turns.length, 0, growable: false);
     // Resume: server progress replays past attempts, so the run restarts at
     // the first turn without a recorded score.
+    if (_scene.turns.isEmpty) {
+      _bestScores = const [];
+      return;
+    }
     if (initial != null && initial.turnsDone > 0) {
       for (final entry in initial.bestByTurn.entries) {
         if (entry.key >= 0 && entry.key < _bestScores.length) {
@@ -230,10 +234,13 @@ class _ScenePlayerScreenState extends State<ScenePlayerScreen> {
       _errorMsg = null;
     });
     try {
+      final referenceText = turn.choices.isNotEmpty
+          ? turn.choices[0].en
+          : turn.system.en;
       final result = await appState.evaluateSample(
         wavBytes: wavBytes,
         pcmSamples: pcmSamples,
-        referenceText: turn.choices[0].en,
+        referenceText: referenceText,
         simulatedTranscript: simulatedTranscript,
         sentenceId: 'scene:${_scene.id}:$_turnIndex',
         difficulty: _scene.level,
@@ -339,11 +346,28 @@ class _ScenePlayerScreenState extends State<ScenePlayerScreen> {
     return scored.reduce((a, b) => a + b) / scored.length;
   }
 
-  SceneChoice get _modelAnswer => _scene.turns[_turnIndex].choices[0];
+  SceneChoice get _modelAnswer {
+    final choices = _scene.turns[_turnIndex].choices;
+    if (choices.isEmpty) {
+      return SceneChoice(
+        en: _scene.turns[_turnIndex].system.en,
+        zh: _scene.turns[_turnIndex].system.zh,
+        quality: 'good',
+        feedback: '',
+      );
+    }
+    return choices[0];
+  }
 
   @override
   Widget build(BuildContext context) {
     final appState = context.watch<AppState>();
+    if (_scene.turns.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: Text('${_scene.titleZh} · ${_scene.level}')),
+        body: const Center(child: Text('该场景暂无对话内容')),
+      );
+    }
     final turn = _turnIndex < _scene.turns.length
         ? _scene.turns[_turnIndex]
         : _scene.turns.last;

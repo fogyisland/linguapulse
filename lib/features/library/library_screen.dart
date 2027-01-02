@@ -1,13 +1,20 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:record/record.dart';
 
 import '../../core/models/cloud_provider_config.dart';
+import '../../core/models/speech_assessment.dart';
 import '../../core/services/app_state.dart';
 import '../../core/services/story_library_service.dart';
 import '../../core/services/speech_audio_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/local_file_helper.dart';
-import 'word_sprint_view.dart';
+import '../../core/utils/wav_encoder.dart';
+import '../../core/widgets/haptics.dart';
 
 /// Picture-book library: browses the cloud catalogue, downloads books with a
 /// tap (click-to-sync) and reads them - online or fully offline.
@@ -30,8 +37,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
   List<StorySummaryData> _summaries = const [];
   bool _isLoading = true;
   String? _errorMessage;
+  String? _offlineNotice;
   String _levelFilter = '';
-  bool _showWordSprint = false;
   final Set<String> _syncingIds = <String>{};
 
   @override
@@ -50,6 +57,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _offlineNotice = null;
     });
     final appState = context.read<AppState>();
     try {
@@ -62,6 +70,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
       setState(() {
         _summaries = items;
         _isLoading = false;
+      });
+    } on StoryCatalogOfflineException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _summaries = error.summaries;
+        _isLoading = false;
+        _offlineNotice = error.note;
       });
     } on Exception catch (error) {
       if (!mounted) return;
@@ -144,82 +159,51 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-          child: SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(
-                  value: false,
-                  icon: Icon(Icons.menu_book_rounded, size: 18),
-                  label: Text('绘本阅读'),
+    // 单词速记 moved to its own top-level tab; the library screen is the
+    // pure picture-book catalogue again.
+    return RefreshIndicator(
+      onRefresh: _loadSummaries,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(child: _buildToolbar()),
+          if (_isLoading)
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_errorMessage != null)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: _ErrorPane(
+                message: _errorMessage!,
+                onRetry: _loadSummaries,
+              ),
+            )
+          else if (_summaries.isEmpty)
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: Text('没有匹配的绘本，换个筛选条件试试'),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              sliver: SliverList.builder(
+                itemCount: _summaries.length,
+                itemBuilder: (context, index) => _StoryCard(
+                  summary: _summaries[index],
+                  service: _service,
+                  isSyncing: _syncingIds.contains(_summaries[index].id),
+                  onOpen: () => _openReader(_summaries[index]),
+                  onSync: () => _syncBook(_summaries[index]),
+                  onDelete: () => _deleteOfflineCopy(_summaries[index]),
                 ),
-                ButtonSegment(
-                  value: true,
-                  icon: Icon(Icons.bolt_rounded, size: 18),
-                  label: Text('单词速记 · 4-6级'),
-                ),
-              ],
-              selected: {_showWordSprint},
-              onSelectionChanged: (sel) =>
-                  setState(() => _showWordSprint = sel.first),
+              ),
             ),
-          ),
-        ),
-        Expanded(
-          child: _showWordSprint
-              ? const WordSprintView()
-              : RefreshIndicator(
-                  onRefresh: _loadSummaries,
-                  child: CustomScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      SliverToBoxAdapter(child: _buildToolbar()),
-                      if (_isLoading)
-                        const SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: Center(child: CircularProgressIndicator()),
-                        )
-                      else if (_errorMessage != null)
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: _ErrorPane(
-                            message: _errorMessage!,
-                            onRetry: _loadSummaries,
-                          ),
-                        )
-                      else if (_summaries.isEmpty)
-                        const SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: Center(
-                            child: Text('没有匹配的绘本，换个筛选条件试试'),
-                          ),
-                        )
-                      else
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                          sliver: SliverList.builder(
-                            itemCount: _summaries.length,
-                            itemBuilder: (context, index) => _StoryCard(
-                              summary: _summaries[index],
-                              service: _service,
-                              isSyncing:
-                                  _syncingIds.contains(_summaries[index].id),
-                              onOpen: () => _openReader(_summaries[index]),
-                              onSync: () => _syncBook(_summaries[index]),
-                              onDelete: () =>
-                                  _deleteOfflineCopy(_summaries[index]),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -237,6 +221,28 @@ class _LibraryScreenState extends State<LibraryScreen> {
               color: AppTheme.muted(context),
             ),
           ),
+          if (_offlineNotice != null) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Icon(
+                  Icons.cloud_off_outlined,
+                  size: 16,
+                  color: AppTheme.muted(context),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _offlineNotice!,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.muted(context),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 8),
           TextField(
             controller: _searchController,
@@ -552,12 +558,19 @@ class StoryReaderPage extends StatefulWidget {
 class _StoryReaderPageState extends State<StoryReaderPage> {
   final PageController _pageController = PageController();
   final SpeechAudioService _audioService = SpeechAudioService();
+  final AudioRecorder _recorder = AudioRecorder();
   final ValueNotifier<int> _pageIndex = ValueNotifier<int>(0);
 
   StoryData? _story;
   bool _isLoading = true;
   String? _errorMessage;
   bool _isSpeaking = false;
+  bool _isRecording = false;
+  bool _isEvaluating = false;
+  int _recordSeconds = 0;
+  Timer? _recordTimer;
+  String? _evalError;
+  final Map<int, SpeechAssessmentResult> _pageResults = {};
   bool _isOffline = false;
   bool _showTranslation = true;
   String _localDirPath = '';
@@ -570,9 +583,11 @@ class _StoryReaderPageState extends State<StoryReaderPage> {
 
   @override
   void dispose() {
+    _recordTimer?.cancel();
     _pageController.dispose();
     _pageIndex.dispose();
     _audioService.dispose();
+    _recorder.dispose();
     super.dispose();
   }
 
@@ -630,6 +645,151 @@ class _StoryReaderPageState extends State<StoryReaderPage> {
       );
     } finally {
       if (mounted) setState(() => _isSpeaking = false);
+    }
+  }
+
+  bool _canRunEvaluation(AppState appState) {
+    if (appState.edgeEngine.isReady) return true;
+    if (appState.routingMode == HybridRoutingMode.edgeOnly) return false;
+    final cloudConfig = appState.activeConfig;
+    if (!cloudConfig.enabled || !cloudConfig.isConfigured) return false;
+    return cloudConfig.type != CloudProviderType.linguapulseCloud;
+  }
+
+  Future<void> _toggleRecording(AppState appState) async {
+    setState(() => _evalError = null);
+    if (_isRecording) {
+      AppHaptics.recording();
+      _recordTimer?.cancel();
+      String? path;
+      try {
+        path = await _recorder.stop();
+      } catch (error, stack) {
+        debugPrint('StoryReader stop recording failed: $error\n$stack');
+      }
+      if (!mounted) return;
+      setState(() => _isRecording = false);
+      await _evaluateFromPath(appState, path);
+      return;
+    }
+    if (_isSpeaking) {
+      await _audioService.stop();
+      if (mounted) setState(() => _isSpeaking = false);
+    }
+    try {
+      final hasPermission = await _recorder.hasPermission();
+      if (!hasPermission) {
+        setState(() => _evalError = '未获得麦克风权限，可使用「模拟高分」体验绘本跟读打分。');
+        return;
+      }
+      final path = await createTempWavPath() ?? 'story_shadow_16k.wav';
+      await _recorder.start(
+        const RecordConfig(
+          encoder: AudioEncoder.wav,
+          sampleRate: 16000,
+          numChannels: 1,
+        ),
+        path: path,
+      );
+      _recordSeconds = 0;
+      _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() => _recordSeconds += 1);
+      });
+      if (!mounted) return;
+      setState(() => _isRecording = true);
+    } on Exception catch (error) {
+      if (!mounted) return;
+      setState(() => _evalError = '录音启动失败：$error');
+    }
+  }
+
+  Future<void> _evaluateFromPath(AppState appState, String? path) async {
+    if (!_canRunEvaluation(appState)) {
+      AppHaptics.failure();
+      setState(() {
+        _isEvaluating = false;
+        _evalError = '请先下载离线识别模型，或在「我的」中配置云端评测';
+      });
+      return;
+    }
+    try {
+      final Uint8List wavBytes;
+      final Float32List pcmFloats;
+      final fileBytes = await readLocalFileBytes(path);
+      if (fileBytes != null && fileBytes.isNotEmpty) {
+        wavBytes = fileBytes;
+        pcmFloats = WavEncoder.decodePcm16ToFloat(wavBytes);
+      } else {
+        final emptyPcm = Int16List(16000);
+        wavBytes = WavEncoder.encodePcm16(pcmSamples: emptyPcm);
+        pcmFloats = Float32List(16000);
+      }
+      await _submitEvaluation(
+        appState,
+        wavBytes: wavBytes,
+        pcmSamples: pcmFloats,
+      );
+    } on Exception catch (error) {
+      AppHaptics.failure();
+      setState(() {
+        _isEvaluating = false;
+        _evalError = '评测失败：$error';
+      });
+    }
+  }
+
+  Future<void> _runSimulatedCheck(AppState appState) async {
+    final story = _story;
+    if (story == null || story.pages.isEmpty) return;
+    final pageIdx = _pageIndex.value.clamp(0, story.pages.length - 1);
+    AppHaptics.light();
+    final silentPcm = Int16List(16000);
+    final wav = WavEncoder.encodePcm16(pcmSamples: silentPcm);
+    final floats = Float32List(16000);
+    await _submitEvaluation(
+      appState,
+      wavBytes: wav,
+      pcmSamples: floats,
+      simulatedTranscript: story.pages[pageIdx].text,
+    );
+  }
+
+  Future<void> _submitEvaluation(
+    AppState appState, {
+    required Uint8List wavBytes,
+    required Float32List pcmSamples,
+    String? simulatedTranscript,
+  }) async {
+    final story = _story;
+    if (story == null || story.pages.isEmpty) return;
+    final pageIdx = _pageIndex.value.clamp(0, story.pages.length - 1);
+    final text = story.pages[pageIdx].text;
+    setState(() {
+      _isEvaluating = true;
+      _evalError = null;
+    });
+    try {
+      final result = await appState.evaluateSample(
+        wavBytes: wavBytes,
+        pcmSamples: pcmSamples,
+        referenceText: text,
+        simulatedTranscript: simulatedTranscript,
+        sentenceId: 'story:${story.id}:$pageIdx',
+        difficulty: story.level,
+      );
+      if (!mounted) return;
+      setState(() {
+        _pageResults[pageIdx] = result;
+        _isEvaluating = false;
+      });
+      AppHaptics.success();
+    } on Exception catch (error) {
+      if (!mounted) return;
+      AppHaptics.failure();
+      setState(() {
+        _isEvaluating = false;
+        _evalError = '评测失败：$error';
+      });
     }
   }
 
@@ -704,6 +864,14 @@ class _StoryReaderPageState extends State<StoryReaderPage> {
                   _audioService.stop();
                   setState(() => _isSpeaking = false);
                 }
+                if (_isRecording) {
+                  _recordTimer?.cancel();
+                  _recorder.stop().catchError((Object _) => null);
+                  setState(() => _isRecording = false);
+                }
+                if (_evalError != null) {
+                  setState(() => _evalError = null);
+                }
               },
               itemBuilder: (context, index) => _PageView(
                 page: story.pages[index],
@@ -717,51 +885,72 @@ class _StoryReaderPageState extends State<StoryReaderPage> {
           ),
           ValueListenableBuilder<int>(
             valueListenable: _pageIndex,
-            builder: (context, index, _) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+            builder: (context, index, _) {
+              final appState = context.watch<AppState>();
+              final result = _pageResults[index];
+              return Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.chevron_left),
-                    onPressed: index > 0 ? () => _goToPage(index - 1) : null,
+                  _StoryShadowBar(
+                    isSpeaking: _isSpeaking,
+                    isRecording: _isRecording,
+                    isEvaluating: _isEvaluating,
+                    recordSeconds: _recordSeconds,
+                    errorText: _evalError,
+                    result: result,
+                    onSpeak: _toggleSpeak,
+                    onToggleRecord: () => unawaited(_toggleRecording(appState)),
+                    onSimulate: () => unawaited(_runSimulatedCheck(appState)),
                   ),
-                  Text(
-                    '${index + 1} / ${story.pages.length}',
-                    style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w700),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.chevron_right),
-                    onPressed: index < story.pages.length - 1
-                        ? () => _goToPage(index + 1)
-                        : null,
-                  ),
-                  const SizedBox(width: 4),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Checkbox(
-                        value: _showTranslation,
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize:
-                            MaterialTapTargetSize.shrinkWrap,
-                        onChanged: (value) =>
-                            setState(() => _showTranslation = value ?? true),
-                      ),
-                      GestureDetector(
-                        onTap: () => setState(
-                            () => _showTranslation = !_showTranslation),
-                        child: const Text(
-                          '中文翻译',
-                          style: TextStyle(fontSize: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.chevron_left),
+                          onPressed:
+                              index > 0 ? () => _goToPage(index - 1) : null,
                         ),
-                      ),
-                    ],
+                        Text(
+                          '${index + 1} / ${story.pages.length}',
+                          style: const TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.w700),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.chevron_right),
+                          onPressed: index < story.pages.length - 1
+                              ? () => _goToPage(index + 1)
+                              : null,
+                        ),
+                        const SizedBox(width: 4),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Checkbox(
+                              value: _showTranslation,
+                              visualDensity: VisualDensity.compact,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              onChanged: (value) => setState(
+                                  () => _showTranslation = value ?? true),
+                            ),
+                            GestureDetector(
+                              onTap: () => setState(
+                                  () => _showTranslation = !_showTranslation),
+                              child: const Text(
+                                '中文翻译',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ],
-              ),
-            ),
+              );
+            },
           ),
           _AttributionFooter(attribution: story.attribution),
         ],
@@ -808,41 +997,51 @@ class _PageView extends StatelessWidget {
             errorBuilder: (_, __, ___) =>
                 const Center(child: Text('📖', style: TextStyle(fontSize: 48))),
           );
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-      child: Column(
-        children: [
-          AspectRatio(
-            aspectRatio: 4 / 3,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: image,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            page.text,
-            style: TextStyle(
-              fontSize: 19,
-              height: 1.45,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.ink(context),
-            ),
-          ),
-          if (showTranslation && page.translation.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-              page.translation,
-              style: TextStyle(
-                fontSize: 15,
-                height: 1.5,
-                color: AppTheme.muted(context),
+    return LayoutBuilder(builder: (context, constraints) {
+      // Cap the illustration at 60% of the viewport height so wide tablets
+      // no longer stretch the artwork past the screen; narrow phones keep
+      // the original 4:3 footprint.
+      final widthBoundHeight = constraints.maxWidth * 3 / 4;
+      final imageHeight = constraints.maxHeight.isFinite
+          ? math.min(widthBoundHeight, constraints.maxHeight * 0.60)
+          : widthBoundHeight;
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+        child: Column(
+          children: [
+            SizedBox(
+              height: imageHeight,
+              width: double.infinity,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: image,
               ),
             ),
+            const SizedBox(height: 16),
+            Text(
+              page.text,
+              style: TextStyle(
+                fontSize: 19,
+                height: 1.45,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.ink(context),
+              ),
+            ),
+            if (showTranslation && page.translation.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                page.translation,
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 1.5,
+                  color: AppTheme.muted(context),
+                ),
+              ),
+            ],
           ],
-        ],
-      ),
-    );
+        ),
+      );
+    });
   }
 }
 
@@ -870,6 +1069,151 @@ class _AttributionFooter extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(fontSize: 11, color: AppTheme.muted(context)),
+      ),
+    );
+  }
+}
+
+/// Per-page read-aloud shadowing and scoring controls shared across phone,
+/// tablet, and desktop Flutter targets.
+class _StoryShadowBar extends StatelessWidget {
+  const _StoryShadowBar({
+    required this.isSpeaking,
+    required this.isRecording,
+    required this.isEvaluating,
+    required this.recordSeconds,
+    required this.errorText,
+    required this.result,
+    required this.onSpeak,
+    required this.onToggleRecord,
+    required this.onSimulate,
+  });
+
+  final bool isSpeaking;
+  final bool isRecording;
+  final bool isEvaluating;
+  final int recordSeconds;
+  final String? errorText;
+  final SpeechAssessmentResult? result;
+  final VoidCallback onSpeak;
+  final VoidCallback onToggleRecord;
+  final VoidCallback onSimulate;
+
+  @override
+  Widget build(BuildContext context) {
+    final res = result;
+    final scoreColor = res == null
+        ? AppTheme.brandBlue
+        : res.overallScore >= 80
+            ? Colors.green
+            : res.overallScore >= 60
+                ? Colors.orange
+                : Colors.redAccent;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerLowest,
+        borderRadius: AppTheme.borderRadius,
+        border: Border.all(color: AppTheme.border(context)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              OutlinedButton.icon(
+                onPressed: isRecording || isEvaluating ? null : onSpeak,
+                icon: Icon(
+                  isSpeaking ? Icons.stop : Icons.volume_up_outlined,
+                  size: 16,
+                ),
+                label: Text(isSpeaking ? '停止' : '听原音'),
+              ),
+              FilledButton.icon(
+                onPressed: isEvaluating ? null : onToggleRecord,
+                style: FilledButton.styleFrom(
+                  backgroundColor:
+                      isRecording ? Colors.redAccent : AppTheme.brandBlue,
+                ),
+                icon: Icon(
+                  isRecording ? Icons.stop_rounded : Icons.mic_rounded,
+                  size: 16,
+                ),
+                label: Text(
+                  isRecording
+                      ? '完成跟读 (${recordSeconds}s)'
+                      : isEvaluating
+                          ? '评测中…'
+                          : '跟读打分',
+                ),
+              ),
+              TextButton(
+                onPressed: isRecording || isEvaluating ? null : onSimulate,
+                child: const Text('模拟高分'),
+              ),
+            ],
+          ),
+          if (errorText != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              errorText!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, color: Colors.redAccent),
+            ),
+          ],
+          if (res != null) ...[
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: scoreColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '${res.overallScore.round()} 分',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: scoreColor,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    '准确 ${res.accuracyScore.round()} · 流利 ${res.fluencyScore.round()} · 完整 ${res.completenessScore.round()}',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.muted(context),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (res.coachingTip != null && res.coachingTip!.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                res.coachingTip!,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: AppTheme.muted(context)),
+              ),
+            ],
+          ],
+        ],
       ),
     );
   }

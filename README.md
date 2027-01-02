@@ -38,7 +38,7 @@ server/                       Node.js 云端平台
     speech_settings.js         Azure 语音运行时配置（数据库覆盖 .env，Key 只写不回显）
     speech_assessment.js       分层口语评测（本地评分 / Azure 短音频 REST + 本地回退）
     client_releases.js         客户端安装包上传/校验/下载（siteSettings.releases + releases/）
-    word_lists.js              初高中词表读取/检索（data/wordlists/*.json）
+    word_lists.js              考纲与考试词表读取/检索（data/wordlists/*.json）
     about.js                   关于项目元信息 + 微信捐赠配置与收款码存储
     tts_proxy.js               /v1/audio/speech 鉴权 + 限流 + 缓存 + Piper 降级
     edge_tts.js                内置 Edge TTS WebSocket 协议客户端
@@ -49,7 +49,7 @@ server/                       Node.js 云端平台
     init_page.js               /init 向导页面打包（web_ui/init_*）
     curriculum.js              A2–C1 内置课程库（含 IPA 与连读解析）
     web_ui/                    Web 门户与向导资源（styles.css / body.html / init_* 等）
-  data/wordlists/              内置词表数据（index.json / junior.json / senior.json + 上游许可副本）
+  data/wordlists/              内置词表数据（index.json / junior / senior / cet4 / cet6 / gre / toefl + 上游许可副本）
   scripts/                     数据导入脚本（import_word_lists.mjs 重建词表等）
   test/                        node --test 用例 + 页面冒烟脚本
 ```
@@ -282,9 +282,11 @@ cd server && npm start
 | GET | `/api/releases/:id/download` | 下载已发布安装包：`ETag`/304、单段 `Range`/416、`attachment`、`Cache-Control: no-cache` |
 | GET / PUT / DELETE | `/api/admin/releases` · `/api/admin/releases/:id` · `POST /api/admin/releases/upload` | 管理员上传（流式 ≤200 MB、边写边算 SHA-256）、编辑、发布/下架、删除安装包（需管理员） |
 | GET / PUT | `/api/admin/speech` | 运行时 Azure 语音配置（Provider/区域/终结点/Prosody/限制/Key）；Key 只写不回显，仅返回 `hasKey` + `••••` 尾 4 位 + 来源（需管理员） |
-| GET | `/api/wordlists` | 公开词表目录：初中 / 高中两套词表的标题、词条数、首字母索引与来源许可 |
+| GET | `/api/wordlists` | 公开词表目录：初中 / 高中 / 四级 / 六级 / GRE / 托福六套词表的标题、词条数、首字母索引与来源许可 |
 | GET | `/api/wordlists/:id/entries` | 词表词条分页查询：`q`（英文或中文释义）、`letter`（首字母）、`page`、`pageSize` |
 | GET | `/api/wordlists/:id/entries/:word` | 单个词条详情（音标、词性释义、常用搭配、例句） |
+| GET | `/api/wordlists/all/entries` | 跨词表合并去重词池（速记页使用）：`stage`（`all`=初高中、`cet46`=四六级、`gre`、`toefl`、`every`=全部）、`q`、`letter`、`page`、`pageSize` |
+| GET | `/api/wordlists/context` | 单词语境：`word`（必填）+ `stage`（把「关联词」限定在当前筛选词池内）；返回词条、课程例句、绘本段落与关联词 |
 | GET | `/api/about` | 「关于项目」公开数据：项目构造方式、作者与联系方式、捐赠区块 |
 | GET / PUT | `/api/admin/donation` | 关于页捐赠配置（开关/微信号/说明/收款码地址）（需管理员） |
 | POST / DELETE | `/api/admin/donation/qr` | 上传 / 移除微信收款码图片（原始二进制，≤10 MB，仅 PNG/JPEG/WebP，需管理员） |

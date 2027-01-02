@@ -58,7 +58,7 @@ try {
   assert.equal(wordListApi.status, 200, 'word list catalogue API reachable');
   const wordListJson = await wordListApi.json();
   assert.equal(wordListJson.available, true, 'word list data is installed');
-  assert.equal(wordListJson.total, 4, 'junior, senior, CET-4 and CET-6 word lists are published');
+  assert.equal(wordListJson.total, 6, 'junior, senior, CET-4, CET-6, GRE and TOEFL word lists are published');
   const juniorEntries = await fetch(`${base}/api/wordlists/junior-3000/entries?pageSize=3`);
   assert.equal(juniorEntries.status, 200, 'word list entries API reachable');
   const juniorJson = await juniorEntries.json();
@@ -67,10 +67,88 @@ try {
 
   const allEntries = await fetch(`${base}/api/wordlists/all/entries?stage=all&pageSize=5`);
   assert.equal(allEntries.status, 200, 'merged word list entries API reachable');
+  for (const stage of ['cet46', 'gre', 'toefl']) {
+    const stageEntries = await fetch(`${base}/api/wordlists/all/entries?stage=${stage}&pageSize=5`);
+    assert.equal(stageEntries.status, 200, `merged entries API reachable for stage=${stage}`);
+    const stageJson = await stageEntries.json();
+    assert.equal(stageJson.stage, stage, `stage=${stage} is echoed back`);
+    assert.equal(stageJson.items.length, 5, `stage=${stage} returns a full page`);
+    assert.ok(stageJson.total > 1000, `stage=${stage} pool is populated`);
+  }
   const ctxRes = await fetch(`${base}/api/wordlists/context?word=a`);
   assert.equal(ctxRes.status, 200, 'word context API returns 200 without 500');
   const ctxJson = await ctxRes.json();
   assert.ok(Array.isArray(ctxJson.sentences) && Array.isArray(ctxJson.articles));
+
+  // `stage` scopes the related words to the pool the sprint page is showing.
+  const scopedCtx = await (await fetch(`${base}/api/wordlists/context?word=abacus&stage=gre`)).json();
+  assert.ok(scopedCtx.entry, 'scoped context still returns the entry');
+  assert.ok(scopedCtx.relatedWords.length > 0, 'scoped context returns related words');
+  for (const related of scopedCtx.relatedWords) {
+    const hit = await (
+      await fetch(`${base}/api/wordlists/gre-core/entries?q=${encodeURIComponent(related.word)}&pageSize=50`)
+    ).json();
+    assert.ok(
+      hit.items.some((entry) => entry.word === related.word),
+      `related word ${related.word} belongs to the GRE list`,
+    );
+  }
+
+  // Legacy route: 大学 4-6 级速记 left the nav; its old route must still land on
+  // the 单词速记 stage filter instead of 404.
+  const cetRedirect = await fetch(`${base}/cetsprint`, { redirect: 'manual' });
+  assert.equal(cetRedirect.status, 302, 'legacy /cetsprint route redirects');
+  assert.equal(cetRedirect.headers.get('location'), '/wordsprint?stage=cet46');
+
+  // Batch lookup (wordbook workspace) resolves entries from every list.
+  const lookup = await fetch(`${base}/api/wordlists/lookup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ words: ['abacus', 'not-a-real-word-xyz'] }),
+  });
+  assert.equal(lookup.status, 200, 'batch lookup reachable');
+  const lookupJson = await lookup.json();
+  assert.equal(lookupJson.items.length, 2);
+  assert.equal(lookupJson.items[0].word, 'abacus');
+  assert.equal(lookupJson.items[0].found, true);
+  assert.equal(lookupJson.items[1].found, false);
+
+  // CSV / Anki export of one list.
+  const csvExport = await fetch(`${base}/api/wordlists/gre-core/export?format=csv&letter=a`);
+  assert.equal(csvExport.status, 200, 'CSV export reachable');
+  assert.match(csvExport.headers.get('content-type') || '', /text\/csv/);
+  const csvText = await csvExport.text();
+  // `Response.text()` strips the UTF-8 BOM that sendCsv prepends.
+  assert.ok(csvText.startsWith('单词,音标,释义,词组,例句,例句翻译'));
+  assert.ok(csvText.split('\r\n').length > 10, 'the export carries the matching entries');
+  const ankiExport = await fetch(`${base}/api/wordlists/gre-core/export?format=anki&letter=a`);
+  assert.equal(ankiExport.status, 200, 'Anki export reachable');
+  assert.match(ankiExport.headers.get('content-type') || '', /tab-separated-values/);
+
+  // Cross-content search.
+  const searchRes = await fetch(`${base}/api/search?q=${encodeURIComponent('abacus')}`);
+  assert.equal(searchRes.status, 200, 'global search reachable');
+  const searchJson = await searchRes.json();
+  assert.ok(Array.isArray(searchJson.words) && Array.isArray(searchJson.stories));
+  assert.ok(searchJson.words.some((item) => item.word === 'abacus'));
+
+  // Course expansion: a picture book becomes a dictation lesson pack.
+  const storyList = await (await fetch(`${base}/api/resources/stories?limit=1`)).json();
+  const firstStory = storyList.items && storyList.items[0];
+  assert.ok(firstStory, 'at least one story is published');
+  const lessonRes = await fetch(`${base}/api/resources/stories/${encodeURIComponent(firstStory.id)}/lesson`);
+  assert.equal(lessonRes.status, 200, 'story lesson endpoint reachable');
+  const lessonJson = await lessonRes.json();
+  assert.ok(Array.isArray(lessonJson.items) && lessonJson.items.length > 0);
+  assert.ok(lessonJson.items.every((item) => item.text && item.id));
+
+  // PWA assets are public and served before the init gate.
+  const manifest = await fetch(`${base}/manifest.webmanifest`);
+  assert.equal(manifest.status, 200, 'web app manifest reachable');
+  assert.match(manifest.headers.get('content-type') || '', /manifest\+json/);
+  const sw = await fetch(`${base}/sw.js`);
+  assert.equal(sw.status, 200, 'service worker reachable');
+  assert.match(sw.headers.get('content-type') || '', /javascript/);
 
   const aboutPage = await fetch(`${base}/about`);
   assert.equal(aboutPage.status, 200, 'standalone /about route reachable');
@@ -105,7 +183,7 @@ try {
   // Every workspace route must mark its own panel on the server-rendered first
   // paint; otherwise the client bootstrap hides the panel and the page renders
   // empty (this previously broke the newly added word list route).
-  for (const route of ['overview', 'daily', 'curriculum', 'vocabulary', 'wordlists', 'stories', 'dictation', 'speaking', 'profile', 'account', 'download', 'donate', 'about', 'admin']) {
+  for (const route of ['overview', 'daily', 'curriculum', 'vocabulary', 'wordlists', 'wordsprint', 'wordbook', 'stories', 'dictation', 'speaking', 'profile', 'account', 'download', 'donate', 'about', 'admin']) {
     const routeRes = await fetch(`${base}/${route === 'overview' ? '' : route}`);
     assert.equal(routeRes.status, 200, `route /${route} is reachable`);
     const routeHtml = await routeRes.text();

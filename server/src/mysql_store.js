@@ -137,6 +137,10 @@ export class MysqlStore {
         throw wrapped;
       }
     }
+    // Admin word-list extensions are merged synchronously while building the
+    // catalogue, so they are loaded into memory once here and kept in sync by
+    // every write below.
+    await this.loadWordListExtensions();
     return this.contentSeedInfo;
   }
 
@@ -363,6 +367,9 @@ export class MysqlStore {
       case 11:
         await this.ensureUserVoiceColumns(executor);
         return;
+      case 12:
+        await this.ensureWordListExtensionTables(executor);
+        return;
       default:
         throw new Error(`未知的架构迁移版本：v${version}`);
     }
@@ -544,6 +551,37 @@ export class MysqlStore {
         payload     JSON        NOT NULL,
         updated_at  VARCHAR(32) NOT NULL,
         CONSTRAINT fk_wordbooks_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    );
+  }
+
+  /** Creates the admin word-list extension tables (v12). */
+  async ensureWordListExtensionTables(executor = this.pool) {
+    await executor.query(
+      `CREATE TABLE IF NOT EXISTS custom_word_lists (
+        id           VARCHAR(64)  PRIMARY KEY,
+        title        VARCHAR(120) NOT NULL,
+        subtitle     VARCHAR(400) NOT NULL DEFAULT '',
+        stage        VARCHAR(64)  NOT NULL,
+        stage_label  VARCHAR(40)  NOT NULL DEFAULT '',
+        target_words INT          NOT NULL DEFAULT 0,
+        sort_order   INT          NOT NULL DEFAULT 100,
+        created_at   VARCHAR(32)  NOT NULL,
+        updated_at   VARCHAR(32)  NOT NULL,
+        updated_by   VARCHAR(64)  NOT NULL DEFAULT ''
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+    );
+    await executor.query(
+      `CREATE TABLE IF NOT EXISTS word_list_overrides (
+        list_id     VARCHAR(64)  NOT NULL,
+        word_key    VARCHAR(120) NOT NULL,
+        word        VARCHAR(120) NOT NULL,
+        payload     JSON         NOT NULL,
+        created_at  VARCHAR(32)  NOT NULL,
+        updated_at  VARCHAR(32)  NOT NULL,
+        updated_by  VARCHAR(64)  NOT NULL DEFAULT '',
+        PRIMARY KEY (list_id, word_key),
+        INDEX idx_wlo_updated (updated_at)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     );
   }
@@ -1894,23 +1932,46 @@ export class MysqlStore {
     return crypto.timingSafeEqual(derived, stored);
   }
 
+  async withTransaction(fn) {
+    const connection = await this.pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      const result = await fn(connection);
+      await connection.commit();
+      return result;
+    } catch (err) {
+      await connection.rollback().catch(() => {});
+      throw err;
+    } finally {
+      connection.release();
+    }
+  }
+
   async rotateToken(userId) {
-    const user = await this.findUserById(userId);
-    if (!user) return null;
-    const rawToken = newSessionToken();
-    const storedToken = hashSessionToken(rawToken);
-    // Expired sessions are dropped instead of being revived by a new login.
-    const list = !isTokenExpired(user.tokenExpiresAt) && Array.isArray(user.tokens)
-      ? [...user.tokens]
-      : [];
-    list.push(storedToken);
-    const nextTokens = list.slice(-5);
-    const tokenExpiresAt = tokenExpiryFromNow();
-    await this.pool.query(
-      'UPDATE users SET token = ?, tokens = ?, token_expires_at = ? WHERE id = ?',
-      [storedToken, JSON.stringify(nextTokens), tokenExpiresAt, userId],
-    );
-    return rawToken;
+    return this.withTransaction(async (conn) => {
+      const [rows] = await conn.query(
+        'SELECT token, tokens, token_expires_at FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
+        [userId],
+      );
+      if (!rows[0]) return null;
+      const row = rows[0];
+      const existingTokens = parseJson(row.tokens, []);
+      const rawToken = newSessionToken();
+      const storedToken = hashSessionToken(rawToken);
+      // Expired sessions are dropped instead of being revived by a new login.
+      const list =
+        !isTokenExpired(row.token_expires_at) && Array.isArray(existingTokens)
+          ? [...existingTokens]
+          : [];
+      list.push(storedToken);
+      const nextTokens = list.slice(-5);
+      const tokenExpiresAt = tokenExpiryFromNow();
+      await conn.query(
+        'UPDATE users SET token = ?, tokens = ?, token_expires_at = ? WHERE id = ?',
+        [storedToken, JSON.stringify(nextTokens), tokenExpiresAt, userId],
+      );
+      return rawToken;
+    });
   }
 
   /**
@@ -1924,22 +1985,29 @@ export class MysqlStore {
    */
   async revokeToken(userId, token) {
     if (!userId || !token) return false;
-    const user = await this.findUserById(userId);
-    if (!user) return false;
-    const currentTokens = Array.isArray(user.tokens) ? user.tokens : [];
-    const nextTokens = currentTokens.filter(
-      (entry) => !sessionTokenMatches(entry, token),
-    );
-    const hadPrimary = sessionTokenMatches(user.token, token);
-    if (nextTokens.length === currentTokens.length && !hadPrimary) return false;
-    const nextPrimary = hadPrimary
-      ? (nextTokens.length ? nextTokens[nextTokens.length - 1] : null)
-      : user.token;
-    await this.pool.query(
-      'UPDATE users SET token = ?, tokens = ? WHERE id = ?',
-      [nextPrimary, JSON.stringify(nextTokens), userId],
-    );
-    return true;
+    return this.withTransaction(async (conn) => {
+      const [rows] = await conn.query(
+        'SELECT token, tokens FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
+        [userId],
+      );
+      if (!rows[0]) return false;
+      const row = rows[0];
+      const currentTokens = parseJson(row.tokens, []);
+      const list = Array.isArray(currentTokens) ? currentTokens : [];
+      const nextTokens = list.filter(
+        (entry) => !sessionTokenMatches(entry, token),
+      );
+      const hadPrimary = sessionTokenMatches(row.token, token);
+      if (nextTokens.length === list.length && !hadPrimary) return false;
+      const nextPrimary = hadPrimary
+        ? (nextTokens.length ? nextTokens[nextTokens.length - 1] : null)
+        : row.token;
+      await conn.query(
+        'UPDATE users SET token = ?, tokens = ? WHERE id = ?',
+        [nextPrimary, JSON.stringify(nextTokens), userId],
+      );
+      return true;
+    });
   }
 
   async addAttempts(userId, incomingAttempts) {
@@ -2180,25 +2248,31 @@ export class MysqlStore {
       return this.getSettings(userId);
     }
     const incomingAt = normalizeTimestamp(clientUpdatedAt);
-    const existing = await this.getSettings(userId);
-    const existingAt = existing ? normalizeTimestamp(existing.updatedAt) : 0;
-    if (existing && existingAt > incomingAt) return existing;
-    const updatedAt = new Date(incomingAt || Date.now()).toISOString();
-    // Per-top-level-key merge — see store.js upsertSettings: sections absent
-    // from the incoming payload (e.g. reviewState on configuration-only
-    // pushes) must survive instead of being wiped by the replace.
-    const doc = {
-      ...existing,
-      ...settings,
-      updatedAt,
-      syncedAt: new Date().toISOString(),
-    };
-    await this.pool.query(
-      `INSERT INTO user_settings (user_id, payload, updated_at) VALUES (?, ?, ?)
-       ON DUPLICATE KEY UPDATE payload = VALUES(payload), updated_at = VALUES(updated_at)`,
-      [userId, JSON.stringify(doc), updatedAt],
-    );
-    return doc;
+    return this.withTransaction(async (conn) => {
+      const [rows] = await conn.query(
+        'SELECT payload FROM user_settings WHERE user_id = ? LIMIT 1 FOR UPDATE',
+        [userId],
+      );
+      const existing = rows[0] ? parseJson(rows[0].payload, null) : null;
+      const existingAt = existing ? normalizeTimestamp(existing.updatedAt) : 0;
+      if (existing && existingAt > incomingAt) return existing;
+      const updatedAt = new Date(incomingAt || Date.now()).toISOString();
+      // Per-top-level-key merge — see store.js upsertSettings: sections absent
+      // from the incoming payload (e.g. reviewState on configuration-only
+      // pushes) must survive instead of being wiped by the replace.
+      const doc = {
+        ...existing,
+        ...settings,
+        updatedAt,
+        syncedAt: new Date().toISOString(),
+      };
+      await conn.query(
+        `INSERT INTO user_settings (user_id, payload, updated_at) VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE payload = VALUES(payload), updated_at = VALUES(updated_at)`,
+        [userId, JSON.stringify(doc), updatedAt],
+      );
+      return doc;
+    });
   }
 
   async getSettings(userId) {
@@ -2224,28 +2298,246 @@ export class MysqlStore {
    * and persists the merged document. Mirrors store.js saveWordbook.
    */
   async saveWordbook(userId, incomingWords) {
-    const existing = await this.getWordbook(userId);
-    const words = mergeWordbookEntries(existing ? existing.words : [], incomingWords);
-    const doc = { words, updatedAt: new Date().toISOString() };
-    await this.pool.query(
-      `INSERT INTO user_wordbooks (user_id, payload, updated_at) VALUES (?, ?, ?)
-       ON DUPLICATE KEY UPDATE payload = VALUES(payload), updated_at = VALUES(updated_at)`,
-      [userId, JSON.stringify(doc), doc.updatedAt],
+    return this.withTransaction(async (conn) => {
+      const [rows] = await conn.query(
+        'SELECT payload FROM user_wordbooks WHERE user_id = ? LIMIT 1 FOR UPDATE',
+        [userId],
+      );
+      const existing = rows[0] ? parseJson(rows[0].payload, null) : null;
+      const words = mergeWordbookEntries(existing ? existing.words : [], incomingWords);
+      const doc = { words, updatedAt: new Date().toISOString() };
+      await conn.query(
+        `INSERT INTO user_wordbooks (user_id, payload, updated_at) VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE payload = VALUES(payload), updated_at = VALUES(updated_at)`,
+        [userId, JSON.stringify(doc), doc.updatedAt],
+      );
+      return doc;
+    });
+  }
+
+  /* ---------- Admin word-list extensions (custom lists + entry overrides) ---------- */
+
+  /**
+   * Loads every extension into memory. `word_lists.js` merges them while
+   * building the catalogue and has no async entry point, so the snapshot is
+   * kept here and refreshed by every write below.
+   */
+  async loadWordListExtensions() {
+    const [listRows] = await this.pool.query(
+      `SELECT id, title, subtitle, stage, stage_label, target_words, sort_order,
+              created_at, updated_at, updated_by
+         FROM custom_word_lists
+        ORDER BY sort_order ASC, id ASC`,
     );
-    return doc;
+    const [overrideRows] = await this.pool.query(
+      `SELECT list_id, word_key, word, payload, created_at, updated_at, updated_by
+         FROM word_list_overrides
+        ORDER BY updated_at DESC`,
+    );
+    this._wordListExtensions = {
+      customLists: listRows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        subtitle: row.subtitle || '',
+        stage: row.stage,
+        stageLabel: row.stage_label || '',
+        targetWords: Number(row.target_words) || 0,
+        sortOrder: Number(row.sort_order) || 0,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+        updatedBy: row.updated_by || '',
+      })),
+      overrides: overrideRows.map((row) => ({
+        listId: row.list_id,
+        wordKey: row.word_key,
+        word: row.word,
+        payload: parseJson(row.payload, {}) || {},
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+        updatedBy: row.updated_by || '',
+      })),
+    };
+    return this._wordListExtensions;
+  }
+
+  /** Synchronous snapshot consumed by `word_lists.js`. */
+  getCachedWordListExtensions() {
+    const cache = this._wordListExtensions;
+    if (!cache) return { customLists: [], overrides: [] };
+    return {
+      customLists: cache.customLists,
+      overrides: cache.overrides.map((item) => ({
+        listId: item.listId,
+        word: item.word,
+        payload: item.payload,
+      })),
+    };
+  }
+
+  listCustomWordLists() {
+    const cache = this._wordListExtensions;
+    return (cache ? cache.customLists : []).map((item) => ({ ...item }));
+  }
+
+  getCustomWordList(id) {
+    const key = String(id || '').trim();
+    const cache = this._wordListExtensions;
+    const found = cache ? cache.customLists.find((item) => item.id === key) : null;
+    return found ? { ...found } : null;
+  }
+
+  async saveCustomWordList(meta, actor = '') {
+    const now = new Date().toISOString();
+    const existing = this.getCustomWordList(meta.id);
+    const createdAt = existing ? existing.createdAt : now;
+    await this.pool.query(
+      `INSERT INTO custom_word_lists
+         (id, title, subtitle, stage, stage_label, target_words, sort_order, created_at, updated_at, updated_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         title = VALUES(title), subtitle = VALUES(subtitle), stage = VALUES(stage),
+         stage_label = VALUES(stage_label), target_words = VALUES(target_words),
+         sort_order = VALUES(sort_order), updated_at = VALUES(updated_at),
+         updated_by = VALUES(updated_by)`,
+      [
+        meta.id,
+        meta.title,
+        meta.subtitle || '',
+        meta.stage,
+        meta.stageLabel || meta.title,
+        Number(meta.targetWords) || 0,
+        Number(meta.sortOrder) || 0,
+        createdAt,
+        now,
+        String(actor || ''),
+      ],
+    );
+    await this.loadWordListExtensions();
+    return this.getCustomWordList(meta.id);
+  }
+
+  async deleteCustomWordList(id) {
+    const key = String(id || '').trim();
+    const [listResult] = await this.pool.query(
+      'DELETE FROM custom_word_lists WHERE id = ?',
+      [key],
+    );
+    const [overrideResult] = await this.pool.query(
+      'DELETE FROM word_list_overrides WHERE list_id = ?',
+      [key],
+    );
+    await this.loadWordListExtensions();
+    return {
+      removed: Number(listResult.affectedRows) > 0,
+      removedOverrides: Number(overrideResult.affectedRows) || 0,
+    };
+  }
+
+  async listWordListOverrides({ listId = '', q = '', limit = 50, offset = 0 } = {}) {
+    const where = [];
+    const params = [];
+    if (listId) {
+      where.push('list_id = ?');
+      params.push(listId);
+    }
+    if (q) {
+      where.push('LOWER(word) LIKE ?');
+      params.push(`%${String(q).trim().toLowerCase()}%`);
+    }
+    const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const [countRows] = await this.pool.query(
+      `SELECT COUNT(*) AS total FROM word_list_overrides ${whereSql}`,
+      params,
+    );
+    const [rows] = await this.pool.query(
+      `SELECT list_id, word_key, word, payload, created_at, updated_at, updated_by
+         FROM word_list_overrides ${whereSql}
+        ORDER BY updated_at DESC
+        LIMIT ? OFFSET ?`,
+      [...params, Number(limit) || 50, Number(offset) || 0],
+    );
+    return {
+      total: Number(countRows[0]?.total) || 0,
+      items: rows.map((row) => ({
+        listId: row.list_id,
+        wordKey: row.word_key,
+        word: row.word,
+        payload: parseJson(row.payload, {}) || {},
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+        updatedBy: row.updated_by || '',
+      })),
+    };
+  }
+
+  async getWordListOverride(listId, key) {
+    const [rows] = await this.pool.query(
+      `SELECT list_id, word_key, word, payload, created_at, updated_at, updated_by
+         FROM word_list_overrides WHERE list_id = ? AND word_key = ? LIMIT 1`,
+      [String(listId || '').trim(), String(key || '').trim().toLowerCase()],
+    );
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      listId: row.list_id,
+      wordKey: row.word_key,
+      word: row.word,
+      payload: parseJson(row.payload, {}) || {},
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      updatedBy: row.updated_by || '',
+    };
+  }
+
+  async saveWordListOverride(listId, word, payload, actor = '') {
+    const list = String(listId || '').trim();
+    const key = String(word || '').trim().toLowerCase();
+    const existing = await this.getWordListOverride(list, key);
+    const now = new Date().toISOString();
+    const createdAt = existing ? existing.createdAt : now;
+    await this.pool.query(
+      `INSERT INTO word_list_overrides
+         (list_id, word_key, word, payload, created_at, updated_at, updated_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         word = VALUES(word), payload = VALUES(payload),
+         updated_at = VALUES(updated_at), updated_by = VALUES(updated_by)`,
+      [list, key, String(word || '').trim(), JSON.stringify(payload), createdAt, now, String(actor || '')],
+    );
+    await this.loadWordListExtensions();
+    return { entry: await this.getWordListOverride(list, key), created: !existing };
+  }
+
+  async deleteWordListOverride(listId, key) {
+    const [result] = await this.pool.query(
+      'DELETE FROM word_list_overrides WHERE list_id = ? AND word_key = ?',
+      [String(listId || '').trim(), String(key || '').trim().toLowerCase()],
+    );
+    await this.loadWordListExtensions();
+    return Number(result.affectedRows) > 0;
+  }
+
+  countWordListOverrides() {
+    const cache = this._wordListExtensions;
+    return cache ? cache.overrides.length : 0;
   }
 
   async saveSiteSettings(patch) {
     const incoming = patch && typeof patch === 'object' ? patch : {};
-    const existing = (await this.getSiteSettings()) || {};
-    const now = new Date().toISOString();
-    const doc = { ...existing, ...incoming, updatedAt: now };
-    await this.pool.query(
-      `INSERT INTO site_settings (id, payload, updated_at) VALUES ('site', ?, ?)
-       ON DUPLICATE KEY UPDATE payload = VALUES(payload), updated_at = VALUES(updated_at)`,
-      [JSON.stringify(doc), now],
-    );
-    return doc;
+    return this.withTransaction(async (conn) => {
+      const [rows] = await conn.query(
+        "SELECT payload FROM site_settings WHERE id = 'site' LIMIT 1 FOR UPDATE",
+      );
+      const existing = (rows[0] ? parseJson(rows[0].payload, null) : null) || {};
+      const now = new Date().toISOString();
+      const doc = { ...existing, ...incoming, updatedAt: now };
+      await conn.query(
+        `INSERT INTO site_settings (id, payload, updated_at) VALUES ('site', ?, ?)
+         ON DUPLICATE KEY UPDATE payload = VALUES(payload), updated_at = VALUES(updated_at)`,
+        [JSON.stringify(doc), now],
+      );
+      return doc;
+    });
   }
 
   async getSiteSettings() {

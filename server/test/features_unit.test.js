@@ -96,10 +96,11 @@ function createWebUiContext(overrides = {}) {
     RegExp,
     Object,
     Promise,
+    URLSearchParams,
     setTimeout,
     clearTimeout,
     window: { speechSynthesis: null },
-    document: { getElementById: getEl },
+    document: { getElementById: getEl, addEventListener: () => {} },
     localStorage: {
       getItem: (k) => (storage.has(k) ? storage.get(k) : null),
       setItem: (k, v) => storage.set(k, String(v)),
@@ -352,11 +353,58 @@ test('word_lists: queryAllWordLists merges 5000+ words and findWordWithRelated r
   const cet4Only = queryAllWordLists({ stage: 'cet4', page: 1, pageSize: 20 });
   assert.ok(cet4Only && cet4Only.total > 3500 && cet4Only.total < cet46.total);
 
+  const gre = queryAllWordLists({ stage: 'gre', page: 1, pageSize: 20 });
+  assert.ok(gre && gre.total > 5000, `expected a populated GRE pool, got ${gre && gre.total}`);
+  assert.ok(
+    gre.items.every((item) => item.stages.includes('gre')),
+    'the GRE pool only contains GRE words',
+  );
+
+  const toefl = queryAllWordLists({ stage: 'toefl', page: 1, pageSize: 20 });
+  assert.ok(toefl && toefl.total > 5000, `expected a populated TOEFL pool, got ${toefl && toefl.total}`);
+  assert.ok(
+    toefl.items.every((item) => item.stages.includes('toefl')),
+    'the TOEFL pool only contains TOEFL words',
+  );
+
+  const every = queryAllWordLists({ stage: 'every', page: 1, pageSize: 20 });
+  assert.ok(every && every.total > gre.total, 'the combined pool spans every shipped list');
+
   const firstWord = all.items[0].word;
   const ctx = findWordWithRelated(firstWord);
   assert.ok(ctx.entry);
   assert.equal(ctx.entry.word, firstWord);
   assert.ok(Array.isArray(ctx.relatedWords));
+
+  // Related words must stay inside the pool the learner is studying, otherwise
+  // clicking a chip searches a filter that cannot find it.
+  const { getWordList } = await import('../src/word_lists.js');
+  const greList = getWordList('gre-core');
+  assert.ok(greList && greList.entries.length > 5000, 'GRE list is installed');
+  const greWords = new Set(greList.entries.map((item) => item.word));
+  const greScoped = findWordWithRelated('abacus', { stage: 'gre' });
+  assert.ok(greScoped.relatedWords.length > 0, 'the GRE stage still returns related words');
+  assert.ok(
+    greScoped.relatedWords.every((item) => greWords.has(item.word)),
+    'stage-scoped related words stay inside the active pool',
+  );
+  const unscoped = findWordWithRelated('abacus');
+  assert.ok(
+    unscoped.relatedWords.length >= greScoped.relatedWords.length,
+    'omitting the stage keeps the legacy all-lists behaviour',
+  );
+
+  // A word that lives in several lists must show the active stage's entry.
+  const multi = findWordWithRelated('abandon', { stage: 'gre' });
+  assert.equal(multi.entry.word, 'abandon');
+  assert.ok(multi.entry.stages.includes('gre'), 'the entry reports every list it belongs to');
+  const greAbandon = greList.entries.find((item) => item.word === 'abandon');
+  assert.ok(greAbandon, 'abandon exists in the GRE list');
+  assert.deepEqual(
+    multi.entry.translations,
+    greAbandon.translations,
+    'the context entry comes from the active stage list',
+  );
 });
 
 test('client_word_sprint: renders word hero, checks spelling, and steps through words', () => {
@@ -423,6 +471,79 @@ test('client_word_sprint: renders word hero, checks spelling, and steps through 
   vm.runInContext('wordSprintState.quickQuizEnabled = false;', ctx);
   ctx.stepWordSprint(1);
   assert.equal(ctx.$id('wsWordTitle').textContent, 'ability');
+
+  // The stage filter covers every shipped word list, and the overview
+  // shortcuts open the workspace on the requested stage.
+  const stageIds = vm.runInContext('WORD_SPRINT_STAGES.map((stage) => stage.id)', ctx);
+  assert.deepEqual(Array.from(stageIds), [
+    'all',
+    'junior',
+    'senior',
+    'cet46',
+    'gre',
+    'toefl',
+  ]);
+
+  ctx.calls.opened.length = 0;
+  ctx.openWordSprintStage('gre');
+  assert.equal(vm.runInContext('wordSprintState.stage', ctx), 'gre');
+  assert.equal(ctx.$id('wsMainTitle').textContent, 'GRE 核心词汇沉浸速记');
+  assert.deepEqual(ctx.calls.opened, [{ tab: 'wordsprint' }]);
+  assert.equal(ctx.storage.get('lp_ws_stage'), 'gre');
+
+  // 四级 / 六级 were merged into the 4-6 级 filter: old links and saved
+  // preferences must land on the merged pool instead of falling back to 全部.
+  ctx.openWordSprintStage('cet4');
+  assert.equal(vm.runInContext('wordSprintState.stage', ctx), 'cet46');
+  ctx.openWordSprintStage('cet6');
+  assert.equal(vm.runInContext('wordSprintState.stage', ctx), 'cet46');
+
+  ctx.openWordSprintStage('not-a-stage');
+  assert.equal(vm.runInContext('wordSprintState.stage', ctx), 'all');
+});
+
+test('client_word_sprint: deep links, entry points and URL sync agree on the stage', async () => {
+  const sprintJs = fs.readFileSync(
+    path.join(webUiDir, 'client_word_sprint.js'),
+    'utf8',
+  );
+
+  const withUrl = (search) => {
+    const ctx = createWebUiContext();
+    const replaced = [];
+    ctx.window.location = { pathname: '/wordsprint', search };
+    ctx.window.history = {
+      state: { tab: 'wordsprint' },
+      replaceState: (_state, _title, url) => replaced.push(url),
+    };
+    vm.runInContext(sprintJs, ctx);
+    return { ctx, replaced };
+  };
+  const stageOf = (ctx) => vm.runInContext('wordSprintState.stage', ctx);
+
+  // 1. A `?stage=` deep link wins on the first load.
+  const deep = withUrl('?stage=gre');
+  deep.ctx.loadWordSprint(false);
+  assert.equal(stageOf(deep.ctx), 'gre');
+
+  // 2. Picking a chip rewrites the URL, and 全部 clears the parameter.
+  deep.ctx.setWordSprintStage('toefl');
+  deep.ctx.setWordSprintStage('all');
+  assert.deepEqual(deep.replaced, ['/wordsprint?stage=toefl', '/wordsprint']);
+
+  // 3. An entry point must not be overridden by a stale `?stage=` in the URL.
+  const entry = withUrl('?stage=gre');
+  entry.ctx.openWordSprintStage('cet46');
+  entry.ctx.loadWordSprint(false);
+  assert.equal(stageOf(entry.ctx), 'cet46');
+
+  // 4. A retired stage id in the URL resolves to the merged 4-6 级 pool.
+  const legacy = withUrl('?stage=cet4');
+  legacy.ctx.loadWordSprint(false);
+  assert.equal(stageOf(legacy.ctx), 'cet46');
+
+  // Let the mocked fetches settle so nothing leaks into the next test.
+  await new Promise((resolve) => setTimeout(resolve, 0));
 });
 
 test('client_core: lpJsonArgs keeps apostrophes and quotes intact in delegated action attributes', () => {

@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using LinguaPulse.Wpf.Models;
 using LinguaPulse.Wpf.Services;
 
@@ -53,19 +54,40 @@ public partial class MainWindow : Window
 
     private async void OnWindowLoaded(object sender, RoutedEventArgs e)
     {
-        TokenStore.SavedSession? saved = tokenStore.TryLoad();
-        if (saved is null)
+        Task minSplashDelay = Task.Delay(1000);
+        try
+        {
+            TokenStore.SavedSession? saved = tokenStore.TryLoad();
+            if (saved is not null)
+            {
+                string? serverUrl = ApiClient.NormalizeServerUrl(saved.ServerUrl);
+                if (serverUrl is not null && !string.IsNullOrEmpty(saved.Token))
+                {
+                    ServerUrlBox.Text = serverUrl;
+                    apiClient.Configure(serverUrl, saved.Token);
+                    await EnterHomeAsync("已恢复上次登录会话").ConfigureAwait(true);
+                }
+            }
+        }
+        finally
+        {
+            await minSplashDelay.ConfigureAwait(true);
+            DismissSplashOverlay();
+        }
+    }
+
+    private void DismissSplashOverlay()
+    {
+        if (SplashOverlay.Visibility != Visibility.Visible)
         {
             return;
         }
-        string? serverUrl = ApiClient.NormalizeServerUrl(saved.ServerUrl);
-        if (serverUrl is null || string.IsNullOrEmpty(saved.Token))
+        var fade = new DoubleAnimation(1.0, 0.0, TimeSpan.FromMilliseconds(320))
         {
-            return;
-        }
-        ServerUrlBox.Text = serverUrl;
-        apiClient.Configure(serverUrl, saved.Token);
-        await EnterHomeAsync("已恢复上次登录会话").ConfigureAwait(true);
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        fade.Completed += (_, _) => SplashOverlay.Visibility = Visibility.Collapsed;
+        SplashOverlay.BeginAnimation(OpacityProperty, fade);
     }
 
     private void ShowView(FrameworkElement view)

@@ -28,7 +28,7 @@ const PORTAL_TABS = [
   'vocabulary',
   'wordlists',
   'wordsprint',
-  'cetsprint',
+  'wordbook',
   'stories',
   'scenes',
   'dictation',
@@ -53,9 +53,9 @@ const PORTAL_TITLES = {
   daily: '每日一练 · LinguaPulse',
   curriculum: '课程路径 · LinguaPulse',
   vocabulary: '分级词汇 · LinguaPulse',
-  wordlists: '初高中词表 · LinguaPulse',
-  wordsprint: '初高中单词快速记忆 · LinguaPulse',
-  cetsprint: '大学 4-6 级单词快速记忆 · LinguaPulse',
+  wordlists: '考纲与考试词表 · LinguaPulse',
+  wordsprint: '单词快速记忆 · LinguaPulse',
+  wordbook: '生词本 · LinguaPulse',
   stories: '分级绘本 · LinguaPulse',
   scenes: '场景式英语对话 · LinguaPulse',
   dictation: '精听听写 · LinguaPulse',
@@ -125,6 +125,9 @@ function loadAssets() {
     donateScript: read('client_donate.js'),
     wordListScript: read('client_word_lists.js'),
     wordSprintScript: read('client_word_sprint.js'),
+    wordbookScript: read('client_wordbook.js'),
+    planScript: read('client_plan.js'),
+    searchScript: read('client_search.js'),
     sceneScript: read('client_scenes.js'),
     helpScript: read('client_help.js'),
     aboutScript: read('client_about.js'),
@@ -134,6 +137,7 @@ function loadAssets() {
     adminTrackingScript: read('client_admin_tracking.js'),
     adminOpsScript: read('client_admin_ops.js'),
     adminContentScript: read('client_admin_content.js'),
+    adminWordlistsScript: read('client_admin_wordlists.js'),
     adminSystemScript: read('client_admin_system.js'),
     adminReleasesScript: read('client_admin_releases.js'),
     adminSpeechScript: read('client_admin_speech.js'),
@@ -171,6 +175,9 @@ export function getPortalAssets() {
     assets.donateScript,
     assets.wordListScript,
     assets.wordSprintScript,
+    assets.wordbookScript,
+    assets.planScript,
+    assets.searchScript,
     assets.sceneScript,
     assets.helpScript,
     assets.aboutScript,
@@ -180,6 +187,7 @@ export function getPortalAssets() {
     assets.adminTrackingScript,
     assets.adminOpsScript,
     assets.adminContentScript,
+    assets.adminWordlistsScript,
     assets.adminReleasesScript,
     assets.adminSpeechScript,
     assets.adminLinksScript,
@@ -262,6 +270,7 @@ export function renderLandingHtml(route = 'overview') {
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="description" content="LinguaPulse 端云英语精听与口音评估平台：分级精听听写、音素级发音评测与严谨 CEFR 能力档案。" />
+  <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Cpath d='M20 40V24h6a5 5 0 0 1 0 10h-6m6 0l7 6' stroke='%23fff' stroke-width='4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <title>${title}</title>
   <script src="${portalAssets.themePath}"></script>

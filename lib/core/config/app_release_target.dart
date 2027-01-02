@@ -36,7 +36,7 @@ class ReleaseProfile {
       case AppReleaseTarget.desktopTablet:
         return const ReleaseProfile(
           target: AppReleaseTarget.desktopTablet,
-          displayName: 'LinguaPulse HD (PC / 平板)',
+          displayName: '灵光英语 HD (PC / 平板)',
           maxContentWidth: 1120,
           useCupertinoChrome: false,
           preferNavigationRail: true,
@@ -46,7 +46,7 @@ class ReleaseProfile {
       case AppReleaseTarget.androidMobile:
         return const ReleaseProfile(
           target: AppReleaseTarget.androidMobile,
-          displayName: 'LinguaPulse Android',
+          displayName: '灵光英语 Android',
           maxContentWidth: 640,
           useCupertinoChrome: false,
           preferNavigationRail: false,
@@ -56,7 +56,7 @@ class ReleaseProfile {
       case AppReleaseTarget.iosMobile:
         return const ReleaseProfile(
           target: AppReleaseTarget.iosMobile,
-          displayName: 'LinguaPulse iOS',
+          displayName: '灵光英语 iOS',
           maxContentWidth: 640,
           useCupertinoChrome: true,
           preferNavigationRail: false,

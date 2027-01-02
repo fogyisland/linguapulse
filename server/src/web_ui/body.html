@@ -35,9 +35,9 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
         <span>速记</span>
       </a>
-      <a class="nav-tab" data-tab="cetsprint" href="/cetsprint" data-lp-click="lpTabLink" data-lp-args="[&quot;cetsprint&quot;]" data-lp-event>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
-        <span>4-6级</span>
+      <a class="nav-tab" data-tab="wordbook" href="/wordbook" data-lp-click="lpTabLink" data-lp-args="[&quot;wordbook&quot;]" data-lp-event>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        <span>生词本</span>
       </a>
       <a class="nav-tab" data-tab="stories" href="/stories" data-lp-click="lpTabLink" data-lp-args="[&quot;stories&quot;]" data-lp-event>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a4 4 0 0 0-4 4 4 4 0 0 0-4-4z"/></svg>
@@ -77,6 +77,10 @@
       </a>
     </nav>
     <div class="topbar-tools">
+      <button type="button" class="pill" id="globalSearchBtn" data-lp-click="openGlobalSearch" title="全站搜索（快捷键 /）" aria-label="全站搜索">
+        <svg class="lp-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span>搜索</span>
+      </button>
       <div class="user-menu" id="userMenu">
         <button type="button" id="navUserPill" class="pill nav-user-btn user-menu-trigger" data-lp-click="lpToggleUserMenu" data-lp-event title="登录 / 注册账号" aria-label="登录或注册账号" aria-haspopup="false" aria-expanded="false" aria-controls="userMenuPop">
           <span class="user-menu-avatar" aria-hidden="true"></span>
@@ -188,9 +192,10 @@
         <p class="sub" id="ovBriefHint">登录后自动汇总你的 CEFR 等级、累计 XP、连续打卡与已掌握句子；未登录也可直接开始今日一练。</p>
         <div class="biz-briefing-actions">
           <button type="button" class="btn-primary btn-sm" data-lp-click="switchTabByName" data-lp-args="[&quot;daily&quot;]">进入今日一练</button>
-          <button type="button" class="btn-outline btn-sm" data-lp-click="switchTabByName" data-lp-args="[&quot;wordsprint&quot;]">初高中单词速记</button>
-          <button type="button" class="btn-outline btn-sm" data-lp-click="switchTabByName" data-lp-args="[&quot;cetsprint&quot;]">大学 4-6 级速记</button>
+          <button type="button" class="btn-outline btn-sm" data-lp-click="openWordSprintStage" data-lp-args="[&quot;all&quot;]">初高中单词速记</button>
+          <button type="button" class="btn-outline btn-sm" data-lp-click="openWordSprintStage" data-lp-args="[&quot;cet46&quot;]">四六级 · GRE · 托福速记</button>
           <button type="button" class="btn-ghost btn-sm" data-lp-click="scrollToLeaderboard">查看排行榜</button>
+          <button type="button" class="btn-ghost btn-sm" data-lp-click="shareCheckInPoster">生成打卡海报</button>
         </div>
       </div>
       <div class="biz-kpi-grid" id="overviewKpis">
@@ -238,15 +243,15 @@
           <strong class="rc-val" id="rcDueCount">0 词</strong>
           <span class="rc-sub" id="rcDueSub">点击立即清零今日复习 →</span>
         </button>
-        <button type="button" class="rc-card" data-lp-click="switchTabByName" data-lp-args="[&quot;wordsprint&quot;]">
+        <button type="button" class="rc-card" data-lp-click="openWordSprintStage" data-lp-args="[&quot;all&quot;]">
           <span class="rc-kicker">初高中 5000+ 速记</span>
           <strong class="rc-val" id="rcTotalScheduled">0 词已调度</strong>
           <span class="rc-sub">4 选 1 双向测验 · 例句文章联动 →</span>
         </button>
-        <button type="button" class="rc-card" data-lp-click="switchTabByName" data-lp-args="[&quot;cetsprint&quot;]">
-          <span class="rc-kicker">大学 4-6 级速记</span>
-          <strong class="rc-val">CET-4 / CET-6</strong>
-          <span class="rc-sub">四六级高频考纲词沉浸记忆 →</span>
+        <button type="button" class="rc-card" data-lp-click="openWordSprintStage" data-lp-args="[&quot;cet46&quot;]">
+          <span class="rc-kicker">考试词库速记</span>
+          <strong class="rc-val">CET · GRE · TOEFL</strong>
+          <span class="rc-sub">四六级 / GRE / 托福核心词沉浸记忆 →</span>
         </button>
         <button type="button" class="rc-card" data-lp-click="switchTabByName" data-lp-args="[&quot;dictation&quot;]">
           <span class="rc-kicker">生词本待巩固</span>
@@ -460,17 +465,17 @@
     </div>
   </section>
 
-  <!-- ===================== TAB: WORD LISTS (初高中词表) ===================== -->
+  <!-- ===================== TAB: WORD LISTS (考纲与考试词表) ===================== -->
   <section id="tab-wordlists" class="tab-panel">
     <div class="wordlist-shell">
       <div class="card wordlist-head">
         <div class="wordlist-head-copy">
-          <span class="wordlist-eyebrow">WORD LISTS · 初高中词表</span>
-          <h2>初中英语 3000 词 · 高中英语 5000 词</h2>
-          <p class="sub">按课标学段整理的核心词表：英美音标、词性释义、常用搭配与例句，支持按字母浏览与关键词检索。</p>
+          <span class="wordlist-eyebrow">WORD LISTS · 考纲与考试词表</span>
+          <h2>初中 · 高中 · 四级 · 六级 · GRE · 托福</h2>
+          <p class="sub">按学段与考试整理的核心词表：英美音标、词性释义、常用搭配与例句，支持按字母浏览与关键词检索。</p>
         </div>
         <div class="row au-gap-8">
-          <a class="btn-primary btn-sm" href="/wordsprint" data-lp-click="lpTabLink" data-lp-args="[&quot;wordsprint&quot;]" data-lp-event>进入 5000+ 单词速记 →</a>
+          <a class="btn-primary btn-sm" href="/wordsprint" data-lp-click="lpTabLink" data-lp-args="[&quot;wordsprint&quot;]" data-lp-event>进入单词速记 →</a>
           <button type="button" id="wordListRefreshBtn" class="btn-outline btn-sm" data-lp-click="loadWordListCatalog" data-lp-args="[true]">
             <svg class="lp-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3"/><path d="M20 20v-4h-4"/></svg>
             刷新词表
@@ -489,6 +494,9 @@
             <p class="sub au-mb-0" id="wordListMeta"></p>
           </div>
           <button type="button" class="btn-ghost btn-sm" data-lp-click="closeWordListBrowser">返回词表列表</button>
+          <button type="button" class="btn-outline btn-sm" data-lp-click="exportWordList" data-lp-args="[&quot;csv&quot;]">导出 CSV</button>
+          <button type="button" class="btn-outline btn-sm" data-lp-click="exportWordList" data-lp-args="[&quot;anki&quot;]">导出 Anki</button>
+          <button type="button" class="btn-primary btn-sm" data-lp-click="sprintCurrentWordList">速记这册</button>
         </div>
         <div class="row wordlist-toolbar">
           <div class="search-box">
@@ -526,7 +534,7 @@
     </div>
   </section>
 
-  <!-- ===================== TAB: WORD SPRINT (初高中单词快速记忆) ===================== -->
+  <!-- ===================== TAB: WORD SPRINT (单词快速记忆) ===================== -->
   <section id="tab-wordsprint" class="tab-panel">
     <div class="ws-shell">
       <div class="card ws-top-bar">
@@ -538,10 +546,13 @@
           <div class="ws-stats-pill" id="wsStatsPill">加载词库中…</div>
         </div>
         <div class="ws-controls">
-          <div class="seg" id="wsStageSeg" role="group" aria-label="学段筛选">
+          <div class="seg seg-wrap" id="wsStageSeg" role="group" aria-label="词库筛选">
             <button type="button" class="active" data-stage="all" data-lp-click="setWordSprintStage" data-lp-args="[&quot;all&quot;]">全部 5000+</button>
             <button type="button" data-stage="junior" data-lp-click="setWordSprintStage" data-lp-args="[&quot;junior&quot;]">初中词汇</button>
             <button type="button" data-stage="senior" data-lp-click="setWordSprintStage" data-lp-args="[&quot;senior&quot;]">高中词汇</button>
+            <button type="button" data-stage="cet46" data-lp-click="setWordSprintStage" data-lp-args="[&quot;cet46&quot;]">4-6 级</button>
+            <button type="button" data-stage="gre" data-lp-click="setWordSprintStage" data-lp-args="[&quot;gre&quot;]">GRE</button>
+            <button type="button" data-stage="toefl" data-lp-click="setWordSprintStage" data-lp-args="[&quot;toefl&quot;]">托福</button>
           </div>
           <div class="search-box ws-search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -556,6 +567,7 @@
               <button type="button" data-mode="seq" data-lp-click="setWordSprintMode" data-lp-args="[&quot;seq&quot;]">顺序速记</button>
               <button type="button" data-mode="random" data-lp-click="setWordSprintMode" data-lp-args="[&quot;random&quot;]">随机抽取</button>
               <button type="button" data-mode="due" data-lp-click="setWordSprintMode" data-lp-args="[&quot;due&quot;]">FSRS 到期</button>
+              <button type="button" data-mode="wrong" data-lp-click="setWordSprintMode" data-lp-args="[&quot;wrong&quot;]">只练错词</button>
             </div>
             <div id="wsLetters" class="wordlist-letters" role="group" aria-label="按首字母快跳"></div>
           </div>
@@ -652,9 +664,45 @@
     </div>
   </section>
 
-  <!-- ===================== TAB: CET WORD SPRINT (大学 4-6 级单词快速记忆) ===================== -->
-  <section id="tab-cetsprint" class="tab-panel">
-    <div id="wsCetHost"></div>
+  <!-- ===================== TAB: WORDBOOK (生词本) ===================== -->
+  <section id="tab-wordbook" class="tab-panel">
+    <div class="wordlist-shell">
+      <div class="card wordlist-head">
+        <div class="wordlist-head-copy">
+          <span class="wordlist-eyebrow">WORDBOOK · 生词本</span>
+          <h2>我的生词本</h2>
+          <p class="sub">听写答错与手动收藏的单词集中在这里：可搜索、标记掌握、逐个复习，并导出为 CSV / Anki 卡片；登录后自动在设备间同步。</p>
+        </div>
+        <div class="row au-gap-8">
+          <button type="button" class="btn-primary btn-sm" data-lp-click="startWordbookReview">逐个复习</button>
+          <button type="button" class="btn-outline btn-sm" data-lp-click="exportWordbookCsv">导出 CSV</button>
+          <button type="button" class="btn-outline btn-sm" data-lp-click="exportWordbookAnki">导出 Anki</button>
+          <button type="button" class="btn-ghost btn-sm" data-lp-click="clearWordbookAll">清空</button>
+        </div>
+      </div>
+      <div class="card" id="wordbookStats"></div>
+      <div class="card" id="wordbookReviewBox" hidden></div>
+      <div class="card wordlist-browser">
+        <div class="section-head">
+          <div>
+            <h3>生词列表</h3>
+            <p class="sub au-mb-0" id="wordbookCount"></p>
+          </div>
+          <div class="seg seg-sm" id="wordbookFilterSeg" role="group" aria-label="掌握状态筛选">
+            <button type="button" class="active" data-filter="all" data-lp-click="setWordbookFilter" data-lp-args="[&quot;all&quot;]">全部</button>
+            <button type="button" data-filter="learning" data-lp-click="setWordbookFilter" data-lp-args="[&quot;learning&quot;]">待巩固</button>
+            <button type="button" data-filter="mastered" data-lp-click="setWordbookFilter" data-lp-args="[&quot;mastered&quot;]">已掌握</button>
+          </div>
+        </div>
+        <div class="row wordlist-toolbar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="wordbookSearch" type="search" placeholder="搜索单词或释义…" data-lp-input="applyWordbookSearch" aria-label="搜索生词本" />
+          </div>
+        </div>
+        <div id="wordbookList" aria-live="polite"></div>
+      </div>
+    </div>
   </section>
 
   <!-- ===================== TAB: STORIES ===================== -->
@@ -1065,6 +1113,7 @@ AI 工具接入（MCP）
               <div class="admin-nav-group-body">
                 <button type="button" id="adminTab-announcements" role="tab" aria-controls="adminContent" aria-selected="false" tabindex="-1" class="admin-nav-item" data-admin-section="announcements">站点公告</button>
                 <button type="button" id="adminTab-content" role="tab" aria-controls="adminContent" aria-selected="false" tabindex="-1" class="admin-nav-item" data-admin-section="content">内容校对</button>
+                <button type="button" id="adminTab-wordlists" role="tab" aria-controls="adminContent" aria-selected="false" tabindex="-1" class="admin-nav-item" data-admin-section="wordlists">词表与词组扩展</button>
               </div>
             </div>
             <div class="admin-nav-group" data-admin-group="site">
@@ -1135,6 +1184,15 @@ AI 工具接入（MCP）
         <div class="list-meta">
           <span id="lessonCount" class="muted"></span>
           <button class="btn-ghost btn-sm" id="clearFilterBtn" data-lp-click="resetLessonFilters" hidden>清除筛选</button>
+        </div>
+        <div class="card au-mt-10" id="storyLessonCard">
+          <h3 class="account-section-title">从绘本生成精听课</h3>
+          <p class="small muted">课程只有内置的几十句；这里可以把任意一本绘本的句子变成一节临时精听课（登录后可保存到我的课程）。</p>
+          <div class="row au-gap-8">
+            <select id="storyLessonSelect" aria-label="选择绘本"><option value="">选择绘本…</option></select>
+            <button type="button" class="btn-primary btn-sm" data-lp-click="generateStoryLesson">生成课程</button>
+          </div>
+          <div class="small muted au-mt-6" id="storyLessonHint"></div>
         </div>
         <div id="lessonList" aria-live="polite">
           <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
@@ -1417,6 +1475,8 @@ AI 工具接入（MCP）
       <p class="sub" style="margin-bottom:0;">配置集中在这里：个人资料、朗读音色、密码与登录安全。学习记录与能力档案在「档案」页查看。</p>
     </div>
 
+    <div class="card" id="profilePlanCard"></div>
+
     <div class="account-grid" id="profileConfigGrid">
         <!-- 左栏：资料与偏好 -->
         <div>
@@ -1689,6 +1749,21 @@ AI 工具接入（MCP）
 <!-- ===================== ADMIN: GENERIC MODAL (user detail / edit / reset) ===================== -->
 <div class="onboard-backdrop" id="adminModal" role="dialog" aria-modal="true" tabindex="-1" hidden data-admin-backdrop="close-modal">
   <div class="onboard-modal admin-modal" id="adminModalBody"></div>
+</div>
+
+<!-- ===================== GLOBAL SEARCH ===================== -->
+<div class="onboard-backdrop" id="globalSearchOverlay" role="dialog" aria-modal="true" aria-label="全站搜索" tabindex="-1" hidden>
+  <div class="onboard-modal gs-modal">
+    <div class="onboard-top">
+      <strong>全站搜索</strong>
+      <button type="button" class="btn-ghost btn-sm" data-lp-click="closeGlobalSearch">关闭</button>
+    </div>
+    <div class="search-box gs-search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input id="globalSearchInput" type="search" placeholder="搜索单词、中文释义、绘本或课程句子…" data-lp-input="onGlobalSearchInput" aria-label="全站搜索" />
+    </div>
+    <div id="globalSearchResults" class="gs-results"></div>
+  </div>
 </div>
 
 <!-- ===================== ADMIN: PICTURE-BOOK CONTENT EDITOR ===================== -->

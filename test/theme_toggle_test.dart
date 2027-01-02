@@ -153,6 +153,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(switchFinder);
+      await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
 
       final controller = tester

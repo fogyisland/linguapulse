@@ -8,6 +8,7 @@ import '../../core/services/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import 'about_content.dart';
 import 'about_service.dart';
+import 'encrypted_donation_qr.dart';
 
 /// "关于项目" page shared by every client target (Android phone, Android
 /// tablet, Windows desktop and iOS).
@@ -830,28 +831,78 @@ class _DonationBlock extends StatelessWidget {
               borderRadius: AppTheme.borderRadius,
               border: Border.all(color: AppTheme.border(context)),
             ),
-            child: Image.network(
-              _qrUrl,
-              width: 168,
-              height: 168,
-              fit: BoxFit.contain,
-              loadingBuilder: (context, child, progress) {
-                if (progress == null) return child;
-                return const SizedBox(
-                  width: 168,
-                  height: 168,
-                  child: Center(child: CircularProgressIndicator()),
-                );
-              },
-              errorBuilder: (context, error, stackTrace) => const SizedBox(
-                width: 168,
-                height: 168,
-                child: Center(child: Text('收款码加载失败')),
-              ),
-            ),
+            child: _EncryptedQrImage(fallbackUrl: _qrUrl),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Renders the tamper-proof encrypted bundled WeChat QR code (verified via
+/// HMAC-SHA256 in memory), falling back to [fallbackUrl] only if the asset
+/// cannot be loaded.
+class _EncryptedQrImage extends StatefulWidget {
+  const _EncryptedQrImage({required this.fallbackUrl});
+
+  final String fallbackUrl;
+
+  @override
+  State<_EncryptedQrImage> createState() => _EncryptedQrImageState();
+}
+
+class _EncryptedQrImageState extends State<_EncryptedQrImage> {
+  late final Future<Uint8List?> _bytesFuture =
+      EncryptedDonationQr.loadVerifiedBytes();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Uint8List?>(
+      future: _bytesFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const SizedBox(
+            width: 168,
+            height: 168,
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        final bytes = snapshot.data;
+        if (bytes != null && bytes.isNotEmpty) {
+          return Image.memory(
+            bytes,
+            width: 168,
+            height: 168,
+            fit: BoxFit.contain,
+          );
+        }
+        if (widget.fallbackUrl.isEmpty) {
+          return const SizedBox(
+            width: 168,
+            height: 168,
+            child: Center(child: Text('收款码校验失败')),
+          );
+        }
+        return Image.network(
+          widget.fallbackUrl,
+          width: 168,
+          height: 168,
+          fit: BoxFit.contain,
+          loadingBuilder: (context, child, progress) {
+            if (progress == null) return child;
+            return const SizedBox(
+              width: 168,
+              height: 168,
+              child: Center(child: CircularProgressIndicator()),
+            );
+          },
+          errorBuilder: (context, error, stackTrace) => const SizedBox(
+            width: 168,
+            height: 168,
+            child: Center(child: Text('收款码加载失败')),
+          ),
+        );
+      },
     );
   }
 }

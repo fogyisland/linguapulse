@@ -73,3 +73,17 @@ if (state.token) {
   }
 }
 dismissBootScreen();
+
+// PWA: register the offline shell. Registration failures never break the page.
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch((err) => {
+      console.warn('service worker registration failed:', err && err.message ? err.message : err);
+    });
+  });
+}
+
+// Global search shortcut (/).
+if (typeof document !== 'undefined' && typeof onGlobalSearchKeydown === 'function') {
+  document.addEventListener('keydown', onGlobalSearchKeydown);
+}

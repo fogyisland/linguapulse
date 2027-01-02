@@ -33,6 +33,9 @@ class WordSprintEntry {
   }
 
   String get stageLabel {
+    if (stages.contains('gre') && stages.contains('toefl')) return 'GRE · 托福';
+    if (stages.contains('gre')) return 'GRE 核心';
+    if (stages.contains('toefl')) return '托福核心';
     if (stages.contains('cet4') && stages.contains('cet6')) return '四级 · 六级';
     if (stages.contains('cet4')) return '大学四级';
     if (stages.contains('cet6')) return '大学六级';
@@ -41,6 +44,23 @@ class WordSprintEntry {
     if (stages.contains('senior')) return '高中核心';
     return '考纲词汇';
   }
+
+  Map<String, dynamic> toJson() => {
+        'word': word,
+        'phonetic': phonetic,
+        'phoneticUk': phoneticUk,
+        'phoneticUs': phoneticUs,
+        'stages': stages,
+        'translations': [
+          for (final t in translations) {'pos': t.pos, 'mean': t.mean},
+        ],
+        'phrases': [
+          for (final p in phrases) {'phrase': p.phrase, 'mean': p.mean},
+        ],
+        'examples': [
+          for (final e in examples) {'en': e.en, 'zh': e.zh},
+        ],
+      };
 
   factory WordSprintEntry.fromJson(Map<String, dynamic> json) {
     final rawTrans = json['translations'] as List<dynamic>? ?? const [];
@@ -150,14 +170,49 @@ class WordSprintService {
     );
   }
 
-  Future<WordSprintContext> fetchContext(String baseUrl, String word) async {
+  /// Batch lookup for the wordbook workspace: resolves dictionary entries for
+  /// many words in one request (`POST /api/wordlists/lookup`, ≤200 words).
+  Future<List<WordSprintEntry>> lookupWords(
+    String baseUrl,
+    List<String> words,
+  ) async {
+    if (words.isEmpty) return const [];
+    final trimmed = baseUrl.replaceAll(RegExp(r'/+$'), '');
+    final res = await _client
+        .post(
+          Uri.parse('$trimmed/api/wordlists/lookup'),
+          headers: const {'Content-Type': 'application/json'},
+          body: jsonEncode({'words': words.take(200).toList()}),
+        )
+        .timeout(const Duration(seconds: 12));
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw Exception('词条查询失败 (${res.statusCode})');
+    }
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final rawItems = data['items'] as List<dynamic>? ?? const [];
+    return rawItems
+        .whereType<Map>()
+        .map((m) => WordSprintEntry.fromJson(Map<String, dynamic>.from(m)))
+        .toList(growable: false);
+  }
+
+  /// [stage] scopes the related words to the pool being studied; an empty
+  /// value keeps the legacy "search every list" behaviour.
+  Future<WordSprintContext> fetchContext(
+    String baseUrl,
+    String word, {
+    String stage = '',
+  }) async {
     final trimmed = baseUrl.replaceAll(RegExp(r'/+$'), '');
     final uri = Uri.parse('$trimmed/api/wordlists/context').replace(
-      queryParameters: {'word': word},
+      queryParameters: {
+        'word': word,
+        if (stage.trim().isNotEmpty) 'stage': stage.trim(),
+      },
     );
     final res = await _client.get(uri).timeout(const Duration(seconds: 12));
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      return const WordSprintContext();
+      throw Exception('词库详情请求失败 (${res.statusCode})');
     }
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     final rawEntry = data['entry'];

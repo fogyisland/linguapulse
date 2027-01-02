@@ -1,21 +1,93 @@
 /**
- * Dedicated "初高中单词快速记忆" (/wordsprint) workspace.
+ * "单词快速记忆" (/wordsprint) workspace.
  *
- * Merges the Junior (3000) and Senior (5000) curated word lists into a single
- * 5,000+ word rapid-memory stream:
+ * One rapid-memory stream over every curated word list. The stage filter
+ * switches between 初高中 5000+ (junior + senior), 大学 4-6 级 (CET-4 / CET-6),
+ * GRE and TOEFL:
  *   - Top hero card: focused word, UK/US phonetics, pronunciation, FSRS 4-level
  *     scheduling (Again / Hard / Good / Easy), and quick spelling self-test.
  *   - Bottom context panels: real example sentences, matching story/article
  *     passages, common phrases, and associative related words.
  */
 
-const WORD_SPRINT_MODES = ['smart', 'seq', 'random', 'due'];
+const WORD_SPRINT_MODES = ['smart', 'seq', 'random', 'due', 'wrong'];
+
+/**
+ * Stage filters of the sprint workspace. Ids are the `stage` values accepted
+ * by `/api/wordlists/all/entries` (`all` = junior + senior, `cet46` = CET-4 +
+ * CET-6); `label` is the chip text, `eyebrow` / `title` the header copy.
+ */
+const WORD_SPRINT_STAGES = [
+  {
+    id: 'all',
+    label: '全部 5000+',
+    eyebrow: 'RAPID MEMORY · 初高中单词快速记忆',
+    title: '5000+ 考纲词汇沉浸速记',
+  },
+  {
+    id: 'junior',
+    label: '初中词汇',
+    eyebrow: 'RAPID MEMORY · 初中单词快速记忆',
+    title: '初中 3000 考纲词汇沉浸速记',
+  },
+  {
+    id: 'senior',
+    label: '高中词汇',
+    eyebrow: 'RAPID MEMORY · 高中单词快速记忆',
+    title: '高中 5000 考纲词汇沉浸速记',
+  },
+  {
+    id: 'cet46',
+    label: '4-6 级',
+    eyebrow: 'CET-4 / CET-6 · 大学四六级单词快速记忆',
+    title: '大学 4-6 级核心词汇沉浸速记',
+  },
+  {
+    id: 'gre',
+    label: 'GRE',
+    eyebrow: 'GRE · 核心词汇快速记忆',
+    title: 'GRE 核心词汇沉浸速记',
+  },
+  {
+    id: 'toefl',
+    label: '托福',
+    eyebrow: 'TOEFL · 托福核心词汇快速记忆',
+    title: '托福 TOEFL 核心词汇沉浸速记',
+  },
+];
+
+/** localStorage key holding the last stage filter the learner picked. */
+const WS_STAGE_STORAGE_KEY = 'lp_ws_stage';
+
+/** localStorage key holding the quick-quiz preference (`card` = 纯卡片). */
+const WS_QUIZ_STORAGE_KEY = 'lp_ws_quiz';
+
+/**
+ * Stage ids merged into the 4-6 级 filter. Old deep links and saved
+ * preferences still resolve to the merged pool instead of falling back to 全部.
+ */
+const WS_MERGED_STAGES = { cet4: 'cet46', cet6: 'cet46' };
+
+/** Maps a raw stage id onto a current one; unknown ids become `all`. */
+function wsNormalizeStage(stage) {
+  const id = String(stage || '').trim().toLowerCase();
+  const mapped = WS_MERGED_STAGES[id] || id;
+  return WORD_SPRINT_STAGES.some((item) => item.id === mapped) ? mapped : 'all';
+}
 
 const wordSprintState = {
-  group: 'school',
-  stage: 'all',
+  stage: (() => {
+    try {
+      return wsNormalizeStage(localStorage.getItem(WS_STAGE_STORAGE_KEY));
+    } catch {
+      return 'all';
+    }
+  })(),
+  // Set when the stage changed but the pool has not been refetched yet (the
+  // tab loader consumes it so entering the workspace always shows the right list).
+  stageDirty: false,
   // Smart review (default): today's seen words never repeat; the rest of the
-  // queue is a weighted random mix of ~7 new words, 3 previously-failed words
+  // queue is a weighted random mix of ~7 new words, 2 previously-failed words
   // (highest error rate first) and 1 mastered word. Persisted via lp_ws_mode.
   mode: (() => {
     try {
@@ -28,6 +100,8 @@ const wordSprintState = {
   letter: '',
   query: '',
   page: 1,
+  smartPoolStartPage: 1,
+  smartServerTotal: 0,
   pageSize: 120,
   total: 0,
   letters: [],
@@ -37,11 +111,25 @@ const wordSprintState = {
   spellOpen: false,
   loading: false,
   loadedOnce: false,
+  pageRequestId: 0,
   contextRequestId: 0,
   searchTimer: null,
   keyBound: false,
-  quickQuizEnabled: true,
-  quizDir: 'mixed',
+  quickQuizEnabled: (() => {
+    try {
+      return localStorage.getItem(WS_QUIZ_STORAGE_KEY) !== 'card';
+    } catch {
+      return true;
+    }
+  })(),
+  quizDir: (() => {
+    try {
+      const saved = localStorage.getItem(WS_QUIZ_STORAGE_KEY);
+      return saved === 'en2zh' || saved === 'zh2en' || saved === 'mixed' ? saved : 'mixed';
+    } catch {
+      return 'mixed';
+    }
+  })(),
   quizActiveDir: 'en2zh',
   quizOptions: [],
   quizAnswered: false,
@@ -54,11 +142,20 @@ function wsEscRegex(str) {
 }
 
 function wsHighlightWord(text, word) {
-  const safe = esc(text || '');
+  const raw = String(text || '');
   const clean = String(word || '').trim();
-  if (!clean) return safe;
-  const re = new RegExp('\\b(' + wsEscRegex(esc(clean)) + '[a-z]*)\\b', 'gi');
-  return safe.replace(re, '<mark class="ws-highlight">$1</mark>');
+  if (!clean) return esc(raw);
+  const re = new RegExp('\\b(' + wsEscRegex(clean) + '[a-z]*)\\b', 'gi');
+  let out = '';
+  let last = 0;
+  for (const m of raw.matchAll(re)) {
+    const idx = m.index || 0;
+    if (idx > last) out += esc(raw.slice(last, idx));
+    out += '<mark class="ws-highlight">' + esc(m[0]) + '</mark>';
+    last = idx + m[0].length;
+  }
+  if (last < raw.length) out += esc(raw.slice(last));
+  return out;
 }
 
 function wsCurrentEntry() {
@@ -71,11 +168,17 @@ function wsCurrentEntry() {
 
 const WS_SEEN_STORAGE_KEY = 'lp_ws_seen_v1';
 
+function wsTodayKey() {
+  if (typeof todayKey === 'function') return todayKey();
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
 /** Reads the day-scoped set of words already shown today. The entry resets
  *  itself when the calendar day changes, so "today" never leaks across days. */
 function wsSeenTodayWords() {
   try {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = wsTodayKey();
     const raw = JSON.parse(localStorage.getItem(WS_SEEN_STORAGE_KEY) || 'null');
     if (raw && raw.day === today && raw.words && typeof raw.words === 'object') {
       return raw.words;
@@ -91,7 +194,7 @@ function wsMarkSeenToday(word) {
   const key = String(word || '').trim().toLowerCase();
   if (!key) return;
   try {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = wsTodayKey();
     const words = wsSeenTodayWords();
     if (!words[key]) {
       words[key] = 1;
@@ -109,7 +212,7 @@ function wsWasSeenToday(word) {
   if (wsSeenTodayWords()[key]) return true;
   if (typeof loadFsrsCards === 'function') {
     const card = loadFsrsCards()['vocab:' + key] || loadFsrsCards()['wordbook:' + key];
-    if (card && card.lastReviewedAt === new Date().toISOString().slice(0, 10)) return true;
+    if (card && card.lastReviewedAt === wsTodayKey()) return true;
   }
   return false;
 }
@@ -162,7 +265,7 @@ function wsSplitSmartBuckets(items, cards) {
 
 /**
  * Interleaves the buckets into one queue: every slot draws a bucket with
- * probability 7/11, 3/11, 1/11 (new : failed : mastered) - the mix lands at
+ * probability 7/10, 2/10, 1/10 (new : failed : mastered) - the mix lands at
  * random positions ("不定期") instead of blocked runs. A bucket that runs
  * dry hands its weight to the others, so a profile without history degrades
  * to plain catalogue order.
@@ -196,87 +299,150 @@ function wsSmartOrderItems(items) {
   const { fresh, failed, mastered } = wsSplitSmartBuckets(items, cards);
   return wsInterleaveByWeight([
     { weight: 7, queue: fresh },
-    { weight: 3, queue: failed },
+    { weight: 2, queue: failed },
     { weight: 1, queue: mastered },
   ]);
 }
 
+/** Badge text of a single list stage. */
+const WS_STAGE_BADGES = {
+  junior: '初中核心',
+  senior: '高中核心',
+  cet4: '大学四级 CET-4',
+  cet6: '大学六级 CET-6',
+  gre: 'GRE 核心',
+  toefl: '托福 TOEFL 核心',
+};
+
+/**
+ * Badge text for one entry. A word can belong to several lists, so the stage
+ * the learner is studying right now wins; otherwise the most advanced list the
+ * word appears in is used.
+ */
 function wsStageLabel(stages) {
   const list = Array.isArray(stages) ? stages : [];
+  if (!list.length) return '考纲词汇';
+  const current = wordSprintState.stage;
+  if (current === 'cet46' && list.includes('cet4') && list.includes('cet6')) {
+    return '四级 · 六级核心';
+  }
+  if (WS_STAGE_BADGES[current] && list.includes(current)) return WS_STAGE_BADGES[current];
   if (list.includes('cet4') && list.includes('cet6')) return '四级 · 六级核心';
-  if (list.includes('cet4')) return '大学四级 CET-4';
-  if (list.includes('cet6')) return '大学六级 CET-6';
   if (list.includes('junior') && list.includes('senior')) return '初中 · 高中必考';
-  if (list.includes('junior')) return '初中核心';
-  if (list.includes('senior')) return '高中核心';
+  for (const id of ['gre', 'toefl', 'cet6', 'cet4', 'senior', 'junior']) {
+    if (list.includes(id)) return WS_STAGE_BADGES[id];
+  }
   return '考纲词汇';
 }
 
-function wsApplyGroupLayout(group) {
-  const targetGroup = group === 'cet' ? 'cet' : 'school';
-  const changed = wordSprintState.group !== targetGroup;
-  wordSprintState.group = targetGroup;
-
-  const shell = typeof document !== 'undefined' ? document.querySelector('.ws-shell') : null;
-  const schoolTab = $id('tab-wordsprint');
-  const cetHost = $id('wsCetHost');
-  if (shell) {
-    if (targetGroup === 'cet' && cetHost && shell.parentElement !== cetHost) {
-      cetHost.appendChild(shell);
-    } else if (targetGroup === 'school' && schoolTab && shell.parentElement !== schoolTab) {
-      schoolTab.appendChild(shell);
-    }
+function wsPersistStage(stage) {
+  try {
+    localStorage.setItem(WS_STAGE_STORAGE_KEY, stage);
+  } catch (err) {
+    console.warn('word sprint stage persist failed:', err && err.message ? err.message : err);
   }
+}
 
+/**
+ * Reads a `?stage=` deep link (legacy /cetsprint redirect, shared links).
+ * Unknown ids are ignored so a hand-edited URL never breaks the workspace.
+ */
+function wsStageFromUrl() {
+  try {
+    if (typeof window === 'undefined' || !window.location || !window.location.search) return '';
+    if (typeof URLSearchParams === 'undefined') return '';
+    const raw = String(new URLSearchParams(window.location.search).get('stage') || '')
+      .trim()
+      .toLowerCase();
+    if (!raw) return '';
+    const mapped = WS_MERGED_STAGES[raw] || raw;
+    return WORD_SPRINT_STAGES.some((item) => item.id === mapped) ? mapped : '';
+  } catch (err) {
+    console.warn('word sprint stage url read failed:', err && err.message ? err.message : err);
+    return '';
+  }
+}
+
+/** Keeps `?stage=` in sync so the picked filter survives a reload or a share. */
+function wsSyncStageToUrl(stage) {
+  try {
+    if (typeof window === 'undefined' || !window.location || !window.history) return;
+    if (typeof window.history.replaceState !== 'function') return;
+    if (window.location.pathname !== '/wordsprint') return;
+    const params = new URLSearchParams(window.location.search);
+    if (stage === 'all') params.delete('stage');
+    else params.set('stage', stage);
+    const search = params.toString();
+    window.history.replaceState(
+      window.history.state,
+      '',
+      '/wordsprint' + (search ? '?' + search : ''),
+    );
+  } catch (err) {
+    console.warn('word sprint stage url sync failed:', err && err.message ? err.message : err);
+  }
+}
+
+/** Syncs the stage segment and the header copy with the current stage. */
+function wsApplyStageLayout() {
+  const stage = wsNormalizeStage(wordSprintState.stage);
+  wordSprintState.stage = stage;
+  const meta = WORD_SPRINT_STAGES.find((item) => item.id === stage) || WORD_SPRINT_STAGES[0];
   const eyebrow = $id('wsEyebrow');
   const title = $id('wsMainTitle');
+  if (eyebrow) eyebrow.textContent = meta.eyebrow;
+  if (title) title.textContent = meta.title;
   const seg = $id('wsStageSeg');
-  if (targetGroup === 'cet') {
-    if (eyebrow) eyebrow.textContent = 'CET-4 / CET-6 · 大学四六级单词快速记忆';
-    if (title) title.textContent = '大学 4-6 级核心词汇沉浸速记';
-    if (seg) {
-      seg.innerHTML =
-        '<button type="button" class="active" data-stage="cet46" data-lp-click="setWordSprintStage" data-lp-args="[&quot;cet46&quot;]">全部 4-6 级</button>' +
-        '<button type="button" data-stage="cet4" data-lp-click="setWordSprintStage" data-lp-args="[&quot;cet4&quot;]">大学四级</button>' +
-        '<button type="button" data-stage="cet6" data-lp-click="setWordSprintStage" data-lp-args="[&quot;cet6&quot;]">大学六级</button>';
-    }
-    if (changed || !['cet46', 'cet4', 'cet6'].includes(wordSprintState.stage)) {
-      wordSprintState.stage = 'cet46';
-    }
-  } else {
-    if (eyebrow) eyebrow.textContent = 'RAPID MEMORY · 初高中单词快速记忆';
-    if (title) title.textContent = '5000+ 考纲词汇沉浸速记';
-    if (seg) {
-      seg.innerHTML =
-        '<button type="button" class="active" data-stage="all" data-lp-click="setWordSprintStage" data-lp-args="[&quot;all&quot;]">全部 5000+</button>' +
-        '<button type="button" data-stage="junior" data-lp-click="setWordSprintStage" data-lp-args="[&quot;junior&quot;]">初中词汇</button>' +
-        '<button type="button" data-stage="senior" data-lp-click="setWordSprintStage" data-lp-args="[&quot;senior&quot;]">高中词汇</button>';
-    }
-    if (changed || !['all', 'junior', 'senior'].includes(wordSprintState.stage)) {
-      wordSprintState.stage = 'all';
+  if (seg && seg.querySelectorAll) {
+    for (const btn of seg.querySelectorAll('button')) {
+      btn.classList.toggle('active', btn.dataset.stage === stage);
     }
   }
+}
+
+/**
+ * Switches the active stage and resets every filter that belonged to the old
+ * pool (letter chips and keyword are pool-specific).
+ */
+function wsSetStageState(stage) {
+  const next = wsNormalizeStage(stage);
+  const changed = next !== wordSprintState.stage;
+  wordSprintState.stage = next;
+  wordSprintState.letter = '';
+  wordSprintState.query = '';
+  wordSprintState.smartPoolStartPage = 1;
+  wordSprintState.smartExhausted = false;
+  wordSprintState.stageDirty = true;
+  const search = $id('wsSearchInput');
+  if (search) search.value = '';
+  if (changed) wsPersistStage(next);
+  wsApplyStageLayout();
   return changed;
 }
 
-function loadWordSprint(force, group) {
+function loadWordSprint(force) {
   if (!wordSprintState.keyBound && typeof document !== 'undefined') {
     wordSprintState.keyBound = true;
     document.addEventListener('keydown', onWordSprintKeydown);
   }
-  const groupChanged = wsApplyGroupLayout(group || wordSprintState.group);
-  if (groupChanged) {
-    wordSprintState.letter = '';
-    wordSprintState.query = '';
-    const search = $id('wsSearchInput');
-    if (search) search.value = '';
+  // A deep link must not override a stage an entry point just selected
+  // (`openWordSprintStage` marks the state dirty before switching tabs).
+  if (!wordSprintState.loadedOnce && !wordSprintState.stageDirty) {
+    const urlStage = wsStageFromUrl();
+    if (urlStage) wsSetStageState(urlStage);
+  }
+  wsApplyStageLayout();
+  if (force) {
+    wordSprintState.smartPoolStartPage = 1;
   }
   wsSyncModeButtons();
-  if (wordSprintState.loadedOnce && !force && !groupChanged) {
+  wsSyncQuizButtons();
+  if (wordSprintState.loadedOnce && !force && !wordSprintState.stageDirty) {
     renderWordSprintCurrent();
     return;
   }
   wordSprintState.loadedOnce = true;
+  wordSprintState.stageDirty = false;
   fetchWordSprintPage(1, 0);
 }
 
@@ -286,7 +452,7 @@ function loadWordSprint(force, group) {
 const WORD_SPRINT_SMART_POOL_PAGES = 10;
 
 async function fetchWordSprintPage(page, targetIndex) {
-  if (wordSprintState.loading) return;
+  const reqId = ++wordSprintState.pageRequestId;
   wordSprintState.loading = true;
   const params = new URLSearchParams();
   params.set('stage', wordSprintState.stage);
@@ -301,13 +467,17 @@ async function fetchWordSprintPage(page, targetIndex) {
     if (wordSprintState.mode === 'smart') {
       // Aggregate the first WORD_SPRINT_SMART_POOL_PAGES pages (the server
       // caps pageSize at 100) into one candidate pool, then order it
-      // client-side: seen-today words dropped, the rest mixed ~7:3:1
+      // client-side: seen-today words dropped, the rest mixed ~7:2:1
       // (new : previously-failed : mastered). The pool covers the
       // alphabetical head of the word list, so
       // stepping past its end refetches - words learned today then drop out
       // and the next unseen slice rotates in.
+      const startPage = wordSprintState.query
+        ? 1
+        : Math.max(1, Number(wordSprintState.smartPoolStartPage) || 1);
       const poolRequests = [];
-      for (let poolPage = 1; poolPage <= WORD_SPRINT_SMART_POOL_PAGES; poolPage++) {
+      for (let offset = 0; offset < WORD_SPRINT_SMART_POOL_PAGES; offset++) {
+        const poolPage = startPage + offset;
         const poolParams = new URLSearchParams(params);
         poolParams.set('page', String(poolPage));
         poolParams.set('pageSize', '100');
@@ -320,6 +490,7 @@ async function fetchWordSprintPage(page, targetIndex) {
         );
       }
       const poolPages = await Promise.all(poolRequests);
+      if (reqId !== wordSprintState.pageRequestId) return;
       const merged = [];
       const mergedWords = new Set();
       for (const result of poolPages) {
@@ -334,18 +505,32 @@ async function fetchWordSprintPage(page, targetIndex) {
         }
       }
       if (!data) throw new Error('词库加载失败');
-      wordSprintState.page = 1;
-      wordSprintState.smartExhausted = merged.length > 0;
-      items = wsSmartOrderItems(merged);
+      const serverTotal = Number(data && data.total) || merged.length;
+      const totalServerPages = Math.max(1, Math.ceil(serverTotal / 100));
+      wordSprintState.smartServerTotal = serverTotal;
+      wordSprintState.page = startPage;
+      // An explicit keyword search must show every match: the smart review
+      // "already seen today" filter would otherwise hide the very word the
+      // learner asked for (related-word chips, shared links, own searches).
+      items = wordSprintState.query ? merged : wsSmartOrderItems(merged);
+      if (!items.length && startPage + WORD_SPRINT_SMART_POOL_PAGES <= totalServerPages) {
+        wordSprintState.smartPoolStartPage = startPage + WORD_SPRINT_SMART_POOL_PAGES;
+        wordSprintState.loading = false;
+        return fetchWordSprintPage(1, 0);
+      }
+      // Only the smart queue can run dry; a search that matched nothing is
+      // "no match", not "today's review is done".
+      wordSprintState.smartExhausted = !wordSprintState.query && merged.length > 0;
       // The progress label uses this as the ordered candidate count.
       wordSprintState.total = items.length;
     } else {
       data = await api('/api/wordlists/all/entries?' + params.toString());
+      if (reqId !== wordSprintState.pageRequestId) return;
       wordSprintState.page = Number(data && data.page) || page;
       wordSprintState.total = Number(data && data.total) || 0;
       items = Array.isArray(data && data.items) ? data.items : [];
       if (wordSprintState.mode === 'due' && typeof loadFsrsCards === 'function') {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = wsTodayKey();
         const cards = loadFsrsCards();
         const due = items.filter((item) => {
           const key = 'wordbook:' + String(item.word || '').toLowerCase();
@@ -353,6 +538,16 @@ async function fetchWordSprintPage(page, targetIndex) {
           return !c || !c.dueDate || c.dueDate <= today;
         });
         if (due.length) items = due;
+      }
+      if (wordSprintState.mode === 'wrong' && typeof loadFsrsCards === 'function') {
+        // Only words the learner actually missed (FSRS lapses > 0). An empty
+        // result is meaningful here, so it is not back-filled with other words.
+        const cards = loadFsrsCards();
+        items = items.filter((item) => {
+          const word = String(item.word || '').toLowerCase();
+          const card = cards['vocab:' + word] || cards['wordbook:' + word];
+          return Boolean(card && (card.lapses || 0) > 0);
+        });
       }
     }
     wordSprintState.letters = Array.isArray(data && data.letters) ? data.letters : [];
@@ -369,12 +564,15 @@ async function fetchWordSprintPage(page, targetIndex) {
     renderWordSprintStats();
     renderWordSprintCurrent();
   } catch (err) {
+    if (reqId !== wordSprintState.pageRequestId) return;
     const titleEl = $id('wsWordTitle');
     if (titleEl) titleEl.textContent = '词库加载失败';
     const box = $id('wsMeaningBox');
     if (box) box.innerHTML = '<div class="small muted">' + esc(err && err.message ? err.message : '请稍后重试') + '</div>';
   } finally {
-    wordSprintState.loading = false;
+    if (reqId === wordSprintState.pageRequestId) {
+      wordSprintState.loading = false;
+    }
   }
 }
 
@@ -496,6 +694,17 @@ function wsBuildQuizOptions(entry, dir) {
   return options;
 }
 
+function wsPersistQuizMode() {
+  try {
+    localStorage.setItem(
+      WS_QUIZ_STORAGE_KEY,
+      wordSprintState.quickQuizEnabled ? wordSprintState.quizDir : 'card',
+    );
+  } catch (err) {
+    console.warn('word sprint quiz persist failed:', err && err.message ? err.message : err);
+  }
+}
+
 function setWordSprintQuizMode(mode) {
   if (mode === 'card') {
     wordSprintState.quickQuizEnabled = false;
@@ -503,6 +712,7 @@ function setWordSprintQuizMode(mode) {
     wordSprintState.quickQuizEnabled = true;
     wordSprintState.quizDir = mode === 'en2zh' || mode === 'zh2en' ? mode : 'mixed';
   }
+  wsPersistQuizMode();
   const activeKey = wordSprintState.quickQuizEnabled ? wordSprintState.quizDir : 'card';
   const seg = $id('wsQuizDirSeg');
   if (seg && seg.querySelectorAll) {
@@ -550,7 +760,19 @@ function renderWordSprintCurrent() {
       // already mastered - the day's smart queue is done.
       if (titleEl) titleEl.textContent = '今日智能复习已完成 ✓';
       if (meaningBox) {
-        meaningBox.innerHTML = '<div class="small muted">今天的词都已学过。下次按「7 新词 : 3 错词 : 1 已会」混合出词，错误率高的词优先，已会的单词也会偶尔回来复习。想现在继续可切换「顺序速记 / 随机抽取」。</div>';
+        meaningBox.innerHTML = '<div class="small muted">今天的词都已学过。下次按「7 新词 : 2 错词 : 1 已会」混合出词，错误率高的词优先，已会的单词也会偶尔回来复习。想现在继续可切换「顺序速记 / 随机抽取」。</div>';
+      }
+      if (progressEl) progressEl.textContent = '0 / 0';
+      if (quizBox) quizBox.hidden = true;
+      if (promptHint) promptHint.hidden = true;
+      return;
+    }
+    if (wordSprintState.mode === 'wrong') {
+      if (titleEl) titleEl.textContent = '当前词池没有错词';
+      if (phoneticsEl) phoneticsEl.innerHTML = '';
+      if (meaningBox) {
+        meaningBox.innerHTML =
+          '<div class="small muted">这个筛选范围内还没有答错过的单词。切回「智能复习」继续刷词，答错的词会自动回到这里。</div>';
       }
       if (progressEl) progressEl.textContent = '0 / 0';
       if (quizBox) quizBox.hidden = true;
@@ -752,7 +974,12 @@ async function loadWordSprintContext(entry) {
   if (extraBody) extraBody.innerHTML = '<div class="small muted">正在整理常用搭配与关联词…</div>';
 
   try {
-    const data = await api('/api/wordlists/context?word=' + encodeURIComponent(entry.word));
+    const data = await api(
+      '/api/wordlists/context?word=' +
+        encodeURIComponent(entry.word) +
+        '&stage=' +
+        encodeURIComponent(wordSprintState.stage),
+    );
     if (reqId !== wordSprintState.contextRequestId) return;
 
     const fullEntry = (data && data.entry) || entry;
@@ -848,14 +1075,21 @@ async function loadWordSprintContext(entry) {
 }
 
 function setWordSprintStage(stage) {
-  wordSprintState.stage = stage || 'all';
-  const seg = $id('wsStageSeg');
-  if (seg && seg.querySelectorAll) {
-    for (const btn of seg.querySelectorAll('button')) {
-      btn.classList.toggle('active', btn.dataset.stage === wordSprintState.stage);
-    }
-  }
+  wsSetStageState(stage);
+  wsSyncStageToUrl(wordSprintState.stage);
+  wordSprintState.stageDirty = false;
   fetchWordSprintPage(1, 0);
+}
+
+/** Opens the sprint workspace on a given stage (overview shortcuts, deep links). */
+function openWordSprintStage(stage) {
+  wsSetStageState(stage);
+  if (typeof switchTabByName === 'function') {
+    // switchTab → loadWordSprint picks up stageDirty and refetches the pool.
+    switchTabByName('wordsprint');
+    return;
+  }
+  loadWordSprint(true);
 }
 
 /** Keeps the mode segment buttons in sync with the persisted state (the
@@ -866,6 +1100,16 @@ function wsSyncModeButtons() {
     for (const btn of seg.querySelectorAll('button')) {
       btn.classList.toggle('active', btn.dataset.mode === wordSprintState.mode);
     }
+  }
+}
+
+/** Same for the quick-quiz segment (4选1 混合 / 英→汉 / 汉→英 / 纯卡片). */
+function wsSyncQuizButtons() {
+  const seg = $id('wsQuizDirSeg');
+  if (!seg || !seg.querySelectorAll) return;
+  const activeKey = wordSprintState.quickQuizEnabled ? wordSprintState.quizDir : 'card';
+  for (const btn of seg.querySelectorAll('button')) {
+    btn.classList.toggle('active', btn.dataset.dir === activeKey);
   }
 }
 
@@ -883,6 +1127,10 @@ function setWordSprintMode(mode) {
 
 function filterWordSprintLetter(letter) {
   wordSprintState.letter = /^[a-z]$/.test(String(letter || '')) ? letter : '';
+  // A new filter starts a fresh smart pool: the previous pool offset belongs
+  // to the unfiltered list and would otherwise page past the filtered result.
+  wordSprintState.smartPoolStartPage = 1;
+  wordSprintState.smartExhausted = false;
   fetchWordSprintPage(1, 0);
 }
 
@@ -891,6 +1139,8 @@ function onWordSprintSearchInput() {
   wordSprintState.searchTimer = setTimeout(() => {
     const input = $id('wsSearchInput');
     wordSprintState.query = input ? String(input.value || '').trim() : '';
+    wordSprintState.smartPoolStartPage = 1;
+    wordSprintState.smartExhausted = false;
     fetchWordSprintPage(1, 0);
   }, 240);
 }
@@ -900,6 +1150,8 @@ function jumpWordSprintTo(word) {
   if (input) input.value = word;
   wordSprintState.query = word;
   wordSprintState.letter = '';
+  wordSprintState.smartPoolStartPage = 1;
+  wordSprintState.smartExhausted = false;
   fetchWordSprintPage(1, 0);
 }
 
@@ -913,8 +1165,12 @@ function stepWordSprint(delta) {
   const next = wordSprintState.index + (Number(delta) || 0);
   if (next >= wordSprintState.items.length) {
     if (wordSprintState.mode === 'smart') {
-      // Pool exhausted: refetching drops the words seen today and rotates in
-      // the next unseen slice, so the queue never dead-ends.
+      const totalServerPages = Math.max(
+        1,
+        Math.ceil((wordSprintState.smartServerTotal || 0) / 100),
+      );
+      const nextStart = wordSprintState.smartPoolStartPage + WORD_SPRINT_SMART_POOL_PAGES;
+      wordSprintState.smartPoolStartPage = nextStart <= totalServerPages ? nextStart : 1;
       fetchWordSprintPage(1, 0);
       return;
     }
@@ -1033,8 +1289,7 @@ function speakWordSprintCurrent() {
 
 function onWordSprintKeydown(event) {
   const tab = $id('tab-wordsprint');
-  const cetTab = $id('tab-cetsprint');
-  const active = (tab && tab.classList.contains('active')) || (cetTab && cetTab.classList.contains('active'));
+  const active = Boolean(tab && tab.classList && tab.classList.contains('active'));
   if (!active) return;
   const tag = event.target && event.target.tagName ? event.target.tagName.toUpperCase() : '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -1046,6 +1301,9 @@ function onWordSprintKeydown(event) {
     stepWordSprint(-1);
   } else if (event.key === ' ') {
     event.preventDefault();
+    if (wordSprintState.quickQuizEnabled && wordSprintState.quizActiveDir === 'zh2en' && !wordSprintState.quizAnswered) {
+      return;
+    }
     speakWordSprintCurrent();
   } else if (event.key >= '1' && event.key <= '4') {
     event.preventDefault();

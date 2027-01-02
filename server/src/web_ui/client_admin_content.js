@@ -186,10 +186,11 @@ async function loadAdminSiteSection() {
     // The voice catalogue loads alongside the site document; if it fails the
     // form still renders with the curated fallback list. AI settings load in
     // the same breath — on failure the card degrades to a reload hint.
-    const [data, catalogResult, aiResult] = await Promise.allSettled([
+    const [data, catalogResult, aiResult, emailResult] = await Promise.allSettled([
       api('/api/admin/site', { signal: controller ? controller.signal : undefined }),
       loadAdminVoiceCatalog(controller),
       api('/api/admin/ai-settings', { signal: controller ? controller.signal : undefined }),
+      api('/api/admin/email-settings', { signal: controller ? controller.signal : undefined }),
     ]);
     if (data.status === 'rejected') throw data.reason;
     const payload = data.value;
@@ -202,12 +203,16 @@ async function loadAdminSiteSection() {
     st.storageType = payload.storageType || 'json';
     st.updatedAt = payload.updatedAt || null;
     st.ai = aiResult.status === 'fulfilled' ? (aiResult.value.ai || null) : null;
+    st.email = emailResult.status === 'fulfilled' ? (emailResult.value.email || null) : null;
     renderAdminSiteSection();
     if (catalogResult.status === 'rejected') {
       console.warn('[admin] voice catalog unavailable, using fallback list', catalogResult.reason);
     }
     if (aiResult.status === 'rejected') {
       console.warn('[admin] ai settings unavailable', aiResult.reason);
+    }
+    if (emailResult.status === 'rejected') {
+      console.warn('[admin] email settings unavailable', emailResult.reason);
     }
   } catch (err) {
     if (err && err.isAborted) return;
@@ -780,6 +785,7 @@ function renderAdminSiteSection() {
   box.innerHTML = adminSiteIdentityPanelHtml(st, site) +
     adminSitePolicyPanelHtml(st, policy, allowRegistration, maintenanceMode, registrationRules) +
     adminAiSettingsPanelHtml(st.ai) +
+    adminEmailSettingsPanelHtml(st.email) +
     adminDonationPanelHtml(st, st.donation || {}, st.donationQr || {}, st.about || {});
 }
 
@@ -863,6 +869,120 @@ async function testAdminAiConnection() {
   } catch (err) {
     if (resultBox) resultBox.textContent = '❌ 连接失败：' + err.message;
     toast('AI 连接测试失败：' + err.message, 'err');
+  }
+}
+
+function adminEmailSettingsPanelHtml(email) {
+  if (!email) {
+    return '<div class="card admin-panel">' +
+      '<h3 class="admin-panel-title">邮件发送设置（SMTP）</h3>' +
+      '<div class="status-msg warn">邮件设置加载失败，请刷新重试。</div>' +
+    '</div>';
+  }
+  const passPlaceholder = email.hasPassword
+    ? '已保存（尾号 ' + email.passwordLast4 + '），留空保持不变'
+    : 'SMTP 密码或授权码';
+  const secure = email.secure || 'tls';
+  return '<div class="card admin-panel" id="adminEmailPanel">' +
+    '<h3 class="admin-panel-title">邮件发送设置（SMTP）</h3>' +
+    '<p class="sub">配置系统通知与验证邮件的 SMTP 服务器（支持 SSL/TLS 465、STARTTLS 587 及内网明文端口）。密码仅保存在服务端，永不明文回传。</p>' +
+    '<div class="form-row">' +
+      '<label style="display:flex; align-items:center; gap:8px;">' +
+        '<input type="checkbox" id="adminEmailEnabled"' + (email.enabled ? ' checked' : '') + ' /> 启用邮件发送' +
+      '</label>' +
+    '</div>' +
+    '<div class="row">' +
+      '<div class="form-row" style="flex:2;">' +
+        '<label>SMTP 主机</label>' +
+        '<input id="adminEmailHost" type="text" maxlength="255" placeholder="smtp.qq.com" value="' + esc(email.host || '') + '" />' +
+      '</div>' +
+      '<div class="form-row" style="flex:1;">' +
+        '<label>端口</label>' +
+        '<input id="adminEmailPort" type="number" min="1" max="65535" value="' + esc(String(email.port || 465)) + '" />' +
+      '</div>' +
+      '<div class="form-row" style="flex:1;">' +
+        '<label>加密方式</label>' +
+        '<select id="adminEmailSecure">' +
+          '<option value="tls"' + (secure === 'tls' ? ' selected' : '') + '>SSL/TLS (465)</option>' +
+          '<option value="starttls"' + (secure === 'starttls' ? ' selected' : '') + '>STARTTLS (587)</option>' +
+          '<option value="none"' + (secure === 'none' ? ' selected' : '') + '>无加密 (25)</option>' +
+        '</select>' +
+      '</div>' +
+    '</div>' +
+    '<div class="row">' +
+      '<div class="form-row" style="flex:1;">' +
+        '<label>发件人名称</label>' +
+        '<input id="adminEmailFromName" type="text" maxlength="80" placeholder="LinguaPulse" value="' + esc(email.fromName || 'LinguaPulse') + '" />' +
+      '</div>' +
+      '<div class="form-row" style="flex:1;">' +
+        '<label>发件人邮箱</label>' +
+        '<input id="adminEmailFromAddress" type="email" maxlength="160" placeholder="noreply@example.com" value="' + esc(email.fromAddress || '') + '" />' +
+      '</div>' +
+    '</div>' +
+    '<div class="row">' +
+      '<div class="form-row" style="flex:1;">' +
+        '<label>SMTP 用户名</label>' +
+        '<input id="adminEmailUsername" type="text" maxlength="160" placeholder="noreply@example.com" value="' + esc(email.username || '') + '" />' +
+      '</div>' +
+      '<div class="form-row" style="flex:1;">' +
+        '<label>SMTP 密码 / 授权码</label>' +
+        '<input id="adminEmailPassword" type="password" autocomplete="new-password" placeholder="' + esc(passPlaceholder) + '" />' +
+      '</div>' +
+    '</div>' +
+    '<div class="row" style="align-items:flex-end;">' +
+      '<div class="form-row" style="flex:1; margin-bottom:0;">' +
+        '<label>测试收件邮箱（留空则发往发件人邮箱）</label>' +
+        '<input id="adminEmailTestTo" type="email" maxlength="160" placeholder="test@example.com" />' +
+      '</div>' +
+      '<button type="button" class="btn-primary btn-sm" data-admin-action="saveAdminEmailSettings">保存邮件设置</button>' +
+      '<button type="button" class="btn-outline btn-sm" data-admin-action="testAdminEmailConnection">发送测试邮件</button>' +
+    '</div>' +
+    '<div class="small muted au-mt-6" id="adminEmailTestResult">' +
+      (email.updatedAt ? '最近保存：' + esc(adminFormatDateTime(email.updatedAt)) : '尚未配置') +
+    '</div>' +
+  '</div>';
+}
+
+async function saveAdminEmailSettings() {
+  const body = {
+    enabled: $id('adminEmailEnabled') ? $id('adminEmailEnabled').checked : false,
+    host: ($id('adminEmailHost') ? $id('adminEmailHost').value : '').trim(),
+    port: Number($id('adminEmailPort') ? $id('adminEmailPort').value : 465) || 465,
+    secure: ($id('adminEmailSecure') ? $id('adminEmailSecure').value : 'tls').trim(),
+    fromName: ($id('adminEmailFromName') ? $id('adminEmailFromName').value : '').trim(),
+    fromAddress: ($id('adminEmailFromAddress') ? $id('adminEmailFromAddress').value : '').trim(),
+    username: ($id('adminEmailUsername') ? $id('adminEmailUsername').value : '').trim(),
+    password: ($id('adminEmailPassword') ? $id('adminEmailPassword').value : ''),
+  };
+  try {
+    const data = await api('/api/admin/email-settings', { method: 'PUT', body });
+    adminState.site.email = data.email || adminState.site.email;
+    const passInput = $id('adminEmailPassword');
+    if (passInput) passInput.value = '';
+    toast('邮件发送设置已保存', 'ok');
+    renderAdminSiteSection();
+  } catch (err) {
+    toast('保存失败：' + err.message, 'err');
+  }
+}
+
+async function testAdminEmailConnection() {
+  const resultBox = $id('adminEmailTestResult');
+  const to = ($id('adminEmailTestTo') ? $id('adminEmailTestTo').value : '').trim();
+  if (resultBox) resultBox.textContent = '正在发送测试邮件…';
+  try {
+    const data = await api('/api/admin/email-settings/test', {
+      method: 'POST',
+      body: to ? { to } : {},
+      timeoutMs: 30000,
+    });
+    if (resultBox) {
+      resultBox.textContent = '✅ 发送成功 · 已投递至 ' + data.to + ' · ' + data.latencyMs + 'ms';
+    }
+    toast('测试邮件发送成功', 'ok');
+  } catch (err) {
+    if (resultBox) resultBox.textContent = '❌ 发送失败：' + err.message;
+    toast('测试邮件发送失败：' + err.message, 'err');
   }
 }
 

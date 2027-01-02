@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-28T14:17:57.685Z",
+ "generatedAt": "2027-01-02T02:07:00.472Z",
  "lists": [
   {
    "id": "junior-3000",
@@ -508,6 +508,262 @@
     "origin": "local:D:\\ToolDevelop\\appEnligshTeaching\\server\\data\\wordlists_src\\cet6.jsonl",
     "upstreamLines": 5651,
     "mergedRecords": 1659
+   }
+  },
+  {
+   "id": "gre-core",
+   "title": "GRE 核心词汇",
+   "subtitle": "GRE 考试高频核心词汇，含音标、释义、搭配与例句",
+   "stage": "gre",
+   "stageLabel": "GRE",
+   "targetWords": 0,
+   "total": 9984,
+   "letters": [
+    {
+     "letter": "a",
+     "count": 725
+    },
+    {
+     "letter": "b",
+     "count": 393
+    },
+    {
+     "letter": "c",
+     "count": 932
+    },
+    {
+     "letter": "d",
+     "count": 668
+    },
+    {
+     "letter": "e",
+     "count": 541
+    },
+    {
+     "letter": "f",
+     "count": 430
+    },
+    {
+     "letter": "g",
+     "count": 295
+    },
+    {
+     "letter": "h",
+     "count": 308
+    },
+    {
+     "letter": "i",
+     "count": 699
+    },
+    {
+     "letter": "j",
+     "count": 75
+    },
+    {
+     "letter": "k",
+     "count": 35
+    },
+    {
+     "letter": "l",
+     "count": 265
+    },
+    {
+     "letter": "m",
+     "count": 439
+    },
+    {
+     "letter": "n",
+     "count": 179
+    },
+    {
+     "letter": "o",
+     "count": 271
+    },
+    {
+     "letter": "p",
+     "count": 947
+    },
+    {
+     "letter": "q",
+     "count": 43
+    },
+    {
+     "letter": "r",
+     "count": 602
+    },
+    {
+     "letter": "s",
+     "count": 1073
+    },
+    {
+     "letter": "t",
+     "count": 435
+    },
+    {
+     "letter": "u",
+     "count": 245
+    },
+    {
+     "letter": "v",
+     "count": 213
+    },
+    {
+     "letter": "w",
+     "count": 139
+    },
+    {
+     "letter": "x",
+     "count": 3
+    },
+    {
+     "letter": "y",
+     "count": 15
+    },
+    {
+     "letter": "z",
+     "count": 14
+    }
+   ],
+   "file": "gre.json",
+   "sha256": "0aacb0b365c5df2bc8ed123ff02c08667630df43f2adba988bef2d184c61012c",
+   "source": {
+    "repo": "KyleBing/english-vocabulary",
+    "commit": "731240a848dca14e2cf17510f384312b788863c1",
+    "path": "full_line_jsonl/sentence/正序/GRE.jsonl",
+    "url": "https://raw.githubusercontent.com/KyleBing/english-vocabulary/731240a848dca14e2cf17510f384312b788863c1/full_line_jsonl/sentence/%E6%AD%A3%E5%BA%8F/GRE.jsonl",
+    "license": "BSD-3-Clause",
+    "importedAt": "2027-01-02T02:07:00.196Z",
+    "origin": "local:D:\\Temp\\opencode\\wl_src\\gre.jsonl",
+    "upstreamLines": 13714,
+    "mergedRecords": 3730
+   }
+  },
+  {
+   "id": "toefl-core",
+   "title": "托福 TOEFL 核心词汇",
+   "subtitle": "TOEFL 考试高频核心词汇，覆盖学术阅读与听力场景",
+   "stage": "toefl",
+   "stageLabel": "托福",
+   "targetWords": 0,
+   "total": 10377,
+   "letters": [
+    {
+     "letter": "a",
+     "count": 726
+    },
+    {
+     "letter": "b",
+     "count": 444
+    },
+    {
+     "letter": "c",
+     "count": 1027
+    },
+    {
+     "letter": "d",
+     "count": 604
+    },
+    {
+     "letter": "e",
+     "count": 531
+    },
+    {
+     "letter": "f",
+     "count": 472
+    },
+    {
+     "letter": "g",
+     "count": 295
+    },
+    {
+     "letter": "h",
+     "count": 332
+    },
+    {
+     "letter": "i",
+     "count": 568
+    },
+    {
+     "letter": "j",
+     "count": 63
+    },
+    {
+     "letter": "k",
+     "count": 54
+    },
+    {
+     "letter": "l",
+     "count": 326
+    },
+    {
+     "letter": "m",
+     "count": 543
+    },
+    {
+     "letter": "n",
+     "count": 230
+    },
+    {
+     "letter": "o",
+     "count": 278
+    },
+    {
+     "letter": "p",
+     "count": 838
+    },
+    {
+     "letter": "q",
+     "count": 47
+    },
+    {
+     "letter": "r",
+     "count": 611
+    },
+    {
+     "letter": "s",
+     "count": 1194
+    },
+    {
+     "letter": "t",
+     "count": 465
+    },
+    {
+     "letter": "u",
+     "count": 265
+    },
+    {
+     "letter": "v",
+     "count": 180
+    },
+    {
+     "letter": "w",
+     "count": 243
+    },
+    {
+     "letter": "x",
+     "count": 2
+    },
+    {
+     "letter": "y",
+     "count": 24
+    },
+    {
+     "letter": "z",
+     "count": 15
+    }
+   ],
+   "file": "toefl.json",
+   "sha256": "5c7b80c95f7d44a6812a9a0e72fb679e01f16cddf5d5473a6d7133b9ac4c8a5c",
+   "source": {
+    "repo": "KyleBing/english-vocabulary",
+    "commit": "731240a848dca14e2cf17510f384312b788863c1",
+    "path": "full_line_jsonl/sentence/正序/托福.jsonl",
+    "url": "https://raw.githubusercontent.com/KyleBing/english-vocabulary/731240a848dca14e2cf17510f384312b788863c1/full_line_jsonl/sentence/%E6%AD%A3%E5%BA%8F/%E6%89%98%E7%A6%8F.jsonl",
+    "license": "BSD-3-Clause",
+    "importedAt": "2027-01-02T02:07:00.395Z",
+    "origin": "local:D:\\Temp\\opencode\\wl_src\\toefl.jsonl",
+    "upstreamLines": 13477,
+    "mergedRecords": 3100
    }
   }
  ]

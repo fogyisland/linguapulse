@@ -72,6 +72,7 @@ test('mysql: fresh schema init creates all tables and stays idempotent', { skip:
       'auth_logs',
       'content_seed_state',
       'custom_lessons',
+      'custom_word_lists',
       'donations',
       'learning_events',
       'schema_migrations',
@@ -82,6 +83,7 @@ test('mysql: fresh schema init creates all tables and stays idempotent', { skip:
       'user_settings',
       'user_wordbooks',
       'users',
+      'word_list_overrides',
     ]);
     const [statusColumns] = await store.pool.query("SHOW COLUMNS FROM users LIKE 'status'");
     assert.equal(statusColumns.length, 1, 'users.status column exists');
@@ -1291,7 +1293,7 @@ test('mysql: accounts, auth, sync, settings, progress, lessons, admin cascade', 
     assert.equal(pendingSystem.body.schema.upToDate, false);
     assert.deepEqual(
       pendingSystem.body.schema.pending.map((migration) => migration.version),
-      [4, 5, 6, 7, 8, 9, 10, 11],
+      [4, 5, 6, 7, 8, 9, 10, 11, 12],
     );
 
     // Non-admin callers cannot trigger an architecture upgrade.
@@ -1311,7 +1313,7 @@ test('mysql: accounts, auth, sync, settings, progress, lessons, admin cascade', 
     assert.equal(upgrade.body.toVersion, SCHEMA_VERSION);
     assert.deepEqual(
       upgrade.body.applied.map((migration) => migration.version),
-      [4, 5, 6, 7, 8, 9, 10, 11],
+      [4, 5, 6, 7, 8, 9, 10, 11, 12],
     );
     assert.equal(upgrade.body.schema.currentVersion, SCHEMA_VERSION);
     assert.equal(upgrade.body.schema.upToDate, true);

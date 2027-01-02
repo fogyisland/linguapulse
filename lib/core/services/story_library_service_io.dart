@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+
+import 'offline_content_cache.dart';
 
 /// One illustrated page of a picture book: English text, Chinese gloss and
 /// the page image. [image] is a local file name for synced books, or a
@@ -149,6 +153,22 @@ class StorySummaryData {
   final bool isSynced;
 }
 
+/// Thrown by [StoryLibraryService.fetchSummaries] when the cloud is
+/// unreachable but an offline catalog snapshot exists: the UI shows the
+/// cached books plus [note] instead of a dead error page.
+class StoryCatalogOfflineException implements Exception {
+  const StoryCatalogOfflineException({
+    required this.summaries,
+    required this.note,
+  });
+
+  final List<StorySummaryData> summaries;
+  final String note;
+
+  @override
+  String toString() => note;
+}
+
 /// Client for the cloud picture-book library (`/api/resources/stories`)
 /// with click-to-sync: every book can be downloaded once into the app
 /// documents folder and read fully offline afterwards.
@@ -173,14 +193,31 @@ class StoryLibraryService {
     return Uri.parse('$cleanBase$path');
   }
 
-  Directory _storyDir(Directory root, String storyId) =>
-      Directory('${root.path}${Platform.pathSeparator}$storyId');
+  static bool _isSafeSegment(String name) =>
+      name.isNotEmpty &&
+      name != '.' &&
+      name != '..' &&
+      !name.contains('/') &&
+      !name.contains('\\') &&
+      !name.contains('..');
+
+  Directory _storyDir(Directory root, String storyId) {
+    if (!_isSafeSegment(storyId)) {
+      throw ArgumentError.value(storyId, 'storyId', 'Invalid story id');
+    }
+    return Directory('${root.path}${Platform.pathSeparator}$storyId');
+  }
 
   File _manifestFile(Directory storyDir) => File(
       '${storyDir.path}${Platform.pathSeparator}story.json');
 
   /// Fetches the library list (all books in one call; the cloud manifest is
   /// small because list payloads strip page contents).
+  ///
+  /// Every successful fetch writes the raw catalog into the offline content
+  /// cache; when the cloud is unreachable the cached catalog is returned
+  /// wrapped in [StoryCatalogOfflineException] so the caller can show the
+  /// books with an "offline" notice instead of a dead error page.
   Future<List<StorySummaryData>> fetchSummaries(
     String baseUrl, {
     String level = '',
@@ -201,22 +238,99 @@ class StoryLibraryService {
       }
       final map = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
       final items = map['items'] as List<dynamic>? ?? const [];
+      final rawItems = items.whereType<Map>().toList(growable: false);
+      // Write-through only when unfiltered so a search/level filter never
+      // overwrites the full offline catalog.
+      if (level.isEmpty && query.isEmpty) {
+        await OfflineContentCache.instance
+            .writeStoriesCatalog(List<Object?>.from(rawItems));
+      }
       final syncedIds = await listSyncedIds();
-      return items.whereType<Map<String, dynamic>>().map((item) {
-        final id = item['id'] as String? ?? '';
+      return rawItems.map((item) {
+        final entry = Map<String, dynamic>.from(item);
+        final id = entry['id'] as String? ?? '';
         return StorySummaryData(
           id: id,
-          title: item['title'] as String? ?? '',
-          titleZh: item['titleZh'] as String? ?? '',
-          level: item['level'] as String? ?? 'A2',
-          topic: item['topic'] as String? ?? 'General',
-          pageCount: item['pageCount'] as int? ?? 0,
-          coverUrl: item['coverImage'] as String? ?? '',
+          title: entry['title'] as String? ?? '',
+          titleZh: entry['titleZh'] as String? ?? '',
+          level: entry['level'] as String? ?? 'A2',
+          topic: entry['topic'] as String? ?? 'General',
+          pageCount: entry['pageCount'] as int? ?? 0,
+          coverUrl: entry['coverImage'] as String? ?? '',
           isSynced: syncedIds.contains(id),
         );
       }).toList(growable: false);
     } on SocketException catch (error) {
+      final cached = await _offlineSummaries(level: level, query: query);
+      if (cached != null) {
+        throw StoryCatalogOfflineException(
+          summaries: cached,
+          note: '无法连接云端（${error.message}），已显示离线目录',
+        );
+      }
       throw HttpException('无法连接云端（${error.message}），请检查服务器地址');
+    } on TimeoutException {
+      final cached = await _offlineSummaries(level: level, query: query);
+      if (cached != null) {
+        throw StoryCatalogOfflineException(
+          summaries: cached,
+          note: '连接云端超时，已显示离线目录',
+        );
+      }
+      rethrow;
+    } on HttpException catch (error) {
+      if (error.message.startsWith('cloud list failed')) {
+        final cached = await _offlineSummaries(level: level, query: query);
+        if (cached != null) {
+          throw StoryCatalogOfflineException(
+            summaries: cached,
+            note: '云端目录请求失败，已显示离线目录',
+          );
+        }
+      }
+      rethrow;
+    }
+  }
+
+  /// Maps the cached raw catalog into summaries, applying the current local
+  /// sync badges and filters; null when nothing was cached yet.
+  Future<List<StorySummaryData>?> _offlineSummaries({
+    String level = '',
+    String query = '',
+  }) async {
+    try {
+      final rawItems = await OfflineContentCache.instance.readStoriesCatalog();
+      if (rawItems == null || rawItems.isEmpty) return null;
+      final syncedIds = await listSyncedIds();
+      final q = query.trim().toLowerCase();
+      return rawItems
+          .map((entry) {
+            final id = entry['id'] as String? ?? '';
+            return StorySummaryData(
+              id: id,
+              title: entry['title'] as String? ?? '',
+              titleZh: entry['titleZh'] as String? ?? '',
+              level: entry['level'] as String? ?? 'A2',
+              topic: entry['topic'] as String? ?? 'General',
+              pageCount: entry['pageCount'] as int? ?? 0,
+              coverUrl: entry['coverImage'] as String? ?? '',
+              isSynced: syncedIds.contains(id),
+            );
+          })
+          .where((s) {
+            if (level.isNotEmpty && s.level != level) return false;
+            if (q.isNotEmpty &&
+                !s.title.toLowerCase().contains(q) &&
+                !s.titleZh.toLowerCase().contains(q) &&
+                !s.topic.toLowerCase().contains(q)) {
+              return false;
+            }
+            return true;
+          })
+          .toList(growable: false);
+    } catch (error) {
+      debugPrint('[StoryLibrary] offline catalog read failed: $error');
+      return null;
     }
   }
 
@@ -311,6 +425,9 @@ class StoryLibraryService {
     String localName,
   ) async {
     if (serverPath.isEmpty) return;
+    if (!_isSafeSegment(localName)) {
+      throw ArgumentError.value(localName, 'localName', 'Invalid image name');
+    }
     final file = File('${storyDir.path}${Platform.pathSeparator}$localName');
     if (file.existsSync() && file.lengthSync() > 0) return;
     final res = await _client
@@ -319,7 +436,10 @@ class StoryLibraryService {
     if (res.statusCode != 200) {
       throw HttpException('图片下载失败 HTTP ${res.statusCode}: $serverPath');
     }
-    await file.writeAsBytes(res.bodyBytes, flush: true);
+    final tmp = File(
+        '${file.path}.tmp.${DateTime.now().microsecondsSinceEpoch}');
+    await tmp.writeAsBytes(res.bodyBytes, flush: true);
+    await tmp.rename(file.path);
   }
 
   /// IDs that already have a local offline copy.

@@ -280,7 +280,7 @@ export class InitManager {
       1,
       260,
     );
-    if (/[\x00-\x1f\x7f]/.test(pythonBin)) {
+    if (/[\x00-\x1f\x7f;|&`$><]/.test(pythonBin)) {
       throw new InitValidationError('Python 可执行文件路径包含非法字符');
     }
     // Relative paths resolve against the server root and stay normalized.
@@ -302,6 +302,12 @@ export class InitManager {
     );
     if (/[\x00-\x1f\x7f]/.test(venvInput) || /[\x00-\x1f\x7f]/.test(voicesInput)) {
       throw new InitValidationError('目录路径包含非法字符');
+    }
+    if (
+      (!path.isAbsolute(venvInput) && venvInput.split(/[\\/]/).includes('..')) ||
+      (!path.isAbsolute(voicesInput) && voicesInput.split(/[\\/]/).includes('..'))
+    ) {
+      throw new InitValidationError('相对目录路径不允许包含 ..');
     }
     const venvDir = path.isAbsolute(venvInput)
       ? path.normalize(venvInput)
@@ -902,6 +908,7 @@ export class InitManager {
         activeStore = await this.initializeStorage(config.storage, log);
       });
 
+      try {
       await this.runStep(job, 'create-admin', '创建管理员账号', async (log) => {
         const existing = await activeStore.findUserByUsername(
           config.admin.username,
@@ -1043,7 +1050,6 @@ export class InitManager {
       });
 
       await this.runStep(job, 'activate', '激活服务并完成初始化', async (log) => {
-        upsertEnvFile(this.envFilePath, new Map([['INIT_COMPLETED', '1']]));
         for (const [key, value] of envUpdates) {
           this.processEnv[key] = value;
         }
@@ -1051,6 +1057,7 @@ export class InitManager {
           await this.activateStore(activeStore, config, stateDraft);
           log('服务已切换到新存储并开始处理请求');
         }
+        upsertEnvFile(this.envFilePath, new Map([['INIT_COMPLETED', '1']]));
         const completedAt = new Date().toISOString();
         const finalState = {
           ...(stateDraft || {}),
@@ -1065,6 +1072,12 @@ export class InitManager {
         log('初始化完成，安装向导已锁定');
         job.redirect = '/';
       });
+      } catch (error) {
+        if (activeStore && typeof activeStore.close === 'function') {
+          await activeStore.close().catch(() => {});
+        }
+        throw error;
+      }
     });
     return started;
   }

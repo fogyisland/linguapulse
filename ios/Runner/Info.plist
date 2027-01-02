@@ -7,9 +7,9 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Lingua Pulse 需要使用麦克风录制您的英语跟读，用于本地或云端口语发音评测。</string>
+	<string>灵光英语 需要使用麦克风录制您的英语跟读，用于本地或云端口语发音评测。</string>
 	<key>CFBundleDisplayName</key>
-	<string>Lingua Pulse</string>
+	<string>灵光英语</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

@@ -1,6 +1,6 @@
 # 项目记忆文档（LinguaPulse / appEnligshTeaching）
 
-> 最后更新：2026-12-29
+> 最后更新：2027-01-02
 > 用途：跨会话上下文交接。新会话继续工作前先读本文件。
 
 ## 0. 待办（2026-12-29 更新）
@@ -1820,3 +1820,310 @@ Windows/Android 系统音色必然不同；中文播报 6.58 已统一云端，�
   page.reload 会清空已打开的绘本状态，重登后必须重新 openStory。
 - 门禁第 17 轮全绿（npm test 94/94 + MySQL 6/6），rar sha256
   `4fa10403…`（3871 文件）。与 6.63–6.65 同包部署即可。
+
+
+## 6.67 Up/ 全量发布包重建——六类产物全部进 Up（2027-01-01）
+
+触发点：commit `06a9fec`（6.62 按语言个人音色）改动 lib/、android/、ios/、
+client-wpf/、client-rust/，而 Up 里的 APK（12-31 15:46）、WPF/Rust 包
+（12-31 22:26/22:28）、Up/server（12-30 22:01）均早于该提交，全部过期。
+
+**门禁（全部通过后才打包）**：flutter analyze 0 issue；flutter test
+105/105；cargo test 15+6、clippy -D warnings、dotnet test 14/14；server
+npm test 94/94 + MySQL 6/6（copy-to-up.py 门禁链）。
+
+| 产物 | 大小 | SHA-256（前 16） |
+|---|---|---|
+| Up/android/lingua_pulse-android-phone.apk | 145,254,568 B | `773207091FC8B3AD` |
+| Up/android pad/lingua_pulse-android-pad.apk | 145,254,568 B | `6D7EB4C35AEB44D9` |
+| Up/windows/（22 文件，robocopy /MIR） | 54,940,758 B | — |
+| Up/lingua_pulse-windows-x64.zip | 21,633,448 B | `178AE850553C110A` |
+| Up/wpf/LinguaPulse.Setup.v0.7.0.exe | 51,169,123 B | `3DFE04AF1332659D` |
+| Up/rust/LinguaPulse.Rust.v0.7.0.zip | 8,091,498 B | `6B86BC5061FB1002` |
+| Up/server/（3871 文件） | 547,051,000 B | — |
+| Up/server.rar（4217 条目） | 443,726,275 B | `4fa1040361072849`（完整 `4fa10403610728493ec83278f5e43408d96c98249e0f9d97fa983bd03a9b994c`） |
+
+- 手机/平板 APK 分别构建后立即拷贝（两次构建同路径覆盖的坑已规避）；
+  apksigner verify 双双通过，证书 `CN=LinguaPulse…` SHA-256
+  `79F47492…BCD7F8`（与 2026-12-27 keystore 一致）。
+- Windows zip 用 python zipfile 重建（22 文件，顶层
+  `lingua_pulse-windows-x64/`、正斜杠条目、testzip 通过）。
+- copy-to-up.py 耗时 184s：node --check 99 文件、CSS 平衡、三个 mjs 冒烟、
+  npm test 94/94、MySQL 6/6 → robocopy /MIR → rar 平铺重建 → rar t + 55
+  关键文件哈希验证。
+- 功能覆盖核查（三端原生 + Web 门户均有）：词语快速记忆（Flutter
+  word_sprint_view / WPF MainWindow.Sprint / Rust sprint_view / 门户
+  client_word_sprint）；四六级（四端均有 cet46/cet4/cet6 词库：Flutter
+  内置 ids、WPF XAML 下拉、Rust stage 表、门户 stage 按钮）；场景练习
+  （Flutter features/scenes / WPF MainWindow.Scenes / Rust scenes_view /
+  门户 client_scenes.js）。
+
+## 6.68 App IA 重组：速记/场景升一级 Tab + 四项 UI 修复（2027-01-01）
+
+触发点：用户反馈 ①单词速记与场景练习要一级 Tab；②手机底栏不要太多但要
+易找；③白色主题按钮白底白字；④绘本图片过高；⑤浏览器速记有语音、平板没有。
+
+**IA 改造（lib/main.dart）**：canonical 7 Tab——学习路径(0)/单词速记(1)/
+绘本馆(2)/精听听写(3)/场景练习(4)/口音评测(5)/我的(6)。宽布局 NavigationRail
+全 7 项；手机底栏（Material NavigationBar + iOS CupertinoTabBar）精简为 6 项
+（路径/速记/绘本/听写/场景/我的），口音评测撤下底栏 → 首页卡片与听写页
+"下一步：口音评测" CTA 改走 push route（_isCompactTabs 布局期标记 +
+bar↔canonical 索引映射）。library_screen 移除 SegmentedButton/_showWordSprint
+（绘本馆回归纯绘本，word_sprint_view.dart 直接作为 Tab 页）。
+
+**白底白字根因（golden 探针实证）**：app_theme.dart 的 chipTheme.labelStyle
+只给字号字重不给颜色，material_ui fork 对无色 labelStyle 渲染成白字 →
+浅色主题下所有 Chip/ChoiceChip/FilterChip 白底白字（首页难度筛选、速记词库
+chips 全隐形）。修复：labelStyle/secondaryLabelStyle 显式 inkColor +
+backgroundColor/selectedColor 显式定义。诊断法：临时 testWidgets +
+`flutter test --update-goldens` 渲染全部按钮变体出 PNG 目检（用后即删）。
+
+**其余修复**：④绘本阅读页 AspectRatio(4/3) → LayoutBuilder + 
+SizedBox(min(宽*3/4, 视口高*60%))，平板横屏不再超高；⑤速记 zh→en 回合自动
+念提示语「请选择正确的英文单词」（对齐门户行为），speakText 改返回 bool
+（io/web 两实现），系统 TTS 不可用时一次性 SnackBar 提示装语音包/登录
+（消灭静默失败）；⑥Edge TTS 音色：新增 core/services/edge_voice_catalog.dart
+（GET /api/voice-catalog 拉全量 315+，SharedPreferences 7 天缓存，13 内置
+兜底永不抛错）+ features/settings/edge_voice_picker.dart（搜索、按语言分组
+bottom sheet），api_settings_screen 13 项硬编码下拉替换为 EdgeVoiceField。
+
+**门禁与产物**：flutter analyze 0 issue；flutter test 105/105（冒烟测试改
+"all six tabs render" 并逐 Tab 断言）。Windows 49.3s / 平板 APK 69.8s /
+手机 APK 67.1s；server/WPF/Rust 本轮零改动，沿用 §6.67 产物。
+
+| 产物 | 大小 | SHA-256（前 16） |
+|---|---|---|
+| Up/android/lingua_pulse-android-phone.apk | 145,189,476 B | `07AAF769701525FB` |
+| Up/android pad/lingua_pulse-android-pad.apk | 145,189,476 B | `9861E1561A4F7912` |
+| Up/windows/（22 文件，robocopy /MIR） | — | — |
+| Up/lingua_pulse-windows-x64.zip（22 条目 testzip 通过） | 21,628,132 B | `10356EDB59A9DB4E` |
+
+- 双 APK apksigner verify 通过，证书仍为 `CN=LinguaPulse…` SHA-256
+  `79F47492…BCD7F8`；pad 包已 `adb install -r` 到 30481af8（Success）。
+- 手机 APK 需用户手动重装；MEMORY.md §6.67/§6.68 均未提交 git。
+- 底栏文案变化：'听写'/'我的' 保持，'学习路径'→'路径'（6 项 320px 可容纳）；
+  ui_smoke_test 以 '速记'/'绘本'/'场景' 标签逐 Tab 导航断言。
+
+## 6.69 单词速记：7:2:1 智能乱序 + 答题后先读完语音再进下一词（2027-01-01）
+
+触发点：用户反馈 ①每次进入速记顺序都一样；②权重是 7:2:1 不是 7:3:1；
+③答对后要等语音读完再停顿 1~2 秒进下一词，避免发音被掐断。
+
+**App 端智能乱序（新 `lib/core/services/word_sprint_ordering.dart`）**：
+门户 `wsSmartOrderItems`/`wsInterleaveByWeight` 的纯 Dart 移植——按 FSRS
+卡片状态分桶（新词=无卡片、答错=lapses>0 按错误率降序、已掌握=全对按到期
+升序），新词 shuffle，桶间按 **7:2:1** 概率加权交错（空桶权重让渡），每次
+进入顺序都不同。word_sprint_view `_loadPage` fetch 后经
+`smartOrderWordSprintItems(res.items, cardLookup: appState.reviewCardByKey,
+rng: _rng)` 重排；app_state 新增 `reviewCardByKey(key)` 单卡查询
+（`vocab:<word>` / `wordbook:<word>` 兜底链与门户一致）。
+
+**语音先读完再翻页**：`_pickChoice` 改 async——`await _speak(targetWord)`
+播完后再起 1200ms `_autoNextTimer`（原 800ms 不等语音）；timer 回调加
+`_current?.word == targetWord` 守卫，停顿期间手动翻页/切词不再自动前进；
+答错路径不自动进下一题（保持原行为）。测试无点击选项路径，pumpAndSettle
+不受影响。
+
+**门户同步对齐 7:2:1**（server/src/web_ui/client_word_sprint.js）：
+`wsSmartOrderItems` 权重 3→2，注释与「今天的词都已学过」用户文案
+「7 新词 : 3 错词 : 1 已会」→「7 新词 : 2 错词 : 1 已会」全部更新。
+
+**门禁**：flutter analyze 0 issue；flutter test **109/109**（新增
+test/word_sprint_ordering_test.dart 4 条：排列完整/种子复现与换种子乱序/
+空桶权重让渡/错词桶内错误率降序）；server npm test **94/94**；MySQL 6/6
+（copy-to-up.py 门禁全绿，178.9s）。
+
+**产物（全端重建）**：Windows 47.5s / 平板 APK 78.3s / 手机 APK 76.8s；
+Up/server 3871 文件 / 547,051,000 B，server.rar 4217 条目重打。
+
+| 产物 | 大小 | SHA-256（前 16） |
+|---|---|---|
+| Up/android/lingua_pulse-android-phone.apk | 145,189,476 B | `97C14A94AC111092` |
+| Up/android pad/lingua_pulse-android-pad.apk | 145,189,476 B | `62E83AEB36D71D1E` |
+| Up/lingua_pulse-windows-x64.zip（22 条目 testzip 通过） | 21,633,576 B | `894C5084327C63F6` |
+| Up/server.rar（平铺 4217 条目，rar t OK，55 关键文件校验） | 443,726,275 B | `26A833914C7370FB` |
+
+- 双 APK apksigner verify 通过（证书 `79F47492…BCD7F8` 不变）；pad 包已
+  `adb install -r` 到 30481af8（Success）；手机 APK 需用户手动重装。
+- 生产机 english.docsop.com 部署最新 Up/server 后门户乱序才生效（本批含
+  client_word_sprint.js 前端改动，bundle hash 已更新）。
+- §6.67/§6.68/§6.69 均未提交 git。
+
+## 6.70 App 离线缓存站点：断网可学（缓存今日内容 + 本地回退）（2027-01-01）
+
+触发点：平板用户要求 App 能「缓存站点」，断网后也能继续学习；语音走既有
+本地 TTS 模型兜底（TtsModelManager + LocalTtsService 已具备，Edge TTS 失败
+自动落本地，本轮零改动）。后台位置确认为 **App 设置页**（服务端零改动）。
+
+**核心新组件（条件导出 `lib/core/services/offline_content_cache.dart`）**：
+io 实现 `offline_content_cache_io.dart`（单例 `instance`，可注入
+dirResolver + http.Client 供测试）+ web 桩 `offline_content_cache_web.dart`
+（全部读 null / cacheAll 抛 OfflineCacheException）。缓存**原始 API 载荷**
+到 `<docs>/offline_cache/`：`manifest.json`（cachedAt/baseUrl/wordPages/
+words/scenes/stories，isStale>20h）、`word/<stage>_p<page>[_<base64Url
+(query)>].json`、`word_ctx/<base64Url(word)>.json`、`scenes/catalog.json`、
+`scenes/<base64Url(id)>.json`、`stories/catalog.json`。写入走 .tmp+rename
+原子替换；读失败仅 debugPrint 返回 null。
+
+**cacheAll（每日缓存）**：速记 6 阶段（all/junior/senior/cet46/cet4/cet6）
+× 页 1-2（pageSize 80，~960 词）+ `/api/scenes` 目录与全部剧本 raw HTTP +
+`/api/resources/stories?limit=500` 目录；重入守卫（`_isCachingAll` 抛
+StateError）；逐项 try/catch 记日志，**全部零成功才抛** OfflineCacheException
+「无法连接服务器，缓存未更新」。onProgress(done/total/step) 驱动 UI 进度条。
+
+**写穿透 + 断网回退（4 处）**：word_sprint_view `_loadPage`（成功
+writeWordPage；catch 后 readWordPage → `_adoptPage(offline:true)` + 顶部
+「离线模式」横幅）、`_loadContext`（补上原**无 try/catch 会崩**的隐患；
+catch 后 readWordContext 回退）、scenes_catalog_screen `_reload`/
+`_openScene`（catalog/detail 写透 + 回退 + 离线横幅）、
+story_library_service_io `fetchSummaries`（目录写透；SocketException/
+Timeout/HTTP 失败时读缓存，包装 `StoryCatalogOfflineException(summaries,
+note)` 由 library_screen 接住：显示绘本 + 工具条离线提示，web 桩同步补
+该异常类保证两端 API 一致）。
+
+**课程持久化**：ConfigRepository 新键 `cloud_lessons_v1`
+（loadCloudLessons/saveCloudLessons，LessonSentence.toJson 已有）；
+app_state `init()` 尾部载入（登录后仍立即 syncWithCloud 覆盖）、
+`_applyCloudResult` 落盘、`logoutCloudAccount` 清空（个人句子不跨账号泄漏，
+文件快照公共内容保留）；`init()` 尾部 `unawaited(_autoRefreshOfflineCache())`
+——manifest isStale(>20h) 才后台 cacheAll，kIsWeb 跳过，失败静默保旧快照。
+
+**设置页 UI（OfflineCacheCard，插在 AppearanceCard 之后，未登录可见）**：
+说明文案 + 最近缓存时间/词数/剧本数/绘本数 + LinearProgressIndicator 进度
+（done/total + 当前步骤文案）+「缓存今日内容」按钮（登录时先 best-effort
+syncWithCloud + syncDailyPractice，再 cacheAll；完成/失败均内联提示，禁用
+防重入）。**坑**：ApiSettingsScreen 是懒构建 ListView，卡片插到
+AppearanceCard 之前会把主题开关挤出首屏构建范围 → theme_toggle_test
+appearance-dark-switch 找不到；按原方案插在其后即修复。
+
+**测试**：新增 test/offline_content_cache_test.dart（6 条）：MockClient
+fake cloud（word 页/场景目录/剧本/绘本目录）+ 临时目录注入——cacheAll
+统计断言（12 页/36 词/1 剧本/1 目录）、重入拒绝、word_ctx 往返、
+SceneDetail/WordSprintEntry toJson 往返、缓存条目过 smartOrder。**坑**：
+①MockClient 响应须 `Response.bytes(utf8.encode(...))`——`Response(String)`
+按 latin1 编码中文/音标直接抛 Contains invalid characters；②cacheAll
+路径助手统一传 root（曾把子目录再传回助手造成 word\word\ 双层路径
+PathNotFoundException）；③testWidgets 下未 mock 的 path_provider 平台
+channel Future 永不完成 → 各屏 loading 永挂 → pumpAndSettle 超时（曾致
+home_screen 14 条红），`_dir` 加 2s timeout 把挂死变缓存未命中。
+
+**门禁**：flutter analyze 0 issue；flutter test **115/115**（+6）；server
+npm test **94/94**（本轮服务端零改动，仅复跑确认）。
+
+**产物（App 端全重建，server.rar/Up\server 沿用 §6.69）**：
+
+| 产物 | 大小 | SHA-256（前 16） |
+|---|---|---|
+| Up/android pad/lingua_pulse-android-pad.apk | 145,402,744 B | `C16E35565BCC5F4B` |
+| Up/android/lingua_pulse-android-phone.apk | 145,402,744 B | `8D5B70235AFCA537` |
+| Up/lingua_pulse-windows-x64.zip（22 条目 testzip 通过） | 21,661,866 B | `08DF04B21356BD73` |
+
+- 双 APK apksigner verify 通过（证书 `79F47492…BCD7F8` 不变）；pad 包已
+  `adb install -r` 到 30481af8（Success）；手机 APK 需用户手动重装。
+- §6.67/§6.68/§6.69/§6.70 均未提交 git。
+
+**§6.70 补丁（同日）**：手机反馈「我的」页 Edge TTS 区块三个按钮
+（保存 Edge 端口配置 / 测试 Edge 代理 / 试听音色）挤在一行导致文案折行。
+api_settings_screen 改为 LayoutBuilder 响应式：<520dp 竖排三个全宽按钮
+（stretch + 8px 间距），≥520dp 保持原横排（中间按钮固有宽度、两侧
+Expanded）。analyze 0 / test 115/115 门禁复跑通过。产物重打：
+phone `F787FCB2DB635847`、pad `E9F48C2779703CD0`（均 145,402,744 B）、
+windows zip `9A37A1FA13FC95C6`（21,666,673 B / 22 条目）；手机
+2b246389（小米 25019PNF3C）已 `adb install -r` Success；Up/server 与
+server.rar 复跑 copy-to-up.py 确认无变化（sha256 `2c75147c…`）。
+
+## 6.71 单词速记统一筛选：GRE / 托福词库上线，4-6 级退出导航（2027-01-02）
+
+- **需求**：为网站「速记」增加 GRE 与托福（TOEFL）单词速记；把「4-6级」从顶部导航菜单移除，改为速记页内的筛选项，GRE / 托福同样作为筛选项。
+- **词库数据**：`server/scripts/import_word_lists.mjs` 的 `LISTS` 新增 `gre-core`（stage `gre`，上游 `full_line_jsonl/sentence/正序/GRE.jsonl`）与 `toefl-core`（stage `toefl`，上游 `正序/托福.jsonl`），词源仍为 KyleBing/english-vocabulary（BSD-3-Clause，commit `731240a…`）。执行 `node scripts/import_word_lists.mjs --source-dir <dir>` 导入：**GRE 9984 词 / 托福 10377 词**（`data/wordlists/gre.json` 5.43 MB、`toefl.json` 6.88 MB）；原有 junior/senior/cet4/cet6 走「复用已有词表」分支，四个文件字节未变，仅 `index.json` 由 4 条扩为 6 条。GRE / 托福无官方课标词数，`targetWords` 置 0（词表卡片不显示「课标口径」）。注意 `server/data/` 被 `.gitignore` 忽略，词表 JSON 只随 `Up/server` / `Up/server.rar` 发布。
+- **后端**：`src/word_lists.js` 的 `queryAllWordLists` 学段解析改为 `STAGE_GROUPS` 映射（`all`/`school` → junior+senior，`cet46` → cet4+cet6，其余按单学段，`every` → 全部），因此 `stage=gre` / `stage=toefl` 直接命中新词表；`findWordWithRelated` 跨六册词表检索上下文。
+- **前端**：`client_word_sprint.js` 删除「school / cet 双分组 + 把 `.ws-shell` 在两个面板间搬运」的旧逻辑，改为单一 `WORD_SPRINT_STAGES`（all / junior / senior / cet46 / gre / toefl，**共 6 项**）：`wsApplyStageLayout` 只切换按钮高亮与页头文案，`wsSetStageState` 切词库时重置首字母、关键词与智能池起点；筛选结果持久化到 `lp_ws_stage` 并同步 `?stage=`（支持深链与分享）；新增 `openWordSprintStage(stage)` 供总览快捷入口调用；`wsStageLabel` 优先展示当前筛选对应学段，新增 GRE / 托福徽标。`body.html` 移除 `cetsprint` 导航项与 `tab-cetsprint` 面板，速记页学段条改为 6 个按钮（`seg-wrap` 换行），总览按钮与留存卡片改为「四六级 · GRE · 托福速记」；`client_core.js` 的 `TAB_ORDER` / `TAB_TITLES` 去掉 `cetsprint`（18 → 17 个工作区），`client_help.js` 合并词表/速记条目，`web_page.js` 的 `PORTAL_TABS` / 标题同步，`about.js` 文案更新。
+- **决策（用户确认）**：初版曾保留「4-6 级 / 四级 / 六级」三个筛选（沿用原 4-6 级页面的子筛选），用户指出与 GRE / 托福各 1 项不均衡且有冗余感，**最终合并为单个「4-6 级」**（四级 ∪ 六级去重 6662 词；四级 4544 / 六级 3991，两册重叠约 1873）。为兼容旧链接与已保存的偏好，`WS_MERGED_STAGES = { cet4: 'cet46', cet6: 'cet46' }` 把旧 `stage=cet4` / `cet6`（含 `localStorage.lp_ws_stage`）映射到合并词池，而不是回退到「全部 5000+」；后端 `queryAllWordLists` 仍支持 `stage=cet4` / `cet6` 单册查询，词表页也照旧分册展示。
+- **兼容**：`src/app.js` 新增 `GET /cetsprint`（含尾斜杠）→ `302 /wordsprint?stage=cet46`，旧书签不 404。
+- **测试**：`check_nav_and_forms.mjs`（TAB_ORDER 17 项、新增「已下线的 cetsprint 不得出现在导航/面板」与「6 个学段筛选必须齐全」断言）、`smoke_webpage.mjs`（词表目录 6 册、`stage=cet46/gre/toefl` 接口、`/cetsprint` 302）、`cloud.test.js`（目录 id 列表与页面标题）、`features_unit.test.js`（GRE / 托福池校验 + `WORD_SPRINT_STAGES` + `openWordSprintStage` + 四级/六级归并）。`npm test` **94/94**、`npm run test:mysql` **6/6**、三个门户门禁脚本全过。
+- **浏览器实测（Playwright）**：导航无「4-6级」；筛选按钮齐全；点击 GRE / 托福 / 4-6 级 / 初中 后页头标题、词条徽标、URL `?stage=` 与 `localStorage.lp_ws_stage` 均正确切换；`/cetsprint` 落地后 `cet46` 按钮高亮。本机 Edge TTS 握手报 SSL 错误导致朗读音频 blob 被中止（控制台 `net::ERR_FILE_NOT_FOUND`），属环境问题，与本次改动无关。
+- **同步**：`python scripts/copy-to-up.py` 门禁全过并已同步（合并为 6 项后复跑一次）——`Up/server` 3874 文件 / 560,000,470 字节（含 `data/wordlists/gre.json`、`toefl.json` 与 6 条目录索引）；`Up/server.rar` 4220 条目 / 446,386,007 字节，SHA-256 `2a82076c1e57d4615f334543542012554d842083578a0f6c3b979d477dd003e5`，55 个关键文件哈希校验通过。部署需覆盖 `Up/server` 或 `server.rar` 并重启 Node 进程后新词库才会生效。
+- **本地预览**：8787 被另一项目（China Compass，`node server/index.mjs`）占用，本项目改用 `PORT=8788 node src/server.js` 预览（`http://127.0.0.1:8788/wordsprint`）；门户静态资源按进程缓存，改动后需重启进程才生效。
+- **未改动**：Flutter App 端 `lib/features/library/word_sprint_view.dart` 的学段仍为初高中 + 4-6 级（本次需求只针对网站）；如需 App 同步支持 GRE / 托福，需另开一轮。
+
+**§6.71 补丁（同日，完整审计与修复）**：上线后按「代码 / 数据 / 接口 / UI / 文档」全量复查，发现并修复 7 项问题：
+
+1. **关联词跨词库**：`findWordWithRelated` 原来从全部词表取同前缀词，GRE 词条会给出六级 / 托福词（如 `abandonment`、`abalone`），在当前筛选下点击搜不到 → 签名改为 `findWordWithRelated(word, options, env)`，`options.stage` 把关联词限定在当前词池（`STAGE_GROUPS` 复用），`/api/wordlists/context?stage=` 与前端同步带上当前筛选；不带 `stage` 保持旧的「全部词表」行为（Flutter App 不受影响）。
+2. **语境词条来源**：一个词同时属于多册词表时，语境面板原来取「第一册」的条目 → 改为优先取当前筛选对应词表的条目（音标 / 搭配 / 例句与词池一致）。
+3. **智能复习吞掉搜索结果**：smart 模式的「今日已学」过滤会把显式搜索（关联词点击、搜索框、分享链接）的结果全部滤掉，页面显示「今日智能复习已完成」→ 有 `q` 时不再套用 smart 排序，搜索无结果时显示「暂无匹配单词」而非「今日复习已完成」。
+4. **筛选未重置智能池偏移**：翻过智能池后再点首字母 / 搜索会用旧起始页越界取空 → `filterWordSprintLetter` / `onWordSprintSearchInput` / `jumpWordSprintTo` 统一重置 `smartPoolStartPage` 与 `smartExhausted`（有 `q` 时起始页强制为 1）。
+5. **深链覆盖入口选择**：`openWordSprintStage` 选中的学段会被 URL 里残留的 `?stage=` 覆盖 → `loadWordSprint` 增加 `stageDirty` 守卫（入口已选学段时不再读 URL）。
+6. **测验偏好刷新丢失**：4选1 混合 / 英→汉 / 汉→英 / 纯卡片 原来每次刷新都回到「混合」→ 持久化到 `lp_ws_quiz`，新增 `wsSyncQuizButtons()` 在加载时同步按钮高亮。
+7. **过期注释与文档**：`client_word_lists.js` / `styles.css` 注释、README 目录说明与 API 表（补 `/api/wordlists/all/entries`、`/api/wordlists/context`）、`about.js` 文案统一改为「考纲与考试词表 / 六册」。
+
+- **数据审计**：GRE 9984 词 / 托福 10377 词**无缺释义**（导入器已强校验）；GRE 198 条、托福 467 条无音标，GRE 1421 条、托福 903 条无例句，UI 已有「暂无音标 / 该词条暂未收录例句」空态；托福有 10 组大小写重复（如 `easter`/`Easter`，专有名词），与 junior/senior 既有行为一致，合并词池按小写去重、词表页照旧分列，不做改动。
+- **测试**：`npm test` **95/95**（新增「深链 / 入口 / URL 同步」用例与「关联词限定在当前词池 + 语境词条取当前词表」断言，测试桩补 `URLSearchParams` 与 `document.addEventListener`）、`npm run test:mysql` **6/6**、三个门户门禁脚本全过；`smoke_webpage.mjs` 新增「`stage=gre` 时关联词必须属于 GRE 词表」接口断言。
+- **Playwright 审计（全通过）**：导航无「4-6级」；6 个筛选切换后标题 / 徽标 / URL 正确；GRE 关联词点击可正常打开该词；总览「考试词库速记」落到 `cet46`；`/cetsprint` 302 到 `?stage=cet46`；390px 视口无横向溢出（筛选条自动换行 2 行）；测验偏好在刷新后保持（`card` → `card`，`en2zh` → `en2zh`）；无 page error、无异常 console error（Edge TTS 不可达导致的音频请求中止归为环境噪声）。
+- **同步**：`python scripts/copy-to-up.py` 门禁全过并已同步——`Up/server` 3874 文件 / 560,007,690 字节；`Up/server.rar` 4220 条目 / 446,388,056 字节，SHA-256 `635cb65690adb62102f736d65a36984b8cd006d71d75ef5cfe7edbfeaaa453ff`，55 个关键文件哈希校验通过。本地预览已重启（`PORT=8788`，PID 41500）。
+
+## 6.72 后台「词表与词组扩展」：免部署扩充词库，写入按已有单词去重（2027-01-02）
+
+- **需求**：管理员在后台扩展词组/词表内容，不需要重新部署；扩展内容必须针对已有单词去重。
+- **数据模型（架构 v12）**：`schema_migrations.js` 新增 v12 `word_list_extensions`；`sql/schema.sql` 与 `MysqlStore.ensureWordListExtensionTables()` 新建两张表：`custom_word_lists`（后台自建词表元数据）与 `word_list_overrides`（`(list_id, word_key)` 主键，payload 为该词条的完整合并结果）。JSON 存储对应 `data.customWordLists` / `data.wordListOverrides`。
+- **纯逻辑模块 `server/src/word_list_overrides.js`**：`normalizeEntryPayload` / `normalizeWord` / `normalizeCustomList` 校验与限额（词组 24、释义 16、例句 10、单次导入 2000 条）、`mergeEntryPayload`（释义按「词性|释义」、词组按短语、例句按英文**去重合并**，音标只补空）、`diffPayload`（统计本次实际新增）、`parseBulkText`（`单词 | 词性. 释义 | 词组=释义 | 例句=中文` 粘贴格式或 JSON 数组，逐行报错不中断）。
+- **目录合并（`word_lists.js`）**：新增 `setWordListExtensionProvider()`（由 `createApp` 注册，读取当前 store 的内存快照）与 `findWordListIds()`（带惰性词索引）；`loadWordLists` 统一走 `finalizeState()`，先加载内置词表再套用扩展——**自建词表直接进入目录**，**覆盖词条对已知单词做合并、对未知单词追加为新词条**，最后重算每册的 `total` 与首字母计数；任何后台写入后调用 `clearWordListCache()`（含 `init.activateStore` 热切换存储时）。
+- **管理端 API（`app.js` `handleAdminWordLists`，全部需管理员 + 写操作审计）**：`GET /api/admin/wordlists`（目录 + 各册扩展数）、`POST/PUT/DELETE /api/admin/wordlists[/:id]`（自建词表 CRUD，内置词表元数据只读）、`GET/POST /api/admin/wordlists/:id/entries`（扩展列表 / 批量导入，返回 `created/merged/skipped/errors/items` 去重报告）、`PUT/DELETE /api/admin/wordlists/:id/entries/:word`（单词条 upsert / 移除扩展）、`GET /api/admin/wordlists/:id/lookup?word=`（合并后词条预览 + 该词已存在于哪些词表）。批量导入支持 `dedupeAcrossLists`（其他词表已收录的词直接跳过）。审计动作：`wordlist.create/update/delete/extend/entry_update/entry_delete`。
+- **后台界面**：新增 `client_admin_wordlists.js`（三块：批量导入 + 去重报告、已扩展词条列表与单词条编辑弹窗、自建词表管理），`client_admin_core.js` 注册 `wordlists` 分区与分发，`body.html` 侧栏「内容」组新增入口，`web_page.js` 打包新脚本，`styles.css` 补 `.admin-callout` / `.admin-status.is-info` / `.au-mb-8`。
+- **测试**：`npm test` **96/96**（新增 `admin word-list extensions` 全流程用例：游客 401 / 普通用户 403、导入合并与新增、二次导入全部跳过、合并后词条保留原词组且不重复、扩展词进入速记合并词池、自建词表进入目录、`dedupeAcrossLists` 跳过、移除扩展恢复原词条、删除自建词表、审计记录）；`npm run test:mysql` **6/6**（表清单与迁移账本更新为 v12，`[4..12]` 待升级断言同步）；三个门户门禁脚本全过。Playwright 实测后台分区：导入报告「新增 1 词 · 合并 1 词」、重复导入「跳过 1 条」、单词条编辑弹窗保存、自建词表创建后出现在下拉与目录（7 册），无 page/console error。
+- **同步**：`python scripts/copy-to-up.py` 门禁全过并已同步——`Up/server` 3876 文件 / 560,085,325 字节；`Up/server.rar` 4222 条目，SHA-256 `9417a290b8b13ef85256b1eca45d15f8964382b4621e3f1662bb83dae2df42b7`，56 个关键文件哈希校验通过（`copy-to-up.py` 的 `KEY_FILES` 已加入 `client_admin_wordlists.js`）。本地 MySQL 实例重启后自动执行 v12 迁移，`/api/admin/wordlists` 未登录返回 401，目录仍为 6 册。
+- **注意**：扩展按 `(list_id, word)` 存储**完整合并结果**，读取时再与内置词条做一次幂等合并，因此删除扩展即可恢复内置内容；词表 JSON 仍被 `.gitignore` 忽略，后台扩展存数据库、不进 git 也不需要重新部署。
+
+## 6.73 P0→P2 功能批次：生词本工作区、导出、统一搜索、学习计划、PWA、课程扩容（2027-01-02）
+
+- **P0-1 生词本工作区 `/wordbook`**（新导航项，18 个工作区）：列表（单词/音标/释义/错误次数/下次复习）+ 搜索 + 待巩固/已掌握筛选 + 标记掌握 + 移除 + 清空 + **逐个复习卡片**（忘记/模糊/记住/已掌握，写 FSRS）；释义通过新接口 `POST /api/wordlists/lookup`（批量查词，单次 ≤200）补全。
+- **P0-2 导出**：服务端 `GET /api/wordlists/:id/export?format=csv|anki&q=&letter=`（CSV 带 BOM 与表头；Anki 为 TSV「正面/背面/词性」），词表浏览面板新增「导出 CSV / 导出 Anki」；生词本工作区支持前端 Blob 导出当前筛选。
+- **P0-3 词表→速记联动**：词表卡片与浏览面板新增「速记这册」（走 `openWordSprintStage(stage)`），词条卡片新增「＋ 生词本」。
+- **P0-4 速记「只练错词」模式**：新增 `wrong` 模式（`WORD_SPRINT_MODES` 扩为 5 项），只保留 FSRS `lapses > 0` 的词，空结果时显示「当前词池没有错词」而不是回填其他词。
+- **P1-5 统一搜索**：新接口 `GET /api/search?q=`（合并词表词条 + 绘本 + 课程句子），顶栏搜索按钮 + `/` 快捷键打开覆盖层，点击结果直达速记搜索 / 绘本 / 精听。
+- **P1-6 学习计划**：个人中心新增「我的学习计划」卡片（目标等级、每日 XP 目标、连续打卡、今日习惯达成度 + 「今天建议这样练」四个入口）。
+- **P1-7 PWA + 离线**：新增 `/manifest.webmanifest`、`/icon.svg`、`/sw.js`（网络优先 + 内容哈希资源缓存优先，**绝不缓存** `/api/users|admin|auth|sync|learning|assess|speech|wordlists/lookup`、`/mcp`、`/init`），`client_boot.js` 注册 SW。注意：SW 脚本里不要用含 `/` 的正则（模板字面量会吞掉转义），已改为前缀数组。
+- **P2-8 分级词汇扩容**：`/api/resources/vocabulary` 现在合并「学段标识为 A2/B1/B2/C1 的后台自建词表」——管理员在后台建一册 stage=B2 的词表即可扩充分级词汇，无需重新部署（内置 128 词保持不变）。
+- **P2-9 课程扩容**：新接口 `GET /api/resources/stories/:id/lesson` 把任意绘本的前 20 句变成精听课；课程页新增「从绘本生成精听课」，登录后自动保存为自建课程（`POST /api/lessons`）。
+- **P2-10 考试专项**：总览 TOEFL / GRE 赛道卡片改为直达对应速记筛选（`openWordSprintStage("toefl"|"gre")`），文案同步为「核心词汇」。
+- **P2-11 分享/成就卡片**：总览新增「生成打卡海报」，Canvas 渲染连续打卡/累计 XP/今日练习/生词本数，支持 Web Share（不可用时自动下载 PNG）。
+- **性能**：`queryAllWordLists` 的学段合并池按 stage 缓存（`state.pools`，后台写入时随目录缓存一起失效），搜索与词表页不再每次重建 3.4 万词池。
+- **测试**：`npm test` **96/96**、`npm run test:mysql` **6/6**、三个门禁脚本全过；`check_nav_and_forms.mjs` 的 TAB_ORDER 断言更新为 18 项，`smoke_webpage.mjs` 新增 lookup / CSV+Anki 导出 / 全局搜索 / 绘本课程 / manifest / sw.js 断言（注意 `Response.text()` 会吞掉 CSV 的 BOM）。Playwright 实测：生词本列表与复习卡、词表导出下载、词表→速记、错词模式、全局搜索、学习计划卡片、SW 注册成功、绘本生成课程（11 句并入库）、GRE 赛道直达、海报下载，全部通过且无 page/console error。
+- **同步**：`python scripts/copy-to-up.py` 门禁全过并已同步——`Up/server` 3879 文件 / 560,145,241 字节；`Up/server.rar` 4225 条目，SHA-256 `ab7edbf86ba2e40926c81184796b62009807e9ff6621239514507334b2a9bc69`，59 个关键文件哈希校验通过（`KEY_FILES` 已加入 `client_wordbook.js` / `client_search.js` / `client_plan.js`）。本地预览已重启（`PORT=8788`，PID 39896）。
+
+**§6.73 补丁（同日，端侧同步）**：网站改完后把 Flutter 端对齐——
+
+- `lib/features/library/word_sprint_view.dart` 的学段筛选改为与网站一致的 6 项（`all` / `junior` / `senior` / `cet46` / `gre` / `toefl`），**去掉单独的「四级」「六级」**（服务端仍支持 `stage=cet4|cet6`，需要时可在 App 侧加回）。
+- `lib/core/services/word_sprint_service.dart`：`stageLabel` 增加 `GRE 核心 / 托福核心 / GRE · 托福`；`fetchContext(baseUrl, word, {stage})` 带上当前学段，使「关联词」与网站一样限定在当前词池内（不传 `stage` 时保持旧的跨词表行为）。
+- **未改动的端侧部分**：生词本（App 已有 `recordWordbookReview`）、导出 / 全局搜索 / 学习计划 / PWA / 打卡海报均为 Web 专属；App 不调用 `/api/resources/vocabulary`，因此后台 CEFR 词表扩容对 App 无影响；服务端本轮改动对 App **全部向后兼容**（`stage` 与 `context` 参数都是可选）。
+- 门禁：`flutter analyze lib test --no-pub` **0 issue**、`flutter test --no-pub` **116/116**（原 115 + 离线缓存新增用例）。本轮只改了 `lib/`，`Up/server` 与 `Up/server.rar` 仍是 12:16 那次门禁同步的结果，无需重新打包；App 安装包需按 §6.69 的命令重新构建。
+
+**§6.73 补丁二（同日，端侧功能同步）**：在端侧补齐网站这一批功能里适用于移动端的部分——
+
+- `word_sprint_view.dart`：新增「只练错词」`FilterChip`（按 FSRS `lapses > 0` 过滤当前页，切换时重新出题）与「生词本」入口按钮；`_adoptPage` 保留 `_allItems` 原始页并套用 `_applyPoolFilter`。
+- 新增 `lib/features/library/wordbook_view.dart`（生词本页）：从 `AppState.reviewCards` 里取 `itemType == wordbook` 的卡片，调用新接口批量查释义，支持搜索、朗读、逐个复习（忘记/模糊/记住 → `recordWordbookReview`）。
+- `word_sprint_service.dart`：新增 `lookupWords(baseUrl, words)`（`POST /api/wordlists/lookup`，≤200 词）。
+- 门禁：`flutter analyze lib test --no-pub` **0 issue**、`flutter test --no-pub` **116/116**。
+- **端侧仍未做（需要新能力或属于 Web 专属）**：统一搜索页、学习计划卡片、绘本生成课程、CSV/Anki 导出、打卡海报（后两者需要 `share_plus` 之类的分享/文件插件，按规范不能擅自加依赖）、PWA（移动端不适用）。
+
+**§6.73 补丁三（同日，平板包重建并安装）**：端侧改动后重建平板 APK 并安装到真机——
+
+- 构建：`flutter build apk --release -t lib\main_desktop_tablet.dart --dart-define=LP_TARGET=desktopTablet --no-pub`（Gradle 180.1s，产物 `build\app\outputs\flutter-apk\app-release.apk` 139.0 MB）。
+- 同步：`Up/android pad/lingua_pulse-android-pad.apk` = **145,778,209 字节**，SHA-256 `BE9859C4E8C7C3AD63477BFC2921599451944C3AD22D07C21D51AAB38D681C56`（含本轮端侧改动：6 个学段含 GRE/托福、「只练错词」、生词本页）。
+- 安装：`adb -s 30481af8 install -r` → Success；`am start -W` 冷启动 `Status: ok / TotalTime 480ms`，`pidof` 有进程且 `topResumedActivity` 为 `com.docosop.linguapulse/.MainActivity`。（注：先用 `monkey` 启动会被后台的快手抢回前台，属设备行为，与包无关。）
+- **手机包 `Up/android/lingua_pulse-android-phone.apk` 仍是旧构建**，需要时按 §6.69 的命令另行构建并立即拷贝（两次构建输出同一路径，注意覆盖）。
+
+**§6.73 补丁四（同日，应用更名为「灵光英语」并重装平板）**：
+
+- 更名范围（仅显示名，**包名 / 标识 / 云端接口不变**）：`android/app/src/main/AndroidManifest.xml` 的 `android:label`；`ios/Runner/Info.plist` 的 `CFBundleDisplayName` 与麦克风权限文案；`macos/Runner/Info.plist` 新增 `CFBundleDisplayName`；`windows/runner/Runner.rc` 的 `FileDescription` 与 `ProductName`；App 内 `lib/main.dart` 侧栏品牌字样与 `lib/core/config/app_release_target.dart` 的三个 `displayName`。
+- 验证：`aapt2 dump badging` → `application-label:'灵光英语'`，`package: name='com.docosop.linguapulse' versionCode=1 versionName=0.1.0` 未变；`flutter analyze lib test --no-pub` 0 issue。
+- 平板包重建并安装：`Up/android pad/lingua_pulse-android-pad.apk` = **145,778,217 字节**，SHA-256 `05D2035E5A0899AEB368F7258DC3D9805BDA18EEE302F6FF93E478D65159C72C`；`adb -s 30481af8 install -r` 首次被 MIUI 拦下（`INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`），重试后 Success；`am start -W` → `Status: ok / TotalTime 587ms`，进程与前台 Activity 正常。
+- **未改**：网站与服务端品牌仍是 LinguaPulse（后台「站点配置」可改站点名称；`server/src/about.js` 的项目名是静态的），App「关于」页显示的是云端返回的项目名；手机包 `Up/android/lingua_pulse-android-phone.apk` 仍是旧构建。
+
+**§6.73 补丁五（同日，手机包同步更名）**：按用户确认「手机名称同样是灵光英语，站点品牌后期再配置」——
+
+- 手机包重建并立即拷贝：`flutter build apk --release -t lib\main_android_mobile.dart --dart-define=LP_TARGET=androidMobile --no-pub`（Gradle 104.6s）→ `Up/android/lingua_pulse-android-phone.apk` = **145,778,217 字节**，SHA-256 `EC135F3752DDB969875D09D427C84812CA7E79D2496EFE53E6CCE4B9F3FA0B76`，`aapt2 dump badging` → `application-label:'灵光英语'`。
+- 平板包保持：`Up/android pad/lingua_pulse-android-pad.apk` 145,778,217 字节，SHA-256 `05D2035E5A0899AEB368F7258DC3D9805BDA18EEE302F6FF93E478D65159C72C`（两个包大小相同但内容不同，哈希不同）。
+- 签名：两个包均 `apksigner verify` 通过，证书 `CN=LinguaPulse, OU=Mobile, O=Docosop`，SHA-256 `79f47492…BCD7F8`（与历史 keystore 一致，**可覆盖升级**；证书 CN 仍是 LinguaPulse，改名需换 keystore，会导致无法覆盖升级，故不动）。
+- **站点 / 服务端品牌按用户要求暂不改动**，后期在后台「站点配置」里配置。
+
+**§6.73 补丁六（同日，手机包安装）**：`adb -s 2b246389 install -r Up/android/lingua_pulse-android-phone.apk`（小米 25019PNF3C）→ **Success**；`am start -W` → `Status: ok / TotalTime 199ms`，进程与前台 Activity 正常；`dumpsys package` 显示 `versionCode=1 versionName=0.1.0`、`firstInstallTime=2027-01-01 20:50:34` / `lastUpdateTime=2027-01-02 13:27:31` → **覆盖升级**（非卸载重装，账号与本地数据保留）。此时平板 30481af8 已断开连接。

@@ -1,11 +1,11 @@
 /**
  * Imports the LinguaPulse word-list catalogue.
  *
- * The portal ships two curated word lists (junior high school ≈ 3000 words,
- * senior high school ≈ 5000 words). They are built from the open-source
- * dataset `KyleBing/english-vocabulary` (BSD-3-Clause), whose per-stage
- * sentence files carry word, UK/US phonetics, part-of-speech translations,
- * collocations and example sentences.
+ * The portal ships six curated word lists (junior high school ≈ 3000 words,
+ * senior high school ≈ 5000 words, CET-4, CET-6, GRE and TOEFL). They are built
+ * from the open-source dataset `KyleBing/english-vocabulary` (BSD-3-Clause),
+ * whose per-stage sentence files carry word, UK/US phonetics, part-of-speech
+ * translations, collocations and example sentences.
  *
  * The script normalises that data into the compact schema consumed by
  * `src/word_lists.js` and writes it to `server/data/wordlists/`:
@@ -13,12 +13,20 @@
  *   index.json   catalogue metadata (ids, titles, counts, letters, provenance)
  *   junior.json  normalised entries of the junior high school list
  *   senior.json  normalised entries of the senior high school list
+ *   cet4.json    normalised entries of the CET-4 list
+ *   cet6.json    normalised entries of the CET-6 list
+ *   gre.json     normalised entries of the GRE list
+ *   toefl.json   normalised entries of the TOEFL list
  *   LICENSE-*.txt  upstream licence copy (BSD-3-Clause requires attribution)
  *
  * Usage:
  *   node scripts/import_word_lists.mjs                     # download upstream
  *   node scripts/import_word_lists.mjs --source-dir <dir>  # reuse local copies
  *   node scripts/import_word_lists.mjs --out-dir <dir>     # custom output
+ *
+ * With `--source-dir`, a list whose local source file is missing but whose
+ * output file already exists is kept as-is (only re-hashed into the index), so
+ * new lists can be added without re-downloading the existing ones.
  *
  * The upstream commit is pinned so repeated imports stay reproducible.
  */
@@ -84,6 +92,30 @@ const LISTS = Object.freeze([
     file: 'cet6.json',
     sourceFile: 'cet6.jsonl',
     upstreamPath: 'full_line_jsonl/sentence/正序/六级.jsonl',
+  },
+  {
+    id: 'gre-core',
+    title: 'GRE 核心词汇',
+    subtitle: 'GRE 考试高频核心词汇，含音标、释义、搭配与例句',
+    stage: 'gre',
+    stageLabel: 'GRE',
+    // GRE 没有官方课标词数口径，词表卡片不展示「课标口径」。
+    targetWords: 0,
+    file: 'gre.json',
+    sourceFile: 'gre.jsonl',
+    upstreamPath: 'full_line_jsonl/sentence/正序/GRE.jsonl',
+  },
+  {
+    id: 'toefl-core',
+    title: '托福 TOEFL 核心词汇',
+    subtitle: 'TOEFL 考试高频核心词汇，覆盖学术阅读与听力场景',
+    stage: 'toefl',
+    stageLabel: '托福',
+    // TOEFL 没有官方课标词数口径，词表卡片不展示「课标口径」。
+    targetWords: 0,
+    file: 'toefl.json',
+    sourceFile: 'toefl.jsonl',
+    upstreamPath: 'full_line_jsonl/sentence/正序/托福.jsonl',
   },
 ]);
 

@@ -226,3 +226,31 @@ CREATE TABLE IF NOT EXISTS learning_events (
   UNIQUE KEY uq_learning_event_client (user_id, client_event_id),
   CONSTRAINT fk_learning_events_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Admin-managed word-list extensions: lists created in the console plus
+-- per-entry overrides (extra phrases / examples / missing phonetics) that are
+-- merged into the shipped lists at read time.
+CREATE TABLE IF NOT EXISTS custom_word_lists (
+  id           VARCHAR(64)  PRIMARY KEY,
+  title        VARCHAR(120) NOT NULL,
+  subtitle     VARCHAR(400) NOT NULL DEFAULT '',
+  stage        VARCHAR(64)  NOT NULL,
+  stage_label  VARCHAR(40)  NOT NULL DEFAULT '',
+  target_words INT          NOT NULL DEFAULT 0,
+  sort_order   INT          NOT NULL DEFAULT 100,
+  created_at   VARCHAR(32)  NOT NULL,
+  updated_at   VARCHAR(32)  NOT NULL,
+  updated_by   VARCHAR(64)  NOT NULL DEFAULT ''
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS word_list_overrides (
+  list_id     VARCHAR(64)  NOT NULL,
+  word_key    VARCHAR(120) NOT NULL,
+  word        VARCHAR(120) NOT NULL,
+  payload     JSON         NOT NULL,
+  created_at  VARCHAR(32)  NOT NULL,
+  updated_at  VARCHAR(32)  NOT NULL,
+  updated_by  VARCHAR(64)  NOT NULL DEFAULT '',
+  PRIMARY KEY (list_id, word_key),
+  INDEX idx_wlo_updated (updated_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

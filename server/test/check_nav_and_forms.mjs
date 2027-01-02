@@ -82,7 +82,7 @@ console.log('currentRate references:', (html.match(/currentRate/g) || []).length
 const tabOrder = script.match(/const TAB_ORDER = \[(.*?)\];/)?.[1] || '';
 const order = [...tabOrder.matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
 // 18 workspaces: overview, daily, curriculum, vocabulary, wordlists,
-// wordsprint, cetsprint, stories, scenes, dictation, speaking, profile,
+// wordsprint, wordbook, stories, scenes, dictation, speaking, profile,
 // account, download, donate, help, about, admin. Keep in sync with the
 // server-side PORTAL_TABS in web_page.js (the cloud tests assert both stay
 // aligned).
@@ -132,12 +132,26 @@ const hasDirectDonateTab = /<a class="nav-tab"[^>]*data-tab="donate"[^>]*href="\
 const hasAboutMenuEntry = /data-tab="about"[^>]*href="\/about"/.test(userMenuHtml);
 const hasAboutFooterLink = /href="\/about"/.test(html.slice(html.indexOf('class="site-footer"')));
 const hasLegacyMorePopover = /navMore|nav-more/.test(html);
+// 大学 4-6 级速记 is no longer a nav destination: it lives in the 单词速记
+// stage filter together with GRE and TOEFL.
+const retiredTabs = ['cetsprint'];
+const leakedRetiredTabs = retiredTabs.filter((t) => topTabs.includes(t) || order.includes(t));
+const hasRetiredPanel = html.includes('id="tab-cetsprint"');
+const sprintStages = [...html.matchAll(/data-stage="([a-z0-9]+)"/g)].map((m) => m[1]);
+const requiredSprintStages = ['all', 'junior', 'senior', 'cet46', 'gre', 'toefl'];
+const missingSprintStages = requiredSprintStages.filter((stage) => !sprintStages.includes(stage));
 console.log('TAB_ORDER:', tabOrder);
 console.log('top nav tabs:', topTabs.join(', '), '| missing:', missingTabs.length ? missingTabs.join(', ') : 'none');
 console.log('account menu tabs:', menuTabs.join(', '), '| missing:', missingMenuTabs.length ? missingMenuTabs.join(', ') : 'none');
 console.log('personal tabs in top nav:', leakedTabs.length ? leakedTabs.join(', ') : 'none');
 console.log('default home tab in desktop nav strip:', strayHomeTabs.length ? strayHomeTabs.join(', ') : 'none');
 console.log('bottom nav tabs:', bottomTabs.join(', '));
+console.log(
+  'retired tabs still present:', leakedRetiredTabs.length ? leakedRetiredTabs.join(', ') : 'none',
+  '| retired panel:', hasRetiredPanel,
+  '| sprint stages:', sprintStages.join(', '),
+  '| missing stages:', missingSprintStages.length ? missingSprintStages.join(', ') : 'none',
+);
 console.log(
   'direct training tabs:', hasDirectTrainingTabs,
   '| direct download tab:', hasDirectDownloadTab,
@@ -162,7 +176,10 @@ if (
   !hasDirectDonateTab ||
   !hasAboutMenuEntry ||
   !hasAboutFooterLink ||
-  hasLegacyMorePopover
+  hasLegacyMorePopover ||
+  leakedRetiredTabs.length ||
+  hasRetiredPanel ||
+  missingSprintStages.length
 ) {
   console.error(
     'nav gate failed | missingTabs=' + JSON.stringify(missingTabs) +
@@ -178,7 +195,10 @@ if (
       ' hasDirectDonateTab=' + hasDirectDonateTab +
       ' hasAboutMenuEntry=' + hasAboutMenuEntry +
       ' hasAboutFooterLink=' + hasAboutFooterLink +
-      ' hasLegacyMorePopover=' + hasLegacyMorePopover,
+      ' hasLegacyMorePopover=' + hasLegacyMorePopover +
+      ' leakedRetiredTabs=' + JSON.stringify(leakedRetiredTabs) +
+      ' hasRetiredPanel=' + hasRetiredPanel +
+      ' missingSprintStages=' + JSON.stringify(missingSprintStages),
   );
   process.exit(1);
 }

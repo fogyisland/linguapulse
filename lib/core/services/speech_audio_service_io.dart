@@ -30,6 +30,7 @@ class SpeechAudioService {
   Process? _activeProcess;
   AudioPlayer? _justAudioPlayer;
   bool _isPlaying = false;
+  int _playbackGen = 0;
 
   bool get isPlaying => _isPlaying;
 
@@ -173,7 +174,9 @@ class SpeechAudioService {
     return config;
   }
 
-  Future<void> speakText({
+  /// Returns whether audible speech was actually produced. False means every
+  /// engine failed (callers can surface a hint instead of leaving silence).
+  Future<bool> speakText({
     required String text,
     double speed = 1.0,
     String? audioAssetPath,
@@ -183,6 +186,7 @@ class SpeechAudioService {
     String? ttsModelDirPath,
   }) async {
     await stop();
+    final gen = ++_playbackGen;
     _isPlaying = true;
 
     try {
@@ -202,12 +206,15 @@ class SpeechAudioService {
             speed: speed,
             authToken: authToken,
           );
-          if (!_isPlaying) return;
+          if (!_isPlaying || gen != _playbackGen) return false;
           final tempDir = await getTemporaryDirectory();
-          final file = File('${tempDir.path}/edge_tts_playback.${synth.ext}');
+          if (!_isPlaying || gen != _playbackGen) return false;
+          final file = File(
+              '${tempDir.path}/edge_tts_playback_$gen.${synth.ext}');
           await file.writeAsBytes(synth.bytes, flush: true);
+          if (!_isPlaying || gen != _playbackGen) return false;
           await _playAudioFileInternal(file.path, isWav: synth.ext == 'wav');
-          return;
+          return true;
         } catch (error) {
           // Graceful fallback to local offline TTS when the proxy fails.
           debugPrint('LinguaPulse Edge TTS proxy failed, using offline voice: $error');
@@ -220,16 +227,17 @@ class SpeechAudioService {
       if (!isChinese && localTtsEngine != null && ttsModelDirPath != null) {
         try {
           final tempDir = await getTemporaryDirectory();
+          if (!_isPlaying || gen != _playbackGen) return false;
           final wav = await localTtsEngine.synthesizeFromModelDir(
             text,
             modelDirPath: ttsModelDirPath,
             outputDirPath: '${tempDir.path}${Platform.pathSeparator}tts_local',
             speed: speed,
           );
-          if (!_isPlaying) return;
+          if (!_isPlaying || gen != _playbackGen) return false;
           if (wav != null) {
             await _playAudioFileInternal(wav.path, isWav: true);
-            return;
+            return true;
           }
         } catch (error) {
           debugPrint('LinguaPulse local Kokoro TTS failed: $error');
@@ -258,11 +266,13 @@ try {
         );
         await _activeProcess!.exitCode;
         _activeProcess = null;
+        return true;
       } else if (audioAssetPath != null && audioAssetPath.isNotEmpty) {
         _justAudioPlayer ??= AudioPlayer();
         await _justAudioPlayer!.setAsset(audioAssetPath);
         await _justAudioPlayer!.setSpeed(speed);
         await _justAudioPlayer!.play();
+        return true;
       } else if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
         // Real offline voice through the platform system TTS engine; falls
         // back to a silent wait when the engine is unavailable (e.g. missing
@@ -276,14 +286,17 @@ try {
           final durationMs = (2600 / speed).round();
           await Future<void>.delayed(Duration(milliseconds: durationMs));
         }
+        return spoken;
       } else {
         final durationMs = (2600 / speed).round();
         await Future<void>.delayed(Duration(milliseconds: durationMs));
+        return false;
       }
     } catch (error) {
       debugPrint('LinguaPulse local audio playback failed: $error');
       final durationMs = (2400 / speed).round();
       await Future<void>.delayed(Duration(milliseconds: durationMs));
+      return false;
     } finally {
       _isPlaying = false;
     }

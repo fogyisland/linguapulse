@@ -341,7 +341,14 @@ export async function handleNarrationRequest(req, res, { url, resolveNarrationVo
 /** Shared tail of the public narration endpoints: disk-cache lookup, upstream
  *  synthesis, cache write and audio delivery. */
 async function serveNarrationAudio(res, payload) {
-  const cacheConfig = getCacheConfig();
+  const baseCache = getCacheConfig();
+  // Isolate public narration cache from authenticated /v1/audio/speech so
+  // anonymous narration traffic cannot evict signed-in speech cache entries.
+  const cacheConfig = {
+    ...baseCache,
+    dir: path.join(baseCache.dir, 'public-narration'),
+    maxBytes: Math.min(baseCache.maxBytes, 50 * 1024 * 1024),
+  };
   const cacheKey = buildCacheKey(payload);
 
   if (cacheConfig.maxBytes > 0) {
@@ -430,7 +437,10 @@ export async function handleEnglishNarrationRequest(req, res, { url, resolveNarr
     : 1;
 
   const ip = getClientIp(req);
-  const rateLimit = checkRateLimit(`narration-en:${ip}`);
+  const rateLimit = checkRateLimit(
+    `narration-en:${ip}`,
+    Math.min(getRateLimitPerMinute(), 30),
+  );
   if (!rateLimit.allowed) {
     sendJsonResponse(
       res,
@@ -525,8 +535,8 @@ function safeCompare(left, right) {
   return crypto.timingSafeEqual(a, b);
 }
 
-function checkRateLimit(bucketKey) {
-  const limit = getRateLimitPerMinute();
+function checkRateLimit(bucketKey, maxPerMinute) {
+  const limit = maxPerMinute || getRateLimitPerMinute();
   const now = Date.now();
   let bucket = rateBuckets.get(bucketKey);
   if (!bucket || now - bucket.windowStart >= RATE_WINDOW_MS) {

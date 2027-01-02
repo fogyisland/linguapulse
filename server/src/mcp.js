@@ -405,7 +405,8 @@ function readJsonBody(req) {
     req.on('data', (chunk) => {
       size += chunk.length;
       if (size > 1024 * 1024) {
-        reject(new Error('Payload too large'));
+        chunks.length = 0;
+        reject(Object.assign(new Error('Payload too large'), { statusCode: 413 }));
         req.destroy();
         return;
       }
@@ -450,6 +451,9 @@ export async function handleMcpHttp(req, res, { store, authenticate, url }) {
   try {
     payload = await readJsonBody(req);
   } catch (err) {
+    if (err && err.statusCode === 413) {
+      return sendJson(res, 413, jsonError(null, -32600, '请求体超过 1 MB 上限'));
+    }
     return sendJson(res, 400, jsonError(null, -32700, 'JSON 解析失败：' + (err?.message || err)));
   }
   if (payload === null || payload === undefined) {
