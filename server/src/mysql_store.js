@@ -2721,6 +2721,61 @@ export class MysqlStore {
     return { ok: true, story: await this.getStory(storyId) };
   }
 
+  /**
+   * Imports picture books from an admin pack. New books are inserted; ids that
+   * already exist are skipped unless `overwrite` is set (then the book and its
+   * sentences are replaced). Sentence and phrase content is de-duplicated by the
+   * pack parser before it reaches this method.
+   */
+  async importStoryPack(books, actorId = null, { overwrite = false } = {}) {
+    const list = Array.isArray(books) ? books.filter((book) => book && book.id) : [];
+    if (!list.length) return { ok: false, status: 400, error: '没有可导入的绘本' };
+    const existing = await this.findExistingStoryIds(list.map((book) => book.id));
+    const now = new Date().toISOString();
+    const created = [];
+    const overwritten = [];
+    const skipped = [];
+    const connection = await this.pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      for (const book of list) {
+        if (existing.has(book.id) && !overwrite) {
+          skipped.push(book.id);
+          continue;
+        }
+        if (existing.has(book.id)) {
+          await connection.query('DELETE FROM story_sentences WHERE story_id = ?', [book.id]);
+          await connection.query('DELETE FROM stories WHERE id = ?', [book.id]);
+          overwritten.push(book.id);
+        } else {
+          created.push(book.id);
+        }
+        const record = buildStoryDbRecord(book, book.sortOrder, now);
+        record.row[record.row.length - 1] = actorId || null;
+        await insertStoryRecords(connection, [record]);
+      }
+      await connection.commit();
+    } catch (err) {
+      await connection.rollback();
+      throw err;
+    } finally {
+      connection.release();
+    }
+    return { ok: true, created, overwritten, skipped };
+  }
+
+  /** Returns the subset of `ids` that already exist in the library. */
+  async findExistingStoryIds(ids) {
+    const list = Array.isArray(ids) ? ids.filter(Boolean) : [];
+    const found = new Set();
+    if (!list.length) return found;
+    for (const chunk of chunkArray(list, 200)) {
+      const [rows] = await this.pool.query('SELECT id FROM stories WHERE id IN (?)', [chunk]);
+      for (const row of rows) found.add(row.id);
+    }
+    return found;
+  }
+
   async updateStorySentence(storyId, index, patch = {}, actorId = null) {
     const storyKey = String(storyId || '').trim();
     const sentenceIndex = Number(index);

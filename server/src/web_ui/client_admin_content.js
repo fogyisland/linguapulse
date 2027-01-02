@@ -125,12 +125,14 @@ function renderAdminContentSection() {
   const byLevel = summary.byLevel || {};
   const editable = Boolean(status.editable);
   box.innerHTML = '<div class="card admin-panel">' +
+    '<div id="adminStoryPackPanel"></div>' +
     adminContentStatsHtml(status, summary, byLevel, editable) +
     adminContentCalloutHtml(status, editable) +
     adminContentToolbarHtml(st) +
     '<div class="small muted au-count">共 ' + st.total + ' 篇匹配绘本' +
       (st.q || st.level ? ' · 已应用筛选条件' : '') + '</div>' +
     adminContentBodyHtml(st, editable) + '</div>';
+  if (typeof renderAdminStoryPackPanel === 'function') renderAdminStoryPackPanel();
 }
 
 function applyAdminContentFilters() {

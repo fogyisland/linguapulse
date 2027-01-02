@@ -1317,6 +1317,32 @@ export class CloudStore {
     return { ok: false, status: 409, error: JSON_CONTENT_READONLY_ERROR };
   }
 
+  /**
+   * Picture-book import needs a writable database: the JSON deployment reads a
+   * bundled read-only seed, so the admin is told to switch to MySQL.
+   */
+  importStoryPack() {
+    return {
+      ok: false,
+      status: 409,
+      error: '当前为 JSON 存储（内置词库只读），导入绘本请切换到 MySQL 存储。',
+    };
+  }
+
+  /** Returns the subset of `ids` that already exist in the bundled seed. */
+  async findExistingStoryIds(ids) {
+    const list = Array.isArray(ids) ? ids.filter(Boolean) : [];
+    const found = new Set();
+    if (!list.length) return found;
+    const existing = new Set(
+      staticStorySummary().map((item) => String(item.id)),
+    );
+    for (const id of list) {
+      if (existing.has(id)) found.add(id);
+    }
+    return found;
+  }
+
   /* ---------- Admin word-list extensions (custom lists + entry overrides) ---------- */
 
   listCustomWordLists() {

@@ -559,6 +559,15 @@ function adminDispatchAnnouncementsAction(action, arg, arg2) {
   return false;
 }
 
+function adminDispatchStoryPackAction(action, arg, arg2, element) {
+  if (action === 'previewAdminStoryPackImport') { previewAdminStoryPackImport(); return true; }
+  if (action === 'applyAdminStoryPackImport') { applyAdminStoryPackImport(); return true; }
+  if (action === 'downloadAdminStoryPackSpec') { downloadAdminStoryPackSpec(); return true; }
+  if (action === 'adminStoryPackSelected') { adminStoryPackSelected(element); return true; }
+  if (action === 'adminStoryPackOverwriteChanged') { adminStoryPackOverwriteChanged(element); return true; }
+  return false;
+}
+
 function adminDispatchContentAction(action, arg, arg2, element) {
   if (action === 'applyAdminContentFilters') { applyAdminContentFilters(); return true; }
   if (action === 'resetAdminContentFilters') { resetAdminContentFilters(); return true; }
@@ -625,6 +634,7 @@ function adminDispatchAction(action, arg, arg2, element) {
   if (adminDispatchLogsAction(action, arg, arg2, element)) return;
   if (adminDispatchAnnouncementsAction(action, arg, arg2)) return;
   if (adminDispatchContentAction(action, arg, arg2, element)) return;
+  if (adminDispatchStoryPackAction(action, arg, arg2, element)) return;
   if (adminDispatchReleasesAction(action, arg, arg2)) return;
   if (adminDispatchSpeechAction(action)) return;
   if (adminDispatchLinksAction(action, arg, arg2)) return;

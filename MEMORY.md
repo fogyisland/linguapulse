@@ -2178,3 +2178,15 @@ server.rar 复跑 copy-to-up.py 确认无变化（sha256 `2c75147c…`）。
 - **复测**：19 个路由 + 13 个后台分区 + `/init` 五步向导 × 桌面/移动，**问题总数 0**；`/init` 功能冒烟确认脚本加载、切换存储类型会联动字段（证明 JS 真的在跑），控制台无 CSP 报错。
 - **回归测试**：`init.test.js` 新增「init wizard ships an external script (CSP forbids inline scripts)」——断言页面内无内联 `<script>`、引用 `/portal-assets/init-<hash>.js`、该资源可被 `getInitAsset()` 解析且带 br/gzip 缓冲。
 - **门禁**：`npm test` **98/98**、MySQL **6/6**、三个门户门禁脚本全过；`Up/server` 3879 文件 / 560,166,511 字节，`Up/server.rar` SHA-256 `18b93594f5488c04…`。
+
+## 6.79 绘本导入包：后台统一入口 + 打包规范 + 本地 Flutter 制作工具（2027-01-02 晚）
+
+- **目标**：管理员不重新部署也能扩充绘本内容，且扩展内容要对已有单词/句子去重。
+- **打包格式（规范文件 `server/docs/picture-book-pack.md`）**：一个 ZIP，内含 `pack.json` 清单 + `images/<bookId>/*.webp` 插图；清单声明 `format: "linguapulse-story-pack"`、`version: 1` 与 `books[]`（id/title/titleZh/level/topic/coverEmoji/coverImage/summary/source/license/attribution/sortOrder/sentences[]）。图片写**压缩包内相对路径**，导入后由服务器改写为 `/assets/stories/<id>/<NN>.webp`。规范同时可在后台「下载打包规范」拿到。
+- **服务端**：`src/zip_reader.js`（零依赖 ZIP 读取器：EOCD + 中央目录 + 本地条目，deflate 用内置 zlib，限制 4000 文件 / 256MB / 单文件 32MB，拒绝 `..` 与绝对路径）；`src/story_pack.js`（清单解析与校验：id 规则、level ∈ A1–C1、句子去重、图片存在性检查、路径重写、警告/错误分离，单本坏书不影响整批）；`src/mysql_store.js` 新增 `importStoryPack()` / `findExistingStoryIds()`（同名默认跳过，`overwrite` 则整本替换），`src/store.js` 对 JSON 只读部署返回明确提示；`src/app.js` 新增 `POST /api/admin/stories/import?dryRun=1|0&overwrite=1`（二进制 ZIP 上传，先预检再落库）与 `GET /api/admin/stories/pack-spec`（下载规范），均写审计 `story.pack_import`。
+- **后台界面**：新增 `src/web_ui/client_admin_content.js` 配套的 `client_admin_stories.js`——「内容校对」分区顶部新增「绘本导入包（ZIP）」面板：选文件 → **预检**（报告：绘本数 / 句子数 / 插图数 / 新增 / 同名跳过 / 警告 / 错误明细）→ **正式导入**，并提供「下载打包规范」。
+- **本地 Flutter 制作工具**：新增 `lib/features/library/story_pack_studio.dart`（绘本页 → 制作工具）：填写 pack.json、逐张加入插图（本地路径或 http(s) 地址），内置零依赖 ZIP 写入器（stored 条目 + CRC32）生成 `story-pack-<时间>.zip` 到应用文档目录，再上传后台即可。
+- **测试**：新增 `server/test/story_pack.test.js`（2 例：清单解析 + 句子/图片去重与路径映射；非法清单、重复 id、路径穿越拒绝），已加入 `npm test`；`npm test` **100/100**、MySQL **6/6**、三个门户门禁脚本全过。
+- **端到端实测**（本地 MySQL）：预检 200（1 本 / 2 句（重复句去重）/ 2 图 / 1 条警告）→ 正式导入 200（created 1 本）→ `/api/resources/stories` 可见 → 详情可读；测试数据已从库与 assets 目录清理。后台面板实测无 console error，规范文件带令牌可下载。
+- **打包脚本**：`copy-to-up.py` 的 `RAR_ITEMS` 增加 `docs`（否则规范文件不会进压缩包，关键文件校验会失败），`KEY_FILES` 增加 `src/zip_reader.js`、`src/story_pack.js`、`src/web_ui/client_admin_stories.js`、`docs/picture-book-pack.md`。
+- **产物**：`Up/server` 3884 文件 / 560,210,418 字节；`Up/server.rar` 4231 条目，SHA-256 `1b02c7201b79eec4…`；Flutter 端重装：手机包 `AB52B75FEFDD0FEE…`、平板包 `0092CCF21F720F95…`、Windows zip `CC2A586AEF180EA1…`（均含制作工具）。

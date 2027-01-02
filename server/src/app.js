@@ -11,6 +11,10 @@ import { evaluateUserProficiency } from './evaluator.js';
 import { deriveProgress } from './progress_engine.js';
 import { assessSpeakingTranscript } from './speaking_scorer.js';
 import {
+  parseStoryPack,
+  summarizeStoryPack,
+} from './story_pack.js';
+import {
   listAiModels,
   maskAiSettings,
   normalizeAiSettingsPatch,
@@ -1990,6 +1994,29 @@ export function createApp(initialStore, options = {}) {
               policy: await resolveSitePolicy(store),
             });
           }
+        }
+
+        // ---------------- Admin: picture-book pack import ----------------
+        // Administrators upload a ZIP pack (pack.json + illustrations); the
+        // dry run reports what would change before anything is written.
+        if (req.method === 'GET' && pathName === '/api/admin/stories/pack-spec') {
+          const specPath = path.resolve(__dirname, '..', 'docs', 'picture-book-pack.md');
+          if (!fs.existsSync(specPath)) {
+            return sendJson(res, 404, { error: '打包规范文件缺失' });
+          }
+          const raw = fs.readFileSync(specPath);
+          res.writeHead(200, {
+            'Content-Type': 'text/markdown; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="picture-book-pack.md"',
+            'Content-Length': raw.length,
+            'Cache-Control': 'no-cache',
+            'X-Content-Type-Options': 'nosniff',
+          });
+          res.end(raw);
+          return;
+        }
+        if (req.method === 'POST' && pathName === '/api/admin/stories/import') {
+          return await handleAdminStoryPackImport(req, res, { store, authUser, url });
         }
 
         // ---------------- Admin: AI service settings ----------------
@@ -4313,6 +4340,98 @@ async function recordSpeechAttempt(store, user, payload, outcome) {
   ]);
   invalidateTrackingSnapshotCache(store);
   return evaluateUserProficiency(await store.getUserAttempts(user.id));
+}
+
+/**
+ * Admin picture-book pack import.
+ *
+ * Dry run (default): parses and validates the archive and reports what would
+ * change. With `dryRun=0` the illustrations are written to
+ * `server/assets/stories/<id>/` and the books are inserted (existing ids are
+ * skipped unless `overwrite=1`).
+ */
+async function handleAdminStoryPackImport(req, res, { store, authUser, url }) {
+  const raw = await readRawBody(req, 96 * 1024 * 1024);
+  if (!raw || !raw.length) {
+    return sendJson(res, 400, { error: '请选择要上传的 ZIP 压缩包' });
+  }
+  const dryRun = url.searchParams.get('dryRun') !== '0';
+  const overwrite = url.searchParams.get('overwrite') === '1';
+
+  let pack;
+  try {
+    pack = parseStoryPack(raw);
+  } catch (err) {
+    return sendJson(res, err.statusCode || 400, { error: err.message });
+  }
+
+  const existing = await store.findExistingStoryIds(pack.books.map((book) => book.id));
+  const fresh = pack.books.filter((book) => !existing.has(book.id));
+  const duplicates = pack.books
+    .filter((book) => existing.has(book.id))
+    .map((book) => book.id);
+  const summary = summarizeStoryPack(pack);
+  const report = {
+    books: pack.books.length,
+    sentences: summary.sentences,
+    images: summary.images,
+    newBooks: fresh.map((book) => book.id),
+    duplicateBooks: duplicates,
+    warnings: pack.warnings,
+    errors: pack.errors,
+  };
+
+  if (dryRun) {
+    await recordAdminAudit(
+      store,
+      authUser,
+      'story.pack_import',
+      'story',
+      'pack',
+      `预检 ${report.books} 本 / ${report.sentences} 句 / 图片 ${report.images} / 新增 ${report.newBooks.length} / 重复 ${report.duplicateBooks.length}`,
+    );
+    return sendJson(res, 200, { ok: true, dryRun: true, ...report });
+  }
+
+  const storiesDir = path.resolve(__dirname, '..', 'assets', 'stories');
+  const written = [];
+  for (const image of pack.images) {
+    if (!image.data || !image.data.length) continue;
+    const relative = String(image.targetPath).replace(/^\/assets\/stories\//, '');
+    if (!relative || relative.includes('..')) continue;
+    const target = path.join(storiesDir, relative);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, image.data);
+    written.push(image.targetPath);
+  }
+
+  const outcome = await store.importStoryPack(pack.books, authUser ? authUser.id : null, {
+    overwrite,
+  });
+  if (!outcome || outcome.ok === false) {
+    return sendJson(res, (outcome && outcome.status) || 400, {
+      error: (outcome && outcome.error) || '导入失败',
+    });
+  }
+  await recordAdminAudit(
+    store,
+    authUser,
+    'story.pack_import',
+    'story',
+    'pack',
+    `导入 ${report.books} 本 / ${report.sentences} 句 / 图片 ${written.length}：新增 ${outcome.created.length} 本、覆盖 ${outcome.overwritten.length} 本、跳过 ${outcome.skipped.length} 本`,
+  );
+  return sendJson(res, 200, {
+    ok: true,
+    dryRun: false,
+    ...report,
+    imagesWritten: written.length,
+    imported: {
+      created: outcome.created,
+      overwritten: outcome.overwritten,
+      skipped: outcome.skipped,
+    },
+  });
 }
 
 /** Builds the rate limit bucket key for the authenticated or guest caller. */

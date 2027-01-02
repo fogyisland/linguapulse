@@ -14,6 +14,7 @@ import '../../core/services/speech_audio_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/local_file_helper.dart';
 import '../../core/utils/wav_encoder.dart';
+import 'story_pack_studio.dart';
 import '../../core/widgets/haptics.dart';
 
 /// Picture-book library: browses the cloud catalogue, downloads books with a
@@ -275,6 +276,25 @@ class _LibraryScreenState extends State<LibraryScreen> {
             ],
           ),
           const SizedBox(height: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const StoryPackStudioPage(),
+                  ),
+                ),
+                icon: const Icon(Icons.inventory_2_outlined, size: 16),
+                label: const Text('制作工具'),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '本地打包绘本，生成 ZIP 后可在后台「内容 → 内容校对 → 绘本导入包」上传。',
+                style: TextStyle(fontSize: 11.5, color: AppTheme.muted(context)),
+              ),
+            ],
+          ),
         ],
       ),
     );
