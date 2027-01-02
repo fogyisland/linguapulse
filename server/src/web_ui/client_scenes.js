@@ -281,7 +281,7 @@ function renderSceneAiBubble(reply, roleName, turnIndex) {
       '<span class="small muted">' + lpIcon('bolt', 12) + ' AI 即兴回应' +
         (reply.model ? ' <span class="muted">· ' + esc(reply.model) + '</span>' : '') + '</span>' +
       '<button type="button" class="btn-ghost btn-sm" data-lp-click="replaySceneAiReply" data-lp-args="' +
-        lpJsonArgs([turnIndex]) + '" title="重听 AI 回应">' + lpIcon('speaker', 13) + '</button>' +
+        lpJsonArgs([turnIndex]) + '" title="重听 AI 回应" aria-label="重听 AI 回应">' + lpIcon('speaker', 13) + '</button>' +
     '</div>' +
     '<div class="scene-line-en">' + esc(reply.replyEn) + '</div>' +
     (reply.replyZh ? '<div class="scene-line-zh muted">' + esc(reply.replyZh) + '</div>' : '') +

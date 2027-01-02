@@ -1042,16 +1042,16 @@ function adminEmailSettingsPanelHtml(email) {
     '</div>' +
     '<div class="row">' +
       '<div class="form-row" style="flex:2;">' +
-        '<label>SMTP 主机</label>' +
-        '<input id="adminEmailHost" type="text" maxlength="255" placeholder="smtp.qq.com" value="' + esc(email.host || '') + '" />' +
+        '<label for="adminEmailHost">SMTP 主机</label>' +
+        '<input  id="adminEmailHost" type="text" maxlength="255" placeholder="smtp.qq.com" value="' + esc(email.host || '') + '" />' +
       '</div>' +
       '<div class="form-row" style="flex:1;">' +
-        '<label>端口</label>' +
-        '<input id="adminEmailPort" type="number" min="1" max="65535" value="' + esc(String(email.port || 465)) + '" />' +
+        '<label for="adminEmailPort">端口</label>' +
+        '<input  id="adminEmailPort" type="number" min="1" max="65535" value="' + esc(String(email.port || 465)) + '" />' +
       '</div>' +
       '<div class="form-row" style="flex:1;">' +
-        '<label>加密方式</label>' +
-        '<select id="adminEmailSecure">' +
+        '<label for="adminEmailSecure">加密方式</label>' +
+        '<select  id="adminEmailSecure">' +
           '<option value="tls"' + (secure === 'tls' ? ' selected' : '') + '>SSL/TLS (465)</option>' +
           '<option value="starttls"' + (secure === 'starttls' ? ' selected' : '') + '>STARTTLS (587)</option>' +
           '<option value="none"' + (secure === 'none' ? ' selected' : '') + '>无加密 (25)</option>' +
@@ -1060,28 +1060,28 @@ function adminEmailSettingsPanelHtml(email) {
     '</div>' +
     '<div class="row">' +
       '<div class="form-row" style="flex:1;">' +
-        '<label>发件人名称</label>' +
-        '<input id="adminEmailFromName" type="text" maxlength="80" placeholder="灵光英语" value="' + esc(email.fromName || '灵光英语') + '" />' +
+        '<label for="adminEmailFromName">发件人名称</label>' +
+        '<input  id="adminEmailFromName" type="text" maxlength="80" placeholder="灵光英语" value="' + esc(email.fromName || '灵光英语') + '" />' +
       '</div>' +
       '<div class="form-row" style="flex:1;">' +
-        '<label>发件人邮箱</label>' +
-        '<input id="adminEmailFromAddress" type="email" maxlength="160" placeholder="noreply@example.com" value="' + esc(email.fromAddress || '') + '" />' +
+        '<label for="adminEmailFromAddress">发件人邮箱</label>' +
+        '<input  id="adminEmailFromAddress" type="email" maxlength="160" placeholder="noreply@example.com" value="' + esc(email.fromAddress || '') + '" />' +
       '</div>' +
     '</div>' +
     '<div class="row">' +
       '<div class="form-row" style="flex:1;">' +
-        '<label>SMTP 用户名</label>' +
-        '<input id="adminEmailUsername" type="text" maxlength="160" placeholder="noreply@example.com" value="' + esc(email.username || '') + '" />' +
+        '<label for="adminEmailUsername">SMTP 用户名</label>' +
+        '<input  id="adminEmailUsername" type="text" maxlength="160" placeholder="noreply@example.com" value="' + esc(email.username || '') + '" />' +
       '</div>' +
       '<div class="form-row" style="flex:1;">' +
-        '<label>SMTP 密码 / 授权码</label>' +
-        '<input id="adminEmailPassword" type="password" autocomplete="new-password" placeholder="' + esc(passPlaceholder) + '" />' +
+        '<label for="adminEmailPassword">SMTP 密码 / 授权码</label>' +
+        '<input  id="adminEmailPassword" type="password" autocomplete="new-password" placeholder="' + esc(passPlaceholder) + '" />' +
       '</div>' +
     '</div>' +
     '<div class="row" style="align-items:flex-end;">' +
       '<div class="form-row" style="flex:1; margin-bottom:0;">' +
-        '<label>测试收件邮箱（留空则发往发件人邮箱）</label>' +
-        '<input id="adminEmailTestTo" type="email" maxlength="160" placeholder="test@example.com" />' +
+        '<label for="adminEmailTestTo">测试收件邮箱（留空则发往发件人邮箱）</label>' +
+        '<input  id="adminEmailTestTo" type="email" maxlength="160" placeholder="test@example.com" />' +
       '</div>' +
       '<button type="button" class="btn-primary btn-sm" data-admin-action="saveAdminEmailSettings">保存邮件设置</button>' +
       '<button type="button" class="btn-outline btn-sm" data-admin-action="testAdminEmailConnection">发送测试邮件</button>' +

@@ -309,11 +309,14 @@ function applyTheme() {
   const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   const mode = state.theme || (prefersDark ? 'dark' : 'light');
   document.documentElement.setAttribute('data-theme', mode);
-  const icon = $id('themeIcon');
-  if (icon) {
-    icon.innerHTML = mode === 'dark'
-      ? '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'
-      : '<circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/>';
+  // The sun / moon icons are swapped by CSS on [data-theme], so the correct
+  // glyph is painted on the very first frame. The label states the *action*
+  // ("switch to dark / light") so the state is obvious to assistive tech.
+  const button = $id('themeToggle');
+  if (button) {
+    const action = mode === 'dark' ? '切换到浅色主题' : '切换到深色主题';
+    button.setAttribute('aria-label', action);
+    button.setAttribute('title', action);
   }
 }
 function toggleTheme() {

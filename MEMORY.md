@@ -2158,3 +2158,14 @@ server.rar 复跑 copy-to-up.py 确认无变化（sha256 `2c75147c…`）。
 - **测试**：`npm test` **97/97**（新增 `ai_client: listAiModels extracts model ids from an OpenAI-compatible endpoint`：真实起一个假 OpenAI 端点，验证模型提取顺序、自动选模、已配置模型不被覆盖、无 `/models` 路由时的友好报错、模型名特殊字符校验）、MySQL **6/6**、三个门户门禁脚本全过。
 - **浏览器实测（Playwright + 假 OpenAI 端点）**：总览卡 9 项状态、3 个折叠模块默认收起且带状态摘要；点「获取模型列表」→ 提取到 `demo-chat, demo-reasoner, text-embedding-demo`（chat 优先）并自动填入模型框；点「测试连接」→「✅ 连接成功 · demo-chat · 4ms · 回声: pong」；保存后服务端模型为 `demo-chat` 且密钥只回传 `hasApiKey`。无 page/console error。
 - **同步**：`Up/server` 3879 文件 / 560,162,205 字节；`Up/server.rar` SHA-256 `4dcb0804546c9c3b…`，59 个关键文件哈希校验通过。
+
+## 6.77 全站 UI 体检与修复（2027-01-02 傍晚）
+
+- **体检方法**：用 Playwright 遍历 18 个工作区（总览 / 每日一练 / 课程 / 词汇 / 词表 / 速记 / 生词本 / 绘本 / 场景 / 精听 / 评测 / 我的 / 档案 / 下载 / 捐赠 / 帮助 / 关于 / 后台），每个页面在 1280px 与 390px 两个视口下检查：重复 id、无可访问名称、仅有 placeholder 的弱标签、`label for` 失联、页面横向溢出、控件溢出容器、图片缺 alt、控制台错误。
+- **修复 1 · 主题切换（右上角太阳/月亮）**：原实现用 JS 替换图标 innerHTML，首屏会先画太阳再跳成月亮；且月亮是空心描边、偏小偏左，与太阳视觉重量不一致 → 改为**两枚图标同时写入 HTML、由 CSS 按 `[data-theme]` 互换**（`theme_boot.js` 在首帧前就设置了属性，因此无闪烁），月亮换成实心居中的标准月牙；同时把 `aria-label`/`title` 改成描述**下一步动作**（「切换到深色主题」/「切换到浅色主题」）。
+- **修复 2 · CSP 违规**：捐赠表单写了内联 `onsubmit="return false"`，被 `script-src 'self'` 拦截并在控制台报错 → 改为项目统一的委托写法 `data-lp-submit="donateSubmitForm" data-lp-event`，并新增 `donateSubmitForm()`（阻止默认提交后走同一套校验）。全站不再有内联事件处理。
+- **修复 3 · 表单标签失联**：**20 处** `<label>…</label>` 与控件是兄弟节点且没有 `for`，点击标签不聚焦、读屏无名称（我的 / 评测音色 / 密码 / SMTP 等）→ 全部补 `for="<id>"`。
+- **修复 4 · 图标按钮无名**：词汇卡朗读、绘本句子朗读、场景重播 AI 回应三枚纯图标按钮补 `aria-label`。
+- **修复 5 · 移动端横向溢出**：关于页在 390px 下横向溢出 19px，元凶是 `csukuangfj/sherpa-onnx-moonshine-tiny-en-int8`（45 字符不可断行）撑宽了网格轨道 → 给 `code`/`pre` 与关于页卡片加 `overflow-wrap: anywhere`（`pre` 另加 `white-space: pre-wrap`）。
+- **复测结果**：18 个页面 × 2 个视口 **问题总数 0**（重复 id / 无可访问名称 / 弱标签 / 标签失联 / 横向溢出 / 控件溢出全部清零）；控制台仅剩 Edge TTS 不可达导致的 blob 音频中止（环境问题，与站点无关）。
+- **门禁**：`npm test` **97/97**、MySQL **6/6**、三个门户门禁脚本全过；`Up/server` 3879 文件 / 560,163,965 字节，`Up/server.rar` SHA-256 `3e35fbf74c0a2186…`。

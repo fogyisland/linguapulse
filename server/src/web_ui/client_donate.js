@@ -129,7 +129,7 @@ function donateFormCardHtml(summary) {
   return '<div class="card about-card donate-form-card">' +
     '<h3 class="about-card-title">我要捐赠</h3>' +
     '<p class="small muted">1. 填写金额与署名 → 2. 微信扫码转账 → 3. 管理员确认后自动上榜。金额完全自愿，未确认前不会公开展示。</p>' +
-    '<form class="donate-form" onsubmit="return false">' +
+    '<form class="donate-form" data-lp-submit="donateSubmitForm" data-lp-event>' +
       '<div class="donate-form-row">' +
         '<label class="form-row" for="donateAmount"><span>捐赠金额（元，最低 1 元）</span>' +
           '<input id="donateAmount" type="number" min="1" max="100000" step="0.01" placeholder="例如 20" inputmode="decimal" ' +
@@ -294,6 +294,15 @@ function donateSubmitOnEnter(event) {
     event.preventDefault();
     submitDonation();
   }
+}
+
+/**
+ * Form submit handler: the page must not navigate on Enter, and the pledge is
+ * submitted through the same validation path as the button.
+ */
+function donateSubmitForm(event) {
+  if (event && typeof event.preventDefault === 'function') event.preventDefault();
+  submitDonation();
 }
 
 /** Validates the form client-side and submits the pledge. */

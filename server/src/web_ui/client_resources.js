@@ -665,7 +665,7 @@ function renderVocabulary(items) {
         '<span class="vocab-word">' + esc(v.word) + '</span>' +
         '<span class="vocab-pos">' + esc(v.pos) + '</span>' +
         '<span class="ipa" style="margin:0; color:var(--muted);">' + esc(v.ipa) + '</span>' +
-        '<button class="btn-ghost btn-sm" data-lp-click="speakWord" data-lp-args="' + lpJsonArgs([v.word]) + '" title="朗读单词">' + lpIcon('speaker', 14) + '</button>' +
+        '<button class="btn-ghost btn-sm" data-lp-click="speakWord" data-lp-args="' + lpJsonArgs([v.word]) + '" title="朗读单词" aria-label="朗读 ' + esc(v.word) + '">' + lpIcon('speaker', 14) + '</button>' +
         '<span class="vocab-meaning">' + esc(v.meaning) + '</span>' +
       '</div>' +
       (resourceState.vocab.showExamples
@@ -996,7 +996,7 @@ function renderStorySkeleton() {
           '<div class="reader-text">' + renderStoryWordsHtml(s.text) + '</div>' +
           '<div class="reader-translation" style="display:none;">' + esc(s.translation || '') + '</div>' +
           '<div class="row" style="margin-top:6px;">' +
-            '<button class="btn-outline btn-sm" data-lp-click="playStorySentence" data-lp-args="' + lpJsonArgs([i]) + '">' + lpIcon('speaker', 14) + '</button>' +
+            '<button class="btn-outline btn-sm" data-lp-click="playStorySentence" data-lp-args="' + lpJsonArgs([i]) + '" title="朗读句子" aria-label="朗读句子">' + lpIcon('speaker', 14) + '</button>' +
             '<button class="btn-primary btn-sm" data-lp-click="toggleStoryShadow" data-lp-args="' + lpJsonArgs([i]) + '">' + lpIcon('mic', 14) + ' 跟读</button>' +
           '</div>' +
         '</div>').join('') +

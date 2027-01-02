@@ -4536,3 +4536,12 @@ input:focus, textarea:focus, select:focus {
 }
 .admin-site-overview .section-head { margin-bottom: 12px; }
 .admin-kv .v.tone-warn { color: var(--warn-ink, #b45309); }
+/* ---------- Theme toggle: sun / moon glyphs ---------- */
+.theme-ico { width: 18px; height: 18px; }
+.theme-ico-moon { display: none; }
+[data-theme="dark"] .theme-ico-sun { display: none; }
+[data-theme="dark"] .theme-ico-moon { display: inline-block; }
+
+/* ---------- Long technical strings must not push the layout sideways ---------- */
+code, pre, .about-item, .about-card, .about-hero { overflow-wrap: anywhere; }
+pre { white-space: pre-wrap; }
