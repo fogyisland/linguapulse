@@ -567,6 +567,7 @@ function adminDispatchContentAction(action, arg, arg2, element) {
   if (action === 'adminVoiceSelectChanged') { handleAdminVoiceSelectChanged(element); return true; }
   if (action === 'refreshAdminVoiceCatalog') { refreshAdminVoiceCatalogAction(); return true; }
   if (action === 'saveAdminAiSettings') { saveAdminAiSettings(); return true; }
+  if (action === 'loadAdminAiModels') { loadAdminAiModels(); return true; }
   if (action === 'testAdminAiConnection') { testAdminAiConnection(); return true; }
   if (action === 'saveAdminEmailSettings') { saveAdminEmailSettings(); return true; }
   if (action === 'testAdminEmailConnection') { testAdminEmailConnection(); return true; }

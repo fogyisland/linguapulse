@@ -11,9 +11,11 @@ import { evaluateUserProficiency } from './evaluator.js';
 import { deriveProgress } from './progress_engine.js';
 import { assessSpeakingTranscript } from './speaking_scorer.js';
 import {
+  listAiModels,
   maskAiSettings,
   normalizeAiSettingsPatch,
   readAiSettings,
+  resolveAiModel,
   testAiConnection,
 } from './ai_client.js';
 import {
@@ -2006,6 +2008,16 @@ export function createApp(initialStore, options = {}) {
             if (!normalized.ok) {
               return sendJson(res, 400, { error: normalized.error });
             }
+            // The administrator only provides endpoint + token: when no model
+            // name is given, the model is extracted from the endpoint itself.
+            let autoModel = '';
+            if (!normalized.ai.model && normalized.ai.baseUrl && normalized.ai.apiKey) {
+              const resolved = await resolveAiModel(normalized.ai).catch(() => null);
+              if (resolved && resolved.model) {
+                normalized.ai.model = resolved.model;
+                autoModel = resolved.model;
+              }
+            }
             await store.saveSiteSettings({ ai: normalized.ai });
             await recordAdminAudit(
               store,
@@ -2013,15 +2025,68 @@ export function createApp(initialStore, options = {}) {
               'ai.settings_update',
               'ai',
               'settings',
-              `enabled=${normalized.ai.enabled} baseUrl=${normalized.ai.baseUrl || '-'} model=${normalized.ai.model || '-'} keyChanged=${body?.apiKey ? 'yes' : 'no'}`,
+              `enabled=${normalized.ai.enabled} baseUrl=${normalized.ai.baseUrl || '-'} model=${normalized.ai.model || '-'} keyChanged=${body?.apiKey ? 'yes' : 'no'}${autoModel ? ' autoModel=' + autoModel : ''}`,
             );
-            return sendJson(res, 200, { ok: true, ai: maskAiSettings(normalized.ai) });
+            return sendJson(res, 200, {
+              ok: true,
+              ai: maskAiSettings(normalized.ai),
+              autoModel,
+            });
+          }
+        }
+        // Lists the models the configured endpoint exposes so the console can
+        // offer them for selection instead of asking the admin to guess.
+        if (req.method === 'POST' && pathName === '/api/admin/ai-settings/models') {
+          const body = await readJsonBody(req);
+          const current = await readAiSettings(store);
+          const draft = {
+            baseUrl: String(body?.baseUrl ?? current.baseUrl ?? '').trim().replace(/\/+$/, ''),
+            apiKey:
+              typeof body?.apiKey === 'string' && body.apiKey.trim() !== ''
+                ? body.apiKey.trim()
+                : current.apiKey || '',
+          };
+          try {
+            const models = await listAiModels(draft);
+            await recordAdminAudit(
+              store,
+              authUser,
+              'ai.models_list',
+              'ai',
+              'settings',
+              `ok baseUrl=${draft.baseUrl || '-'} models=${models.length}`,
+            );
+            return sendJson(res, 200, { ok: true, models });
+          } catch (error) {
+            await recordAdminAudit(
+              store,
+              authUser,
+              'ai.models_list',
+              'ai',
+              'settings',
+              `failed: ${String(error?.message || error).slice(0, 180)}`,
+            );
+            return sendJson(res, 400, {
+              ok: false,
+              error: error?.message || '读取模型列表失败',
+            });
           }
         }
         if (req.method === 'POST' && pathName === '/api/admin/ai-settings/test') {
-          const ai = await readAiSettings(store);
+          const body = await readJsonBody(req);
+          const stored = await readAiSettings(store);
+          // A draft (unsaved) endpoint / key / model may be tested as well.
+          const draft = {
+            ...stored,
+            baseUrl: String(body?.baseUrl ?? stored.baseUrl ?? '').trim().replace(/\/+$/, ''),
+            model: String(body?.model ?? stored.model ?? '').trim(),
+            apiKey:
+              typeof body?.apiKey === 'string' && body.apiKey.trim() !== ''
+                ? body.apiKey.trim()
+                : stored.apiKey || '',
+          };
           try {
-            const result = await testAiConnection(ai);
+            const result = await testAiConnection(draft);
             await recordAdminAudit(store, authUser, 'ai.settings_test', 'ai', 'settings', `ok latency=${result.latencyMs}ms model=${result.model}`);
             return sendJson(res, 200, { ok: true, ...result });
           } catch (error) {

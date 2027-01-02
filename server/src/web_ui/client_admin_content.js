@@ -722,9 +722,7 @@ function adminDonationPanelHtml(st, donation, donationQr, about) {
   const preview = qr.available && qr.url
     ? '<img class="admin-donation-preview" src="' + esc(qr.url) + '" alt="当前收款码" />'
     : '<div class="admin-donation-preview is-empty">未配置收款码</div>';
-  return '<div class="card admin-panel">' +
-    '<h3 class="admin-panel-title">关于页与捐赠设置</h3>' +
-    '<p class="small muted au-note">门户「关于项目」页面展示项目构造方式、作者与联系方式；这里的开关与文案决定是否向访客展示微信收款码。收款码图片保存在服务端 assets/donation 目录（单张不超过 ' + limitMb + ' MB，仅支持 PNG / JPEG / WebP）；上传前浏览器会自动压缩到约 ' + targetKb + ' KB 以内，避免占用带宽，上传后立即生效。</p>' +
+  return '<p class="small muted au-note">门户「关于项目」页面展示项目构造方式、作者与联系方式；这里的开关与文案决定是否向访客展示微信收款码。收款码图片保存在服务端 assets/donation 目录（单张不超过 ' + limitMb + ' MB，仅支持 PNG / JPEG / WebP）；上传前浏览器会自动压缩到约 ' + targetKb + ' KB 以内，避免占用带宽，上传后立即生效。</p>' +
     '<form class="admin-form" data-admin-submit="saveAdminDonation">' +
       '<div class="admin-form-grid">' +
         '<label class="row admin-policy-toggle" for="adminDonationEnabled">' +
@@ -766,8 +764,7 @@ function adminDonationPanelHtml(st, donation, donationQr, about) {
       '<div class="row au-end au-mt-10">' +
         '<button type="submit" class="btn-primary btn-sm" id="adminAboutSaveBtn">保存其他作品</button>' +
       '</div>' +
-    '</form>' +
-  '</div>';
+    '</form>';
 }
 
 function renderAdminSiteSection() {
@@ -782,11 +779,86 @@ function renderAdminSiteSection() {
     policy.registration && typeof policy.registration === 'object'
       ? policy.registration
       : {};
-  box.innerHTML = adminSiteIdentityPanelHtml(st, site) +
+  const ai = st.ai;
+  const email = st.email;
+  const donation = st.donation || {};
+  box.innerHTML = adminSiteOverviewHtml(st, site, policy, ai, email, donation) +
+    adminSiteIdentityPanelHtml(st, site) +
     adminSitePolicyPanelHtml(st, policy, allowRegistration, maintenanceMode, registrationRules) +
-    adminAiSettingsPanelHtml(st.ai) +
-    adminEmailSettingsPanelHtml(st.email) +
-    adminDonationPanelHtml(st, st.donation || {}, st.donationQr || {}, st.about || {});
+    adminCollapsibleCardHtml(
+      'adminAiPanel',
+      'AI 服务设置',
+      adminAiSummary(ai),
+      adminAiSettingsPanelHtml(ai),
+    ) +
+    adminCollapsibleCardHtml(
+      'adminEmailPanel',
+      '邮件发送设置（SMTP）',
+      adminEmailSummary(email),
+      adminEmailSettingsPanelHtml(email),
+    ) +
+    adminCollapsibleCardHtml(
+      'adminDonationPanel',
+      '关于页与捐赠设置',
+      adminDonationSummary(donation),
+      adminDonationPanelHtml(st, donation, st.donationQr || {}, st.about || {}),
+    );
+}
+
+/**
+ * Collapsible module card: the collapsed header carries a one-line status
+ * summary so the page stays scannable.
+ */
+function adminCollapsibleCardHtml(id, title, summary, bodyHtml) {
+  return '<details class="card admin-panel admin-collapsible"' + (id ? ' id="' + esc(id) + '"' : '') + '>' +
+    '<summary class="admin-collapsible-head">' +
+      '<span class="admin-collapsible-title">' + esc(title) + '</span>' +
+      '<span class="admin-collapsible-summary">' + esc(summary || '') + '</span>' +
+    '</summary>' +
+    '<div class="admin-collapsible-body">' + bodyHtml + '</div>' +
+  '</details>';
+}
+
+/** Status overview shown on top of the 站点配置 section. */
+function adminSiteOverviewHtml(st, site, policy, ai, email, donation) {
+  const rules = (policy && policy.registration) || {};
+  const cell = (label, value, tone) =>
+    '<div class="admin-kv"><div class="k">' + esc(label) + '</div><div class="v' +
+    (tone ? ' tone-' + tone : '') + '">' + esc(value) + '</div></div>';
+  return '<div class="card admin-panel admin-site-overview">' +
+    '<div class="section-head">' +
+      '<div>' +
+        '<h3 class="admin-panel-title">站点设置总览</h3>' +
+        '<p class="sub au-mb-0">各模块独立保存：站点身份与运行策略常驻，AI / 邮件 / 捐赠按需展开，折叠时标题会显示当前状态。</p>' +
+      '</div>' +
+      '<span class="small muted">最近更新：' + esc(adminFormatDateTime(st.updatedAt)) + '</span>' +
+    '</div>' +
+    '<div class="admin-kv-grid">' +
+      cell('站点名称', site.name || '未设置', site.name ? '' : 'warn') +
+      cell('公开地址', site.publicUrl || '未设置', site.publicUrl ? '' : 'warn') +
+      cell('存储引擎', st.storageType === 'mysql' ? 'MySQL' : 'JSON') +
+      cell('注册状态', policy.allowRegistration === false ? '已关闭注册' : '开放注册') +
+      cell('维护模式', policy.maintenanceMode ? '维护中' : '正常服务', policy.maintenanceMode ? 'warn' : '') +
+      cell('邮件要求', rules.requireEmail ? '注册必填邮箱' : '邮箱选填') +
+      cell('AI 服务', adminAiSummary(ai), ai && ai.enabled ? '' : 'warn') +
+      cell('邮件发送', adminEmailSummary(email), email && email.enabled ? '' : 'warn') +
+      cell('捐赠入口', donation && donation.enabled ? '已开启' : '未开启') +
+    '</div>' +
+  '</div>';
+}
+
+/** One-line status summary for the collapsed SMTP card. */
+function adminEmailSummary(email) {
+  if (!email) return '加载失败';
+  if (!email.enabled) return '未启用';
+  return '已启用 · ' + (email.host || '未配置主机');
+}
+
+/** One-line status summary for the collapsed donation card. */
+function adminDonationSummary(donation) {
+  if (!donation) return '加载失败';
+  if (!donation.enabled) return '未开启';
+  return '已开启' + (donation.goalCents > 0 ? ' · 目标 ' + Math.round(Number(donation.goalCents) / 100) + ' 元' : '');
 }
 
 /**
@@ -796,35 +868,29 @@ function renderAdminSiteSection() {
  */
 function adminAiSettingsPanelHtml(ai) {
   if (!ai) {
-    return '<div class="card admin-panel">' +
-      '<h3 class="admin-panel-title">AI 服务设置</h3>' +
-      '<div class="status-msg warn">AI 设置加载失败，请刷新重试。</div>' +
-    '</div>';
+    return '<div class="status-msg warn">AI 设置加载失败，请刷新重试。</div>';
   }
   const keyPlaceholder = ai.hasApiKey
     ? '已保存（尾号 ' + ai.apiKeyLast4 + '），留空保持不变'
     : '尚未配置 API Key';
-  return '<div class="card admin-panel" id="adminAiPanel">' +
-    '<h3 class="admin-panel-title">AI 服务设置</h3>' +
-    '<p class="sub">配置 OpenAI 兼容接口（DeepSeek / 通义千问 / Kimi / Gemini 兼容层 / 本地 Ollama 网关均可）。密钥只保存在服务器端，永不明文回传浏览器；保存与测试都会写入审计日志。</p>' +
+  return '<p class="sub">配置 OpenAI 兼容接口（DeepSeek / 通义千问 / Kimi / Gemini 兼容层 / 本地 Ollama 网关均可）。密钥只保存在服务器端，永不明文回传浏览器；保存与测试都会写入审计日志。</p>' +
     '<div class="form-row">' +
       '<label style="display:flex; align-items:center; gap:8px;">' +
         '<input type="checkbox" id="adminAiEnabled"' + (ai.enabled ? ' checked' : '') + ' /> 启用 AI 服务' +
       '</label>' +
     '</div>' +
+    '<label class="form-row" for="adminAiBaseUrl"><span>接口 Base URL（OpenAI 兼容，不含 /chat/completions）</span>' +
+      '<input id="adminAiBaseUrl" type="url" placeholder="https://api.deepseek.com/v1" value="' + esc(ai.baseUrl || '') + '" /></label>' +
+    '<label class="form-row" for="adminAiApiKey"><span>API Key（只保存在服务端，不回传明文）</span>' +
+      '<input id="adminAiApiKey" type="password" autocomplete="new-password" placeholder="' + esc(keyPlaceholder) + '" /></label>' +
     '<div class="form-row">' +
-      '<label>接口 Base URL（OpenAI 兼容，不含 /chat/completions）</label>' +
-      '<input id="adminAiBaseUrl" type="url" placeholder="https://api.deepseek.com/v1" value="' + esc(ai.baseUrl || '') + '" />' +
-    '</div>' +
-    '<div class="row">' +
-      '<div class="form-row" style="flex:1;">' +
-        '<label>模型名称</label>' +
-        '<input id="adminAiModel" type="text" maxlength="120" placeholder="deepseek-chat" value="' + esc(ai.model || '') + '" />' +
+      '<span>模型名称（由服务端从端点提取，可手动改写）</span>' +
+      '<div class="row au-gap-8">' +
+        '<input id="adminAiModel" type="text" maxlength="120" placeholder="保存时自动从端点提取，如 deepseek-chat" value="' + esc(ai.model || '') + '" style="flex:1;min-width:200px;" />' +
+        '<button type="button" class="btn-outline btn-sm" id="adminAiModelsBtn" data-admin-action="loadAdminAiModels">获取模型列表</button>' +
       '</div>' +
-      '<div class="form-row" style="flex:1;">' +
-        '<label>API Key</label>' +
-        '<input id="adminAiApiKey" type="password" autocomplete="new-password" placeholder="' + esc(keyPlaceholder) + '" />' +
-      '</div>' +
+      '<select id="adminAiModelSelect" hidden aria-label="端点可用模型"></select>' +
+      '<span class="small muted" id="adminAiModelHint">填写 Base URL 与 API Key 后点「获取模型列表」，模型会从端点自动提取；若端点不支持列出模型，可直接手动填写。</span>' +
     '</div>' +
     '<div class="row" style="align-items:center;">' +
       '<button type="button" class="btn-primary btn-sm" data-admin-action="saveAdminAiSettings">保存 AI 设置</button>' +
@@ -832,8 +898,78 @@ function adminAiSettingsPanelHtml(ai) {
       '<span class="small muted" id="adminAiTestResult">' +
         (ai.updatedAt ? '最近保存：' + esc(adminFormatDateTime(ai.updatedAt)) : '尚未配置') +
       '</span>' +
-    '</div>' +
-  '</div>';
+    '</div>';
+}
+
+/** One-line status summary shown on the collapsed AI card. */
+function adminAiSummary(ai) {
+  if (!ai) return '加载失败';
+  if (!ai.enabled) return '未启用';
+  const model = ai.model ? ' · ' + ai.model : '';
+  return '已启用' + model + (ai.hasApiKey ? '' : ' · 未配置 API Key');
+}
+
+/** Fills the model dropdown with the ids the endpoint reports. */
+function adminAiFillModelSelect(models, current) {
+  const select = $id('adminAiModelSelect');
+  const input = $id('adminAiModel');
+  const hint = $id('adminAiModelHint');
+  const list = [];
+  const push = (value) => {
+    const id = String(value || '').trim();
+    if (id && !list.includes(id)) list.push(id);
+  };
+  push(current);
+  for (const model of Array.isArray(models) ? models : []) push(model);
+  if (!select) return list;
+  select.innerHTML = list.length
+    ? list
+        .map((model) => '<option value="' + esc(model) + '">' + esc(model) + '</option>')
+        .join('')
+    : '<option value="">（未获取到模型）</option>';
+  select.hidden = !list.length;
+  const chosen = current || list[0] || '';
+  select.value = chosen;
+  if (input && chosen) input.value = chosen;
+  if (hint && list.length) {
+    hint.textContent = '已从端点提取 ' + list.length + ' 个模型，当前使用：' + chosen;
+  }
+  return list;
+}
+
+/**
+ * Asks the server for the endpoint's model list (the endpoint + token are all
+ * the administrator has to provide; the model name comes from the API).
+ */
+async function loadAdminAiModels() {
+  const st = adminState.site;
+  const hint = $id('adminAiModelHint');
+  const button = $id('adminAiModelsBtn');
+  const baseUrl = ($id('adminAiBaseUrl') ? $id('adminAiBaseUrl').value : '').trim();
+  const apiKey = ($id('adminAiApiKey') ? $id('adminAiApiKey').value : '').trim();
+  const model = ($id('adminAiModel') ? $id('adminAiModel').value : '').trim();
+  if (button) setLoading(button, true);
+  if (hint) hint.textContent = '正在从端点提取模型列表…';
+  try {
+    const data = await api('/api/admin/ai-settings/models', {
+      method: 'POST',
+      body: { baseUrl, apiKey },
+      timeoutMs: 30000,
+    });
+    const models = Array.isArray(data.models) ? data.models : [];
+    const list = adminAiFillModelSelect(models, model);
+    if (st) st.aiModels = list;
+    toast('已提取 ' + models.length + ' 个模型', 'ok');
+  } catch (err) {
+    if (hint) {
+      hint.textContent =
+        '提取失败：' + (err && err.message ? err.message : '请稍后重试') +
+        '（可手动填写模型名称）';
+    }
+    toast('提取模型列表失败：' + (err && err.message ? err.message : '请稍后重试'), 'err');
+  } finally {
+    if (button) setLoading(button, false);
+  }
 }
 
 /** Saves the AI service settings (empty key field keeps the stored secret). */
@@ -849,7 +985,10 @@ async function saveAdminAiSettings() {
     adminState.site.ai = data.ai || adminState.site.ai;
     const keyInput = $id('adminAiApiKey');
     if (keyInput) keyInput.value = '';
-    toast('AI 设置已保存', 'ok');
+    toast(
+      data.autoModel ? 'AI 设置已保存（自动识别模型：' + data.autoModel + '）' : 'AI 设置已保存',
+      'ok',
+    );
     renderAdminSiteSection();
   } catch (err) {
     toast('保存失败：' + err.message, 'err');
@@ -861,9 +1000,24 @@ async function testAdminAiConnection() {
   const resultBox = $id('adminAiTestResult');
   if (resultBox) resultBox.textContent = '正在测试连接…';
   try {
-    const data = await api('/api/admin/ai-settings/test', { method: 'POST', body: {}, timeoutMs: 30000 });
+    const baseUrl = ($id('adminAiBaseUrl') ? $id('adminAiBaseUrl').value : '').trim();
+    const apiKey = ($id('adminAiApiKey') ? $id('adminAiApiKey').value : '').trim();
+    const model = ($id('adminAiModel') ? $id('adminAiModel').value : '').trim();
+    const data = await api('/api/admin/ai-settings/test', {
+      method: 'POST',
+      body: { baseUrl, apiKey, model },
+      timeoutMs: 30000,
+    });
+    if (Array.isArray(data.models) && data.models.length) {
+      adminAiFillModelSelect(data.models, data.model || model);
+    } else if (!model && data.model) {
+      const input = $id('adminAiModel');
+      if (input) input.value = data.model;
+    }
     if (resultBox) {
-      resultBox.textContent = '✅ 连接成功 · ' + data.model + ' · ' + data.latencyMs + 'ms · 回声: ' + (data.sample || '-');
+      resultBox.textContent =
+        '✅ 连接成功 · ' + data.model + ' · ' + data.latencyMs + 'ms · 回声: ' + (data.sample || '-') +
+        (data.autoModel ? ' · 模型已自动识别' : '');
     }
     toast('AI 连接正常', 'ok');
   } catch (err) {
@@ -874,18 +1028,13 @@ async function testAdminAiConnection() {
 
 function adminEmailSettingsPanelHtml(email) {
   if (!email) {
-    return '<div class="card admin-panel">' +
-      '<h3 class="admin-panel-title">邮件发送设置（SMTP）</h3>' +
-      '<div class="status-msg warn">邮件设置加载失败，请刷新重试。</div>' +
-    '</div>';
+    return '<div class="status-msg warn">邮件设置加载失败，请刷新重试。</div>';
   }
   const passPlaceholder = email.hasPassword
     ? '已保存（尾号 ' + email.passwordLast4 + '），留空保持不变'
     : 'SMTP 密码或授权码';
   const secure = email.secure || 'tls';
-  return '<div class="card admin-panel" id="adminEmailPanel">' +
-    '<h3 class="admin-panel-title">邮件发送设置（SMTP）</h3>' +
-    '<p class="sub">配置系统通知与验证邮件的 SMTP 服务器（支持 SSL/TLS 465、STARTTLS 587 及内网明文端口）。密码仅保存在服务端，永不明文回传。</p>' +
+  return '<p class="sub">配置系统通知与验证邮件的 SMTP 服务器（支持 SSL/TLS 465、STARTTLS 587 及内网明文端口）。密码仅保存在服务端，永不明文回传。</p>' +
     '<div class="form-row">' +
       '<label style="display:flex; align-items:center; gap:8px;">' +
         '<input type="checkbox" id="adminEmailEnabled"' + (email.enabled ? ' checked' : '') + ' /> 启用邮件发送' +
@@ -939,8 +1088,7 @@ function adminEmailSettingsPanelHtml(email) {
     '</div>' +
     '<div class="small muted au-mt-6" id="adminEmailTestResult">' +
       (email.updatedAt ? '最近保存：' + esc(adminFormatDateTime(email.updatedAt)) : '尚未配置') +
-    '</div>' +
-  '</div>';
+    '</div>';
 }
 
 async function saveAdminEmailSettings() {

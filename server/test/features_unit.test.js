@@ -614,3 +614,66 @@ test('client_studio: scramble chips and wordbook buttons survive apostrophes', (
   ctx.speakWordbookEntry(...bookAction.args);
   assert.deepEqual(ctx.calls.spoken, ["don't"]);
 });
+
+test('ai_client: listAiModels extracts model ids from an OpenAI-compatible endpoint', async () => {
+  const http = await import('node:http');
+  const { listAiModels, resolveAiModel, normalizeAiSettingsPatch } = await import(
+    '../src/ai_client.js'
+  );
+  const server = http.createServer((req, res) => {
+    if (req.url === '/v1/models' && req.headers.authorization === 'Bearer test-key') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          data: [
+            { id: 'text-embedding-3-small' },
+            { id: 'deepseek-chat' },
+            { id: 'deepseek-reasoner' },
+          ],
+        }),
+      );
+      return;
+    }
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'not found' }));
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  try {
+    const ai = { baseUrl: `http://127.0.0.1:${port}/v1`, apiKey: 'test-key' };
+
+    // Chat-capable models come first, the embedding model is pushed to the end.
+    const models = await listAiModels(ai);
+    assert.deepEqual(models, [
+      'deepseek-chat',
+      'deepseek-reasoner',
+      'text-embedding-3-small',
+    ]);
+
+    // No model configured: the endpoint decides which one to use.
+    const resolved = await resolveAiModel({ ...ai, model: '' });
+    assert.equal(resolved.model, 'deepseek-chat');
+    assert.equal(resolved.auto, true);
+
+    // An already configured model is never overwritten.
+    const kept = await resolveAiModel({ ...ai, model: 'deepseek-reasoner' });
+    assert.equal(kept.model, 'deepseek-reasoner');
+    assert.equal(kept.auto, false);
+
+    // A gateway without the models route fails with an actionable message.
+    await assert.rejects(
+      () => listAiModels({ baseUrl: `http://127.0.0.1:${port}/nope`, apiKey: 'k' }),
+      /模型列表接口返回|不支持列出模型/,
+    );
+
+    // Model ids may carry the Ollama-style ':' '@' '+' separators.
+    const patch = normalizeAiSettingsPatch(
+      { baseUrl: 'https://api.example.com/v1', model: 'llama3:8b-q4_0@fp16', apiKey: 'k' },
+      {},
+    );
+    assert.equal(patch.ok, true);
+    assert.equal(patch.ai.model, 'llama3:8b-q4_0@fp16');
+  } finally {
+    server.close();
+  }
+});

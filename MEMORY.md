@@ -2146,3 +2146,15 @@ server.rar 复跑 copy-to-up.py 确认无变化（sha256 `2c75147c…`）。
 - **门禁**：服务端 `npm test` **96/96**（5 处断言随品牌更新）、MySQL **6/6**、三个门户脚本全过；`flutter analyze lib test --no-pub` 0 issue、`flutter test --no-pub` **116/116**（3 处断言随品牌更新）；桌面客户端 cargo test 15+6 / clippy / dotnet test 14 全过。
 - **重建产物**：`Up/android/…phone.apk` SHA-256 `7342ECD863932886…`、`Up/android pad/…pad.apk` `34C3C3FCE6AFD836…`（均 `application-label:'灵光英语'`）、`Up/windows`（app.so 15:43 重建，exe 版本信息已是「灵光英语」）、`Up/lingua_pulse-windows-x64.zip` `3ABC755380FCB760…`、`Up/server` 3879 文件 / 560,145,312 字节、`Up/server.rar` SHA-256 `97A6B4893DFDD879…`。
 - **发布**：提交 `6350e77`（38 文件，+110/-110）已推送到 `origin/main`。
+
+## 6.76 后台站点设置改造：AI 模型从端点自动提取 + 站点设置界面重构（2027-01-02 下午）
+
+- **需求**：AI 服务设置不再手填模型名——管理员只填「端点（Base URL）+ API Token」，模型由服务端从端点提取；同时优化「站点配置」界面。
+- **服务端 `src/ai_client.js`**：新增 `listAiModels(ai)`（`GET {baseUrl}/models`，兼容 OpenAI `{data:[{id}]}` / Ollama `{models:[{name}]}` / 纯数组三种形态，chat 类模型排在前面，embedding/rerank/whisper/tts 等后置）与 `resolveAiModel(ai)`（未配置模型时取第一个 chat 模型）。模型名校验放宽到允许 `:` `@` `+`（Ollama 风格标签）。
+- **服务端 `src/app.js`**：新增 `POST /api/admin/ai-settings/models`（可用草稿 Base URL / Key 调用端点取模型列表，审计 `ai.models_list`）；`PUT /api/admin/ai-settings` 在模型为空时自动提取并回传 `autoModel`；`POST /api/admin/ai-settings/test` 支持用**未保存的草稿**（baseUrl/model/apiKey）测试，并顺带返回端点模型列表。
+- **修复**：`chatCompletion` 新增 `requireEnabled` 开关——「测试连接」在服务尚未启用时也能测（此前被 `AI 服务未启用` 直接拦死）。
+- **前端 `client_admin_content.js`**：AI 卡片改为「端点 + API Key + 模型（下拉自动提取 + 可手动改写）」，新增「获取模型列表」按钮、提取结果提示与下拉联动；测试连接成功后回填模型；保存时提示「自动识别模型：xxx」。
+- **站点设置界面重构**：新增顶部「站点设置总览」卡（9 项状态：站点名/公开地址/存储引擎/注册状态/维护模式/邮箱要求/AI/邮件/捐赠）；站点身份与运行策略保持常驻；**AI / 邮件 / 捐赠三块改为 `<details>` 折叠卡片**，折叠时标题行显示当前状态摘要（已启用·模型 / 已启用·主机 / 已开启·目标），页面不再一长条。`styles.css` 新增 `.admin-collapsible*` 与 `.admin-site-overview` 样式。
+- **测试**：`npm test` **97/97**（新增 `ai_client: listAiModels extracts model ids from an OpenAI-compatible endpoint`：真实起一个假 OpenAI 端点，验证模型提取顺序、自动选模、已配置模型不被覆盖、无 `/models` 路由时的友好报错、模型名特殊字符校验）、MySQL **6/6**、三个门户门禁脚本全过。
+- **浏览器实测（Playwright + 假 OpenAI 端点）**：总览卡 9 项状态、3 个折叠模块默认收起且带状态摘要；点「获取模型列表」→ 提取到 `demo-chat, demo-reasoner, text-embedding-demo`（chat 优先）并自动填入模型框；点「测试连接」→「✅ 连接成功 · demo-chat · 4ms · 回声: pong」；保存后服务端模型为 `demo-chat` 且密钥只回传 `hasApiKey`。无 page/console error。
+- **同步**：`Up/server` 3879 文件 / 560,162,205 字节；`Up/server.rar` SHA-256 `4dcb0804546c9c3b…`，59 个关键文件哈希校验通过。
